@@ -54,3 +54,14 @@ export const DraftBanner = ({ draft }: { draft: ChangeSetRow | null }) =>
       <a href={`#/change-set/${draft.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
     </div>
   );
+
+/** The head of a detail page: a link back to the list, and what this page shows. */
+export const DetailHeader = ({ back, label, title, sub }: { back: string; label: string; title: string; sub?: string }) => (
+  <header className="workflow-detail-header">
+    <div className="workspace-record-heading">
+      <a className="text-action" href={back}>← Back to {label}</a>
+      <h1>{title}</h1>
+      {sub && <p>{sub}</p>}
+    </div>
+  </header>
+);

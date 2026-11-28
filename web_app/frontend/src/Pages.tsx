@@ -6,7 +6,7 @@ import { api } from "./api";
 import type { ChangeSetRow, Project, RunSummary } from "./api";
 import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
 import { Review } from "./Review";
-import { RunLog } from "./RunPanel";
+import { RunDetail } from "./RunPanel";
 import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when } from "./ui";
 import type { BadgeKind } from "./ui";
 
@@ -162,8 +162,11 @@ export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number
 
 export function RunPage({ ctx, runId }: { ctx: Ctx; runId: number }) {
   return (
-    <section className="card">
-      <RunLog ctx={ctx} runId={runId} />
-    </section>
+    <article className="workflow-detail-page">
+      <header className="workflow-detail-header">
+        <div className="workspace-record-heading"><a className="text-action" href="#/overview">← Back to Overview</a><h1>Run {runId}</h1></div>
+      </header>
+      <section className="detail-section"><RunDetail ctx={ctx} runId={runId} /></section>
+    </article>
   );
 }
