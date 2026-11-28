@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
 import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
-import { ChangeSetsPage, OverviewPage, ProjectsPage, ReviewPage, RunPage } from "./Pages";
+import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
+import { ReviewPage } from "./Review";
 import { NotesPage } from "./NotesPage";
 import { PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
@@ -77,9 +78,11 @@ export function App() {
   }, [tenantId]);
 
   useEffect(() => {
-    if (projectId === null) return;
+    if (projectId === null) return setProject(null);
     localStorage.setItem("gds.project", String(projectId));
-    api<ProjectDetail>("GET", `/api/projects/${projectId}`).then(setProject).catch(showError);
+    let current = true; // an answer for a project no longer open is dropped
+    api<ProjectDetail>("GET", `/api/projects/${projectId}`).then((p) => current && setProject(p)).catch(showError);
+    return () => { current = false; };
   }, [projectId, saved, page]); // read again on every page, so the version is current after others' changes
 
   useEffect(() => setOpen(null), [page, args.join("/")]); // a new page closes the lock panel and the menu

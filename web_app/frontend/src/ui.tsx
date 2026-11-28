@@ -65,3 +65,20 @@ export const DetailHeader = ({ back, label, title, sub }: { back: string; label:
     </div>
   </header>
 );
+
+// Plain words for a list of records (a part), so a count reads without knowing the table names (the prototype's).
+const PART_WORDS: Record<string, string> = {
+  project_input_scope: "Scope tables", project_config: "Project settings", context_group: "Note groups", context_record: "Notes",
+  object_enrichment: "Table enrichment", attribute_enrichment: "Column enrichment", attribute_profile: "Column profiles",
+  analysis_result: "Relationships", subject_area: "Subject areas", subject_area_table: "Tables of subject areas",
+};
+const MODEL_WORDS: Record<string, string> = {
+  entity: "entities", attribute: "attributes", entity_source: "entity sources", attribute_source: "attribute sources", link: "links",
+  object_mapping: "mappings", attribute_mapping: "mapping lines", code: "SQL files", code_system: "SQL file systems",
+  validation_group: "validation groups", validation_check: "validation checks",
+};
+export function partName(part: string) {
+  const m = /^(operational|dimensional)_(.+)$/.exec(part);
+  if (m) return `${m[1] === "operational" ? "Silver" : "Gold"} ${MODEL_WORDS[m[2]] ?? m[2].replaceAll("_", " ")}`;
+  return PART_WORDS[part] ?? part.replaceAll("_", " ");
+}
