@@ -67,6 +67,12 @@ the scope part of snapshot and push (not tried on Azure). The web app has the pr
 were run end to end, project 1 with GPT-6.2 Sol and project 2 with GPT-6 Luna, through the OpenAI API. Decisions made
 on Maaz's behalf are in `design.md` (sections from "Change set engine" on), marked "for Maaz to check".
 
+**Nov 28, afternoon (PRs #24 to #30):** the web app now looks like the Atlas prototype (Maaz: the prototype is the
+design): its two stylesheets as they are, then the frame, Overview, Scope (with Add Tables), every step page (Run
+dialog, Activity panel), Projects, Change Sets, the review page, Prompts and Notes, each in the prototype's markup.
+Still to come on the web pages: each step list's own columns and filters as the prototype draws them, quick views,
+editing by hand, and the pages of features not built yet (Home, Metadata, Settings, Tenant Access).
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
