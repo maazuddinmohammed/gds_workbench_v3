@@ -623,7 +623,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **One frame for every step page** (`StepPage.tsx`): what the step does, a Run panel (model, effort and extra
   instructions for this Run, the Run log while it runs), the step's latest Runs with their drafts, and the step's own
   view of what is saved, where you pick what to run. Each step adds only that view.
-- **The review page shows any change set**: counts per part, each change next to the saved value, every problem.
+- **The review page shows any change set**, as the prototype draws it: status and a banner saying whether Apply is
+  possible and why not, where it came from and the version it was built on next to the version now, counts per list
+  in plain words, and every problem with its rule ID (only while it waits for a decision). Apply and Reject each ask
+  once more. As Maaz chose on Nov 21, the record by record list is not shown by default: it sits folded under the
+  counts, loaded on demand, and a record that causes a problem can be taken out from the problem itself.
+- **Projects and Change Sets** are the prototype's ledgers. Change Sets has Waiting and All tabs; the prototype's
+  Project and Metadata tabs come with metadata change sets.
 - **Tool based Runs** (Silver and Gold, `core/models.py`): one `Ledger` class serves both models. The conversation
   continues with the provider's `previous_response_id`; the tools may be called several at once in one turn. A turn
   is one round of tool calls; the log notes every fifth. The tools follow `design/overview/run.md`, and a refused write

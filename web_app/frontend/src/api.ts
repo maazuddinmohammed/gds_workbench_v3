@@ -129,6 +129,8 @@ export type ChangeSet = {
   project_version: number;
   created_by_display_name: string;
   created_time: string;
+  decided_by_display_name: string | null;
+  decided_time: string | null;
   counts: Record<string, Counts>;
 };
 export type Change = {
@@ -182,4 +184,6 @@ export type ChangeSetRow = {
   project_version: number;
   created_by_display_name: string;
   created_time: string;
+  decided_by_display_name: string | null;
+  decided_time: string | null;
 };

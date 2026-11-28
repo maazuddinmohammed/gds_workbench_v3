@@ -1,11 +1,11 @@
-// The smaller pages: the project's overview, the tenant's projects and change sets, one change set's review, one Run.
+// The smaller pages: the project's overview, the tenant's projects and change sets, one Run.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ChangeSetRow, Project, RunSummary } from "./api";
 import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
-import { Review } from "./Review";
+import { sourceName, StatusBadge } from "./Review";
 import { RunDetail } from "./RunPanel";
 import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when } from "./ui";
 import type { BadgeKind } from "./ui";
@@ -93,70 +93,82 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
 
 export function ProjectsPage({ ctx, projects, onOpen }: { ctx: Ctx; projects: Project[]; onOpen: (id: number) => void }) {
   return (
-    <section className="card">
-      <h2>Projects in {ctx.tenant.tenant_name}</h2>
-      <table>
-        <tbody>
-          {projects.map((p) => (
-            <tr key={p.project_id}>
-              <td>
-                <a onClick={() => { onOpen(p.project_id); ctx.go("#/overview"); }}>{p.project_name}</a>
-              </td>
-              <td className="muted">{p.project_description}</td>
-              <td>Version {p.project_version}{p.is_locked ? " · locked" : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="projects-page" aria-labelledby="projects-heading">
+      <header className="projects-commandbar"><div><h1 id="projects-heading">Projects</h1></div></header>
+      <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Projects">
+        <table>
+          <thead><tr><th>Project</th><th>Version</th><th>Lock status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {projects.map((p) => (
+              <tr key={p.project_id}>
+                <td><span className="project-name"><strong>{p.project_name}</strong><span>{p.project_description}</span></span></td>
+                <td>v{p.project_version}</td>
+                <td><Badge kind={p.is_locked ? "warning" : "neutral"}>{p.is_locked ? "Locked" : "Unlocked"}</Badge></td>
+                <td>
+                  <button className="button button-secondary button-small" type="button" onClick={() => { onOpen(p.project_id); ctx.go("#/overview"); }}>Open</button>
+                </td>
+              </tr>
+            ))}
+            {projects.length === 0 && <tr><td colSpan={4}><div className="surface-state compact">No projects yet.</div></td></tr>}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
+// Every change set of the tenant, newest first: waiting ones first on their own tab.
 export function ChangeSetsPage({ ctx }: { ctx: Ctx }) {
   const [rows, setRows] = useState<ChangeSetRow[]>([]);
+  const [tab, setTab] = useState<"waiting" | "all">("waiting");
+  const [seen, setSeen] = useState(0);
   useEffect(() => {
     api<ChangeSetRow[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/change-sets`).then(setRows).catch(ctx.showError);
-  }, [ctx.tenant.tenant_id]);
+  }, [ctx.tenant.tenant_id, seen]);
+  const waiting = rows.filter((c) => ["draft", "receiving"].includes(c.project_change_set_status));
+  const list = tab === "waiting" ? waiting : rows;
+  const who = (name: string | null, time: string | null) =>
+    name ? <span className="workflow-state-cell"><span>{name}</span><small>{when(time)}</small></span> : "—";
   return (
-    <section className="card">
-      <h2>Change sets in {ctx.tenant.tenant_name}</h2>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Title</th><th>Project</th><th>Status</th><th>Source</th><th>Made by</th><th>Version</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => (
-            <tr key={c.project_change_set_id}>
-              <td><a href={`#/change-set/${c.project_change_set_id}`}>{c.project_change_set_id}</a></td>
-              <td>{c.project_change_set_title}</td>
-              <td>{c.project_name}</td>
-              <td className={`status ${c.project_change_set_status}`}>{c.project_change_set_status}</td>
-              <td>{c.project_change_set_source}</td>
-              <td>{c.created_by_display_name}</td>
-              <td>{c.base_project_version}{c.base_project_version !== c.project_version && c.project_change_set_status === "draft" ? ` (now ${c.project_version})` : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="projects-page atlas-changesets workflow-command-center">
+      <header className="projects-commandbar">
+        <div><h1>Change Sets</h1></div>
+        <div className="projects-ledger-actions">
+          <nav className="workspace-tabs">
+            {([["waiting", "Waiting", waiting.length], ["all", "All", rows.length]] as const).map(([key, label, n]) => (
+              <button key={key} className={tab === key ? "is-active" : ""} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>
+                {label}<span className="command-count" aria-hidden="true">{n}</span>
+              </button>
+            ))}
+          </nav>
+          <RefreshButton onClick={() => setSeen((n) => n + 1)} />
+        </div>
+      </header>
+      <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Change sets">
+        <table>
+          <thead><tr><th>ID</th><th>Change set</th><th>Source</th><th>Status</th><th>Built on</th><th>Made by</th><th>Decided by</th></tr></thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c.project_change_set_id}>
+                <td><a className="text-action" href={`#/change-set/${c.project_change_set_id}`}><strong>{c.project_change_set_id}</strong></a></td>
+                <td>
+                  <span className="project-name">
+                    <a className="text-action" href={`#/change-set/${c.project_change_set_id}`}><strong>{c.project_change_set_title}</strong></a>
+                    <span>Project · {c.project_name}</span>
+                  </span>
+                </td>
+                <td>{sourceName(c.project_change_set_source)}</td>
+                <td><StatusBadge status={c.project_change_set_status} /></td>
+                <td>v{c.base_project_version}{c.base_project_version !== c.project_version && c.project_change_set_status === "draft" ? ` (now v${c.project_version})` : ""}</td>
+                <td>{who(c.created_by_display_name, c.created_time)}</td>
+                <td>{who(c.decided_by_display_name, c.decided_time)}</td>
+              </tr>
+            ))}
+            {list.length === 0 && <tr><td colSpan={7}><div className="surface-state compact">{tab === "waiting" ? "No draft is waiting for review." : "No change sets here."}</div></td></tr>}
+          </tbody>
+        </table>
+      </div>
     </section>
-  );
-}
-
-export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number }) {
-  const [done, setDone] = useState<string | null>(null);
-  if (done) return <p className="message">{done} <a onClick={() => history.back()}>Back</a></p>;
-  return (
-    <Review
-      key={changeSetId}
-      changeSetId={changeSetId}
-      canChange={ctx.canChange}
-      onDone={(applied) => {
-        setDone(applied ? "Applied. The project moved to its next version." : "Rejected. Nothing in the project changed.");
-        ctx.refresh();
-      }}
-      onClose={() => history.back()}
-      onError={ctx.showError}
-    />
   );
 }
 
