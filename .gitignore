@@ -4,3 +4,4 @@ dist/
 node_modules/
 /grdm_sample/
 .env
+.DS_Store
