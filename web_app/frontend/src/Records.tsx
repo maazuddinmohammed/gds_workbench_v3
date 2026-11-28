@@ -1,5 +1,5 @@
-// A plain table of records (the shape core/parts.py gives every part), with a filter box, optional row selection and
-// a link on each row. Used by every step page.
+// A table of records (the shape core/parts.py gives every part) in the prototype's ledger markup, with a filter box,
+// optional row selection and a link on each row. Used by every step page.
 
 import { useState } from "react";
 
@@ -18,7 +18,7 @@ type Props = {
 
 export function show(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (value === true) return "✓";
+  if (value === true) return "Yes";
   if (value === false) return "";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -36,34 +36,28 @@ export function Records({ rows, columns, labels, rowKey, selected, onSelect, onO
     onSelect?.(next);
   };
   return (
-    <div className="records">
+    <section className="workflow-surface">
       <div className="records-bar">
-        <input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <span className="muted">
-          {shown.length} of {rows.length}
-        </span>
+        <input type="search" placeholder="Filter" aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span className="result-count">{shown.length} of {rows.length}</span>
         {onSelect && selected && selected.size > 0 && (
-          <button onClick={() => onSelect(new Set())}>Clear {selected.size} picked</button>
+          <button className="button button-secondary button-small" type="button" onClick={() => onSelect(new Set())}>
+            Clear {selected.size} picked
+          </button>
         )}
       </div>
-      {rows.length === 0 ? (
-        <p className="muted">{empty ?? "Nothing yet."}</p>
-      ) : (
-        <table>
+      <div className="workflow-table-scroll table-scroll ledger-grid" role="region" tabIndex={0}>
+        <table className="enrichment-metadata-table">
           <thead>
             <tr>
               {onSelect && (
-                <th>
-                  <input
-                    type="checkbox"
-                    checked={shown.length > 0 && shown.every((r) => selected?.has(rowKey(r)))}
-                    onChange={(e) => onSelect(new Set(e.target.checked ? shown.map(rowKey) : []))}
-                  />
+                <th className="selection-cell">
+                  <input className="project-review-checkbox" type="checkbox" aria-label="Select all"
+                         checked={shown.length > 0 && shown.every((r) => selected?.has(rowKey(r)))}
+                         onChange={(e) => onSelect(new Set(e.target.checked ? shown.map(rowKey) : []))} />
                 </th>
               )}
-              {columns.map((c) => (
-                <th key={c}>{labels?.[c] ?? c}</th>
-              ))}
+              {columns.map((c) => <th key={c}>{labels?.[c] ?? c}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -72,22 +66,28 @@ export function Records({ rows, columns, labels, rowKey, selected, onSelect, onO
               return (
                 <tr key={key} className={row.is_active === false ? "off" : ""}>
                   {onSelect && (
-                    <td>
-                      <input type="checkbox" checked={selected?.has(key) ?? false} onChange={() => toggle(key)} />
+                    <td className="selection-cell">
+                      <input className="project-review-checkbox" type="checkbox" aria-label="Select" checked={selected?.has(key) ?? false} onChange={() => toggle(key)} />
                     </td>
                   )}
                   {columns.map((c, i) => (
-                    <td key={c} title={show(row[c])} className={typeof row[c] === "string" && show(row[c]).length > 80 ? "long" : ""}>
-                      {i === 0 && onOpen ? <a onClick={() => onOpen(row)}>{show(row[c])}</a> : show(row[c])}
-                      {i === 0 && row.is_locked === true && <span className="tag">locked</span>}
+                    <td key={c} title={show(row[c])} className={typeof row[c] === "string" && show(row[c]).length > 80 ? "enrichment-description" : ""}>
+                      {i === 0 ? (
+                        <strong>{onOpen ? <a className="text-action" onClick={() => onOpen(row)}>{show(row[c])}</a> : show(row[c])}</strong>
+                      ) : show(row[c])}
+                      {i === 0 && row.is_locked === true && <span className="atlas-chip is-muted">Locked</span>}
+                      {i === 0 && row.is_active === false && <span className="atlas-chip is-muted">Inactive</span>}
                     </td>
                   ))}
                 </tr>
               );
             })}
+            {shown.length === 0 && (
+              <tr><td colSpan={columns.length + (onSelect ? 1 : 0)}><div className="surface-state compact">{rows.length ? "No row matches the filter." : (empty ?? "Nothing yet.")}</div></td></tr>
+            )}
           </tbody>
         </table>
-      )}
-    </div>
+      </div>
+    </section>
   );
 }

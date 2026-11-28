@@ -36,7 +36,7 @@ export function NotesPage({ ctx }: { ctx: Ctx }) {
     <>
       <p className="about">Notes are facts and requirements the AI reads. Each step reads only its own types; a group for one system goes in only when a Run involves that system.</p>
       {ctx.canChange && (
-        <section className="card run-row">
+        <section className="detail-section atlas-run-pick">
           <input placeholder="Group, such as KICS facts" value={group} onChange={(e) => setGroup(e.target.value)} />
           <select value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           <input placeholder="System code (empty: whole project)" value={system} onChange={(e) => setSystem(e.target.value)} />
@@ -44,7 +44,7 @@ export function NotesPage({ ctx }: { ctx: Ctx }) {
           <button className="primary" disabled={!group.trim() || !text.trim()} onClick={add}>Add Note</button>
         </section>
       )}
-      <section className="card">
+      <section className="detail-section">
         <Records
           rows={notes.map((n) => ({ ...n, ...groups.find((g) => g.context_group_name === n.context_group_name) }))}
           rowKey={(r) => `${r.context_group_name}#${r.context_record_number}`}

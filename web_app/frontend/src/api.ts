@@ -165,6 +165,10 @@ export type RunSummary = {
   cost_usd: number | null;
 };
 export type Run = RunSummary & {
+  workflow_execution_mode: string;
+  extra_instructions: string | null;
+  reasoning_effort_code: string | null;
+  started_by_display_name: string;
   events: { run_event_stage: string; run_event_status: string; run_event_message: string | null; created_time: string }[];
   usage: { calls: number; input_tokens: number; cached_input_tokens: number; output_tokens: number; cost_usd: number | null };
 };

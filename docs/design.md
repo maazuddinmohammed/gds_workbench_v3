@@ -611,6 +611,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   and Add Tables (Source or Bronze, a search on schema, table or system, 50 a page, picks kept across pages). Each
   makes a draft that opens on the review page; the old list of changes not saved yet (with Undo) is gone. Left out for
   now: the prototype's Tenant and System pickers in Add Tables (the search covers the system) and the quick view.
+- **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
+  refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
+  Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft
+  already waits. **Activity** is the side panel of the step's Runs, newest first, with each Run's overview, log, AI
+  usage and draft; it opens on a Run just started and follows it until it ends. A Run's own page shows the same
+  detail. Detail pages have a Back link. Still to come: each list's own columns and filters as the prototype draws
+  them, quick views, and editing by hand.
 - **Pages are picked by the address after `#`**, such as `#/step/enrichment` or `#/change-set/12`, so the back button
   works without a router library.
 - **One frame for every step page** (`StepPage.tsx`): what the step does, a Run panel (model, effort and extra

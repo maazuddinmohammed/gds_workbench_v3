@@ -7,13 +7,12 @@ import { api } from "./api";
 import type { RunSummary } from "./api";
 import { Records } from "./Records";
 import type { Row } from "./Records";
-import { RunPanel } from "./RunPanel";
+import { ActivityPanel, RunDialog } from "./RunPanel";
+import { DetailHeader, RefreshButton, whyNoChange } from "./ui";
 
 type Layer = "operational" | "dimensional";
-type Extra = Record<string, string>;
 type ViewProps = {
   ctx: Ctx; detail?: string; picks: Set<string>; setPicks: (p: Set<string>) => void; version: number; layer: Layer;
-  extra: Extra; setExtra: (e: Extra) => void;
 };
 
 type StepDef = {
@@ -22,7 +21,7 @@ type StepDef = {
   layered?: boolean; // one page for Silver and Gold, with a switch
   noAI?: boolean; // profiling: queries only
   actions: { workflow: string; label: string }[]; // in a layered step, {layer} in a workflow is the layer
-  request: (picks: Set<string>, layer: Layer, extra: Extra) => Record<string, unknown>;
+  request: (picks: Set<string>, layer: Layer) => Record<string, unknown>;
   picked: (picks: Set<string>) => string;
   ready?: (picks: Set<string>) => string | null;
   View: (props: ViewProps) => React.ReactNode;
@@ -56,10 +55,8 @@ function EnrichmentView({ ctx, detail, picks, setPicks, version }: ViewProps) {
       .filter((c) => tableKey(c) === detail)
       .map((c) => ({ ...profile.get(c.attribute_name), ...c }));
     return (
-      <section className="card">
-        <h2>
-          <a href="#/step/enrichment">Enrichment</a> / {detail}
-        </h2>
+      <section className="detail-section">
+        <DetailHeader back="#/step/enrichment" label="Enrichment" title={detail} />
         <p>{(table?.object_definition as string) ?? <span className="muted">No definition yet.</span>}</p>
         <p className="muted">{table?.object_grain as string}</p>
         <Records
@@ -79,7 +76,7 @@ function EnrichmentView({ ctx, detail, picks, setPicks, version }: ViewProps) {
     .filter((s) => s.is_active)
     .map((s) => ({ ...s, ...byTable.get(tableKey(s)), columns: columns.filter((c) => tableKey(c) === tableKey(s)).length }));
   return (
-    <section className="card">
+    <section className="detail-section">
       <Records
         rows={rows}
         rowKey={tableKey}
@@ -102,14 +99,14 @@ function RelationshipsView({ ctx, picks, setPicks, version }: ViewProps) {
     .filter((s) => s.is_active)
     .map((s) => ({ ...s, links: links.filter((l) => l.is_active && from(l) === tableKey(s)).length }));
   return (
-    <div className="columns">
-      <section className="card">
-        <h3>Tables: pick some, or Run for all</h3>
+    <div className="atlas-two-columns">
+      <section className="detail-section">
+        <header><h2>Tables</h2><span>pick some, or Run for all</span></header>
         <Records rows={rows} rowKey={tableKey} selected={picks} onSelect={setPicks} columns={["object_name", "links"]}
           labels={{ object_name: "Table", links: "Links from it" }} />
       </section>
-      <section className="card">
-        <h3>Links</h3>
+      <section className="detail-section">
+        <header><h2>Links</h2></header>
         <Records
           rows={links.map((l) => ({ ...l, from: `${l.from_object_name}.${l.from_attribute_name}`, to: `${l.to_object_name}.${l.to_attribute_name}` }))}
           rowKey={(l) => `${l.from}>${l.to}`}
@@ -128,8 +125,8 @@ function SubjectAreasView({ ctx, detail, version }: ViewProps) {
   const scope = useRecords(ctx, "project_input_scope", version);
   if (detail) {
     return (
-      <section className="card">
-        <h2><a href="#/step/subject-areas">Subject areas</a> / {detail}</h2>
+      <section className="detail-section">
+        <DetailHeader back="#/step/subject-areas" label="Subject Areas" title={detail} />
         <p>{areas.find((a) => a.subject_area_name === detail)?.subject_area_definition as string}</p>
         <Records rows={tables.filter((t) => t.subject_area_name === detail)} rowKey={tableKey} columns={["object_name", "object_schema"]}
           labels={{ object_name: "Table", object_schema: "Schema" }} />
@@ -139,7 +136,7 @@ function SubjectAreasView({ ctx, detail, version }: ViewProps) {
   const used = new Set(tables.filter((t) => t.is_active).map(tableKey));
   const unassigned = scope.filter((s) => s.is_active && !used.has(tableKey(s)));
   return (
-    <section className="card">
+    <section className="detail-section">
       <Records
         rows={areas.map((a) => ({ ...a, tables: tables.filter((t) => t.is_active && t.subject_area_name === a.subject_area_name).length }))}
         rowKey={(a) => String(a.subject_area_name)}
@@ -175,8 +172,8 @@ function modelView(m: "operational" | "dimensional", page: string) {
           link: links.filter((l) => attrKey(l) === attrKey(a) && l.is_active).map((l) => l[`parent_${m}_entity_name`]).join(""),
         }));
       return (
-        <section className="card">
-          <h2><a href={`#/step/${page}`}>{STEPS[page].title}</a> / {detail}</h2>
+        <section className="detail-section">
+          <DetailHeader back={`#/step/${page}`} label={STEPS[page].title} title={detail} />
           <p>{entity?.[`${m}_entity_definition`] as string}</p>
           <p className="muted">{entity?.[`${m}_entity_grain`] as string} · {String(entity?.[m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type"] ?? "")}{entity?.is_merged ? " · merged" : ""}</p>
           <p className="muted">Sources: {entitySources.filter((s) => key(s) === detail && s.is_active).map((s) => m === "operational" ? `${s.object_schema}.${s.object_name}` : `${s.operational_entity_name}`).join(", ")}</p>
@@ -193,7 +190,7 @@ function modelView(m: "operational" | "dimensional", page: string) {
     }
     return (
       <>
-        <section className="card run-row">
+        <section className="detail-section atlas-run-pick">
           {ctx.canChange && <button onClick={loadOrder}>Work out the load order</button>}
           <label>
             Subject area for the Run{" "}
@@ -205,7 +202,7 @@ function modelView(m: "operational" | "dimensional", page: string) {
             </select>
           </label>
         </section>
-        <section className="card">
+        <section className="detail-section">
           <Records
             rows={entities.map((e) => ({ ...e, attributes: attributes.filter((a) => key(a) === key(e) && a.is_active).length }))}
             rowKey={key}
@@ -241,7 +238,7 @@ function layeredView(page: string, part: string, Detail: (p: { ctx: Ctx; m: Laye
     const key = entityKeyOf(m);
     if (detail) return <Detail ctx={ctx} m={m} entity={detail} version={version} />;
     return (
-      <section className="card">
+      <section className="detail-section">
         <Records
           rows={entities.filter((e) => e.is_active).map((e) => ({ ...e, done: done.filter((d) => key(d) === key(e) && d.is_active).length }))}
           rowKey={key}
@@ -263,8 +260,8 @@ function MappingDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity
   return (
     <>
       {parts.map((x) => (
-        <section className="card" key={String(x.system_code)}>
-          <h2><a href="#/step/mapping">Mapping</a> / {entity} / {String(x.system_code)}</h2>
+        <section className="detail-section" key={String(x.system_code)}>
+          <DetailHeader back="#/step/mapping" label="Mapping" title={entity} sub={`From ${String(x.system_code)}`} />
           <p>{String(x[`${m}_object_mapping_transformation`] ?? "")}</p>
           {x[`${m}_object_mapping_row_filter`] ? <p className="muted">Rows to keep: {String(x[`${m}_object_mapping_row_filter`])}</p> : null}
           <pre>{String(x[`${m}_object_mapping_sample_query`] ?? "")}</pre>
@@ -283,8 +280,8 @@ function CodeDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity: s
   return (
     <>
       {files.map((f) => (
-        <section className="card" key={String(f[`${m}_file_name`])}>
-          <h2><a href="#/step/code">Code</a> / {entity} / {String(f[`${m}_file_name`])}</h2>
+        <section className="detail-section" key={String(f[`${m}_file_name`])}>
+          <DetailHeader back="#/step/code" label="Code" title={entity} sub={String(f[`${m}_file_name`])} />
           <pre>{String(f[`${m}_code_text`])}</pre>
         </section>
       ))}
@@ -299,8 +296,8 @@ function ValidationDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; ent
   return (
     <>
       {groups.map((g) => (
-        <section className="card" key={String(g.system_code)}>
-          <h2><a href="#/step/validation">Validation</a> / {entity} / {String(g.system_code)}</h2>
+        <section className="detail-section" key={String(g.system_code)}>
+          <DetailHeader back="#/step/validation" label="Validation" title={entity} sub={`Checks for ${String(g.system_code)}`} />
           <p className="muted">{String(g[`${m}_validation_group_description`] ?? "")}</p>
           <Records rows={checks.filter((c) => c.system_code === g.system_code)} rowKey={(r) => String(r[`${m}_validation_check_name`])}
             columns={[`${m}_validation_check_name`, "validation_category_code", "validation_severity", `${m}_validation_check_description`, "validation_query_sql"]}
@@ -312,13 +309,13 @@ function ValidationDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; ent
   );
 }
 
-function ProfilingView({ ctx, detail, picks, setPicks, version, extra, setExtra }: ViewProps) {
+function ProfilingView({ ctx, detail, picks, setPicks, version }: ViewProps) {
   const scope = useRecords(ctx, "project_input_scope", version);
   const profiles = useRecords(ctx, "attribute_profile", version);
   if (detail) {
     return (
-      <section className="card">
-        <h2><a href="#/step/profiling">Profiling</a> / {detail}</h2>
+      <section className="detail-section">
+        <DetailHeader back="#/step/profiling" label="Profiling" title={detail} />
         <Records rows={profiles.filter((p) => tableKey(p) === detail)} rowKey={(r) => String(r.attribute_name)}
           columns={["attribute_name", "row_count", "null_count", "blank_count", "distinct_count", "min_data_length", "max_data_length", "sample_values"]}
           labels={{ attribute_name: "Column", row_count: "Rows", null_count: "Nulls", blank_count: "Blanks", distinct_count: "Distinct", min_data_length: "Min length", max_data_length: "Max length", sample_values: "Samples" }} />
@@ -331,11 +328,7 @@ function ProfilingView({ ctx, detail, picks, setPicks, version, extra, setExtra 
   });
   return (
     <>
-      <section className="card run-row">
-        <label>Environment <input value={extra.environment_code ?? "dev"} onChange={(e) => setExtra({ ...extra, environment_code: e.target.value })} /></label>
-        <label className="grow">Batch IDs, for tables with a batch column <input className="grow" placeholder="1058, 1059" value={extra.batch_ids ?? ""} onChange={(e) => setExtra({ ...extra, batch_ids: e.target.value })} /></label>
-      </section>
-      <section className="card">
+      <section className="detail-section">
         <Records rows={rows} rowKey={tableKey} selected={picks} onSelect={setPicks} onOpen={(r) => ctx.go(`#/step/profiling/${tableKey(r)}`)}
           columns={["object_name", "row_count", "columns"]} labels={{ object_name: "Table", row_count: "Rows", columns: "Columns profiled" }} />
       </section>
@@ -349,11 +342,7 @@ export const STEPS: Record<string, StepDef> = {
     about: "Measures the scope tables' columns on Databricks with queries (counts, nulls, distinct values, lengths, samples). No AI. The Run applies its own change set.",
     noAI: true,
     actions: [{ workflow: "profiling", label: "Run profiling" }],
-    request: (picks, _layer, extra) => ({
-      ...tablesRequest(picks),
-      environment_code: extra.environment_code || "dev",
-      batch_ids: (extra.batch_ids ?? "").split(",").map((b) => b.trim()).filter(Boolean),
-    }),
+    request: tablesRequest,
     picked: tablesPicked,
     View: ProfilingView,
   },
@@ -437,73 +426,81 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   const [version, setVersion] = useState(0);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [layer, setLayer] = useState<Layer>("operational");
-  const [extra, setExtra] = useState<Extra>({});
+  const [starting, setStarting] = useState<{ workflow: string; label: string } | null>(null);
+  const [activity, setActivity] = useState(false);
+  const [watched, setWatched] = useState<number | null>(null);
   const actions = step.actions.map((a) => ({ ...a, workflow: a.workflow.replace("{layer}", layer) }));
   const workflows = actions.map((a) => a.workflow);
+  const why = whyNoChange(ctx);
 
   useEffect(() => {
-    api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs`)
-      .then((all) => setRuns(all.filter((r) => workflows.includes(r.project_workflow)).slice(0, 5)))
+    api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs?limit=500`)
+      .then((all) => setRuns(all.filter((r) => workflows.includes(r.project_workflow))))
       .catch(ctx.showError);
   }, [ctx.projectId, version, ctx.project?.project_version, layer]);
 
   const waiting = runs.filter((r) => r.project_change_set_status === "draft");
+  const runButton = (a: { workflow: string; label: string }, cls: string) => (
+    <button key={a.workflow} className={cls} type="button" disabled={!!why} title={why}
+            onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setStarting(a); }}>
+      {a.label}
+    </button>
+  );
   return (
-    <>
-      <p className="about">{step.about}</p>
-      {step.layered && (
-        <div className="switch">
-          {(["operational", "dimensional"] as Layer[]).map((l) => (
-            <button key={l} className={layer === l ? "primary" : ""} onClick={() => { setLayer(l); setPicks(new Set()); }}>
-              {l === "operational" ? "Silver" : "Gold"}
-            </button>
-          ))}
+    <div className="workflow-command-center">
+      <header className="workflow-commandbar project-section-toolbar">
+        <h1 className="project-section-title sr-only">{step.title}</h1>
+        <div className="workflow-command-context">
+          {step.layered ? (
+            <div className="mapping-layer-header">
+              <nav className="target-layer-switch" aria-label="Layer">
+                {(["operational", "dimensional"] as Layer[]).map((l) => (
+                  <a key={l} href={`#/step/${stepKey}`} className={layer === l ? "is-active" : ""}
+                     onClick={(e) => { e.preventDefault(); setLayer(l); setPicks(new Set()); }}>
+                    {l === "operational" ? "Silver" : "Gold"}
+                  </a>
+                ))}
+              </nav>
+              <span>{layer === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span>
+            </div>
+          ) : (
+            <span className={`lock-context${why ? "" : " is-held"}`}>{why ? why.replace(/^ACCESS-00\d: /, "") : "Tenant lock held · you can change"}</span>
+          )}
         </div>
-      )}
+        <div className="workflow-command-actions">
+          <span className="workflow-activity-slot">
+            <button type="button" className="button button-secondary button-small workflow-activity-toggle" onClick={() => setActivity(!activity)}>
+              Activity
+            </button>
+          </span>
+          <RefreshButton onClick={() => setVersion((v) => v + 1)} />
+          {actions.length === 1 ? runButton(actions[0], "button button-primary button-small") : (
+            <details className="workflow-command-menu">
+              <summary className="button button-primary button-small">Run {step.title}</summary>
+              <div className="workflow-command-menu-content">{actions.map((a) => runButton(a, "button button-secondary button-small"))}</div>
+            </details>
+          )}
+        </div>
+      </header>
       {waiting.map((r) => (
-        <div key={r.run_id} className="banner">
-          Draft {r.project_change_set_id} from Run {r.run_id} ({r.project_workflow}) is waiting for review.{" "}
-          <a href={`#/change-set/${r.project_change_set_id}`}>Review draft</a>
+        <div key={r.run_id} className="atlas-banner is-draft">
+          <span className="atlas-banner-dot" aria-hidden="true" />
+          <p><strong>Change set {r.project_change_set_id}</strong> from Run {r.run_id} ({r.project_workflow}) is waiting for review.</p>
+          <a href={`#/change-set/${r.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
         </div>
       ))}
-      <RunPanel
-        ctx={ctx}
-        actions={actions}
-        request={step.request(picks, layer, extra)}
-        noAI={step.noAI}
-        picked={step.picked(picks)}
-        ready={step.ready?.(picks)}
-        onEnded={() => setVersion((v) => v + 1)}
-      />
-      {runs.length > 0 && (
-        <section className="card">
-          <h3>Latest Runs</h3>
-          <table>
-            <tbody>
-              {runs.map((r) => (
-                <tr key={r.run_id}>
-                  <td>
-                    <a href={`#/run/${r.run_id}`}>Run {r.run_id}</a>
-                  </td>
-                  <td>{r.project_workflow}</td>
-                  <td className={`status ${r.run_status}`}>{r.run_status}</td>
-                  <td className="muted">{r.agent_model_display_name}</td>
-                  <td className="muted">{r.cost_usd !== null ? `$${Number(r.cost_usd).toFixed(3)}` : ""}</td>
-                  <td>
-                    {r.project_change_set_id && (
-                      <a href={`#/change-set/${r.project_change_set_id}`}>
-                        Draft {r.project_change_set_id} ({r.project_change_set_status})
-                      </a>
-                    )}
-                  </td>
-                  <td className="muted">{r.failure_message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+      <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} />
+      {starting && (
+        <RunDialog ctx={ctx} workflow={starting.workflow} label={starting.label} about={step.about} noAI={step.noAI}
+                   request={step.request(picks, layer)} picked={step.picked(picks)} ready={step.ready?.(picks)}
+                   waitingDraft={waiting[0]?.project_change_set_id ?? null}
+                   onClose={() => setStarting(null)}
+                   onStarted={(id) => { setStarting(null); setWatched(id); setActivity(true); setVersion((v) => v + 1); }} />
       )}
-      <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} extra={extra} setExtra={setExtra} />
-    </>
+      {activity && (
+        <ActivityPanel ctx={ctx} title={step.title} workflows={workflows} runId={watched} onPick={setWatched}
+                       onEnded={() => setVersion((v) => v + 1)} onClose={() => setActivity(false)} />
+      )}
+    </div>
   );
 }
