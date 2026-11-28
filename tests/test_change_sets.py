@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.problems import NotFound, Refused
+from core.projects import get_project_detail
 from core.change_sets import apply as apply_draft
 from core.change_sets import get_change_set, list_changes, make_draft, read_records, reject as reject_draft, validate
 
@@ -518,5 +519,6 @@ def test_a_note_and_its_new_group_in_one_draft(p):
     assert apply(p, change_set_id) == []
     assert [r["context_record_text"] for r in read_records(p.conn, p.ben, p.project, "context_record")] == [
         "VBAK holds sales order headers."]
+    assert get_project_detail(p.conn, p.ben, p.project)["row_counts"]["context_record"] == 1
     unknown = {"context_group": [{"context_group_name": "X", "context_type_code": "no_such_type"}]}
     assert check(p, make_draft(p.conn, p.ben, p.project, unknown, "Bad type")) == [("CHANGE-SET-003", 0)]

@@ -604,6 +604,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   says Notes where the prototype says Context (`docs/terminology.md`). Locally, the person's menu picks the demo
   person. Still React, Vite and TypeScript only. Until a page takes the prototype's markup, `styles.css` keeps its
   old look.
+- **Overview** is the prototype's step coverage: per step a count, how its newest Run ended, and a link on (to the
+  draft when one waits). For it the project detail also counts Notes, column profiles, code files and validation
+  checks (`ROW_COUNTS` in `core/projects.py`).
 - **Pages are picked by the address after `#`**, such as `#/step/enrichment` or `#/change-set/12`, so the back button
   works without a router library.
 - **One frame for every step page** (`StepPage.tsx`): what the step does, a Run panel (model, effort and extra

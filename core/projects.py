@@ -78,6 +78,16 @@ ROW_COUNTS = {
     "dimensional_object_mapping": """SELECT count(*) FROM workflow.dimensional_object_mapping AS m
         JOIN workflow.dimensional_entity AS e USING (dimensional_entity_id)
         WHERE e.project_id = %(p)s AND m.is_active""",
+    "context_record": """SELECT count(*) FROM project.context_record AS r
+        JOIN project.context_group AS g USING (context_group_id)
+        WHERE g.project_id = %(p)s AND r.is_active AND g.is_active""",
+    "attribute_profile": "SELECT count(*) FROM workflow.attribute_profile WHERE project_id = %(p)s AND is_active",
+    **{f"{m}_code": f"""SELECT count(*) FROM workflow.{m}_code AS c
+        JOIN workflow.{m}_entity AS e USING ({m}_entity_id)
+        WHERE e.project_id = %(p)s AND c.is_active""" for m in ("operational", "dimensional")},
+    **{f"{m}_validation_check": f"""SELECT count(*) FROM workflow.{m}_validation_check AS c
+        JOIN workflow.{m}_validation_group AS g USING ({m}_validation_group_id)
+        WHERE g.project_id = %(p)s AND c.is_active AND g.is_active""" for m in ("operational", "dimensional")},
 }
 
 

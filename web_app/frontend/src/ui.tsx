@@ -1,0 +1,47 @@
+// Small pieces the pages share, in the prototype's markup (its ui.js): a status badge, the banner of a draft that
+// waits for review, the refresh button, and how a time is written.
+
+import { useEffect, useState } from "react";
+import type { Ctx } from "./App";
+import { api } from "./api";
+import type { ChangeSetRow } from "./api";
+import { Icon } from "./icons";
+
+export type BadgeKind = "success" | "warning" | "danger" | "neutral";
+
+export const Badge = ({ kind, children }: { kind: BadgeKind; children: React.ReactNode }) => (
+  <span className={`status-badge is-${kind}`}>{children}</span>
+);
+
+export const num = (n: number) => n.toLocaleString("en-US");
+
+export const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+export const RefreshButton = ({ onClick }: { onClick: () => void }) => (
+  <button className="button button-secondary button-small refresh-button" type="button" aria-label="Refresh" title="Refresh" onClick={onClick}>
+    <Icon name="refresh" />
+  </button>
+);
+
+/** The project's newest draft waiting for review, if any. */
+export function useWaitingDraft(ctx: Ctx) {
+  const [draft, setDraft] = useState<ChangeSetRow | null>(null);
+  useEffect(() => {
+    api<ChangeSetRow[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/change-sets?project_id=${ctx.projectId}&status=draft`)
+      .then((list) => setDraft(list[0] ?? null))
+      .catch(ctx.showError);
+  }, [ctx.projectId, ctx.project?.project_version]);
+  return draft;
+}
+
+export const DraftBanner = ({ draft }: { draft: ChangeSetRow | null }) =>
+  draft && (
+    <div className="atlas-banner is-draft">
+      <span className="atlas-banner-dot" aria-hidden="true" />
+      <p>
+        <strong>Change set {draft.project_change_set_id}</strong> “{draft.project_change_set_title}” is waiting for review.
+      </p>
+      <a href={`#/change-set/${draft.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
+    </div>
+  );
