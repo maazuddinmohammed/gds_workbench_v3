@@ -7,7 +7,7 @@ side (steps 3 and 4a). Columns and the rules every call gets are in the [README]
 
 | # | Operation | Web | MCP tool | `core/` | Needs |
 |---|---|---|---|---|---|
-| S1 | List the tables you may put in scope: your tenant's and every global tenant's, 50 per page, with filters | `GET /api/tenants/{t}/tables` **Built** | - (a metadata snapshot holds them) | `catalog.list_tables` **Built** | `READ` |
+| S1 | List the tables you may put in scope: your tenant's and every global tenant's, 50 per page, with filters (zones, scope only, switched off, a search on schema, table or system) | `GET /api/tenants/{t}/tables` **Built** | - (a metadata snapshot holds them) | `catalog.list_tables` **Built** | `READ` |
 | S2 | See the project's current scope | `GET /api/projects/{p}/scope` **Built** | - (`scope.json` in a project snapshot). `see_project_scope` is **Built** and goes away once `create_snapshot` exists | `projects.current_scope` **Built** | `READ` |
 | S3 | Change the scope: add a table, switch one off or on, lock or unlock one | a draft with scope records (C1) **Built** | - (edit `scope.json` and push) | the scope part of the change set engine: its record shape, SCOPE-001 and 002, and how a record is saved **Built** | `CHANGE` |
 

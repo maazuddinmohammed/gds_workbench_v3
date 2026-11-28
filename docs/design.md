@@ -607,6 +607,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Overview** is the prototype's step coverage: per step a count, how its newest Run ended, and a link on (to the
   draft when one waits). For it the project detail also counts Notes, column profiles, code files and validation
   checks (`ROW_COUNTS` in `core/projects.py`).
+- **Scope** is the prototype's: In scope and Inactive tabs, pick rows to lock, unlock, deactivate or activate them,
+  and Add Tables (Source or Bronze, a search on schema, table or system, 50 a page, picks kept across pages). Each
+  makes a draft that opens on the review page; the old list of changes not saved yet (with Undo) is gone. Left out for
+  now: the prototype's Tenant and System pickers in Add Tables (the search covers the system) and the quick view.
 - **Pages are picked by the address after `#`**, such as `#/step/enrichment` or `#/change-set/12`, so the back button
   works without a router library.
 - **One frame for every step page** (`StepPage.tsx`): what the step does, a Run panel (model, effort and extra

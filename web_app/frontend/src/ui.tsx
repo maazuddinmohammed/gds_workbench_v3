@@ -1,5 +1,5 @@
 // Small pieces the pages share, in the prototype's markup (its ui.js): a status badge, the banner of a draft that
-// waits for review, the refresh button, and how a time is written.
+// waits for review, the refresh button, why a change is not possible now, and how numbers and times are written.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -12,6 +12,15 @@ export type BadgeKind = "success" | "warning" | "danger" | "neutral";
 export const Badge = ({ kind, children }: { kind: BadgeKind; children: React.ReactNode }) => (
   <span className={`status-badge is-${kind}`}>{children}</span>
 );
+
+/** Why this person cannot change the project now, or "" when they can (the backend checks it again). */
+export function whyNoChange(ctx: Ctx) {
+  if (!ctx.canChange) return "ACCESS-002: a Viewer can read, not change.";
+  if (!ctx.lock) return "ACCESS-003: take the tenant lock first.";
+  if (ctx.lock.locked_by_principal_id !== ctx.user.principal_id)
+    return `ACCESS-003: ${ctx.lock.locked_by_display_name} holds the lock on ${ctx.tenant.tenant_name}.`;
+  return "";
+}
 
 export const num = (n: number) => n.toLocaleString("en-US");
 
