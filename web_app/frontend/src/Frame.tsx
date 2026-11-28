@@ -86,8 +86,8 @@ export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: st
 }
 
 // The ribbon: the project's pages, then one per step. A step's circle shows how its newest Run ended.
-type StepState = "complete" | "waiting" | "running" | "failed" | "stopped" | "none" | "neutral";
-const STATE_WORD: Record<StepState, string> = {
+export type StepState = "complete" | "waiting" | "running" | "failed" | "stopped" | "none" | "neutral";
+export const STATE_WORD: Record<StepState, string> = {
   complete: "Completed", waiting: "Draft waiting", running: "Running", failed: "Failed", stopped: "Stopped", none: "Not run", neutral: "",
 };
 const CIRCLE: Record<StepState, string> = {
@@ -99,13 +99,13 @@ const RIBBON: [string, string, boolean?][] = [
     [`step/${key}`, s.title, ["relationships", "gold"].includes(key)]),
 ];
 
-function workflowsOf(key: string) {
+export function workflowsOf(key: string) {
   const step = STEPS[key.replace("step/", "")];
   return (step?.actions ?? []).flatMap((a) =>
     a.workflow.includes("{layer}") ? ["operational", "dimensional"].map((l) => a.workflow.replace("{layer}", l)) : [a.workflow]);
 }
 
-function stateOf(run: RunSummary | undefined): StepState {
+export function stateOf(run: RunSummary | undefined): StepState {
   if (!run) return "none";
   if (run.run_status === "running") return "running";
   if (run.project_change_set_status === "draft") return "waiting";

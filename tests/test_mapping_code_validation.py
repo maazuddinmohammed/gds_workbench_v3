@@ -8,7 +8,7 @@ The answers for Account from SAP are real ones a model gave on that model (tests
 import json
 from pathlib import Path
 
-from core import change_sets, runs
+from core import change_sets, projects, runs
 from test_models import apply, ledger_for, replay, s  # noqa: F401  (s is the fixture)
 
 ANSWERS = Path(__file__).resolve().parent / "answers"
@@ -87,6 +87,7 @@ def test_a_real_code_answer_keeps_the_code_rules_and_a_writing_statement_is_refu
     assert documents["operational_code_system"] == [ACCOUNT | {"operational_file_name": label, "system_code": "SAP_ERP",
                                                                "is_active": True}]
     assert apply(s, documents) == []
+    assert projects.get_project_detail(s.conn, s.ben, s.sales)["row_counts"]["operational_code"] == 1
     bad = documents["operational_code"][0] | {"operational_code_text": "DELETE FROM silver_sales.Account; SELECT 1"}
     found = change_sets.validate(s.conn, s.ben, change_sets.make_draft(s.conn, s.ben, s.sales, {"operational_code": [bad]}, "x"))
     assert [p.rule_id for p in found if p.level == "blocks_apply"] == ["CODE-002"]
@@ -101,8 +102,8 @@ def test_a_real_validation_answer_gets_the_fixed_pass_condition(s):
     assert len(checks) == len(answer("operational_validation")["checks"])
     assert {(c["validation_result_data_type"], c["validation_comparison_operator"], c["validation_comparison_value"])
             for c in checks} == {("integer", "equal", 0)}
-    draft = change_sets.make_draft(s.conn, s.ben, s.sales, documents, "checks")
-    assert [p.rule_id for p in change_sets.validate(s.conn, s.ben, draft) if p.level == "blocks_apply"] == []
+    assert apply(s, documents) == []
+    assert projects.get_project_detail(s.conn, s.ben, s.sales)["row_counts"]["operational_validation_check"] == len(checks)
 
 
 def test_validation_001_a_pass_condition_that_does_not_fit(s):
