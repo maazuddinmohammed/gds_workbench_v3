@@ -1,12 +1,12 @@
-// The web app's frame, in the layout of the prototype (Nov 22): a sidebar for the tenant's pages, a top bar with the
-// tenant, project and who is signed in, and for a project a header with its lock and a ribbon of the workflow steps.
-// Pages are picked by the address after # (for example #/step/enrichment), so the browser's back button works.
-// All rules are checked by the backend; the pages only show what it answers.
+// The web app: which tenant and project are open, and which page shows. The frame (top bar, sidebar, project header
+// and step ribbon) is the Atlas prototype's (Frame.tsx). Pages are picked by the address after # (for example
+// #/step/enrichment), so the browser's back button works. All rules are checked by the backend; the pages only show
+// what it answers.
 
 import { useEffect, useState } from "react";
-import { api, ApiError, DEMO_USERS, demoUser, IS_LOCAL, setDemoUser } from "./api";
-import type { Project, ProjectDetail, Tenant, User } from "./api";
-import { LockBar } from "./LockBar";
+import { api, ApiError } from "./api";
+import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
+import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, ReviewPage, RunPage } from "./Pages";
 import { NotesPage } from "./NotesPage";
 import { PromptsPage } from "./PromptsPage";
@@ -18,6 +18,8 @@ export type Ctx = {
   tenant: Tenant;
   project: ProjectDetail | null;
   projectId: number | null;
+  inProject: boolean;
+  lock: Lock | null;
   canChange: boolean;
   go: (hash: string) => void;
   refresh: () => void; // read the project again, after an Apply
@@ -34,8 +36,6 @@ function useHash() {
   return hash.slice(2).split("/");
 }
 
-const PROJECT_PAGES = [["overview", "Overview"], ["scope", "Scope"], ["notes", "Notes"], ...Object.entries(STEPS).map(([key, s]) => [`step/${key}`, s.title])];
-
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -44,6 +44,9 @@ export function App() {
   const [projectId, setProjectId] = useState<number | null>(Number(localStorage.getItem("gds.project")) || null);
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [saved, setSaved] = useState(0);
+  const [lock, setLock] = useState<Lock | null>(null);
+  const [open, setOpen] = useState<"lock" | "menu" | null>(null);
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, ...args] = useHash();
 
@@ -70,6 +73,7 @@ export function App() {
         setProjectId((now) => (list.some((p) => p.project_id === now) ? now : (list[0]?.project_id ?? null)));
       })
       .catch(showError);
+    api<{ lock: Lock | null }>("GET", `/api/tenants/${tenantId}/lock`).then((r) => setLock(r.lock)).catch(showError);
   }, [tenantId]);
 
   useEffect(() => {
@@ -78,123 +82,64 @@ export function App() {
     api<ProjectDetail>("GET", `/api/projects/${projectId}`).then(setProject).catch(showError);
   }, [projectId, saved, page]); // read again on every page, so the version is current after others' changes
 
+  useEffect(() => setOpen(null), [page, args.join("/")]); // a new page closes the lock panel and the menu
+
   const tenant = tenants.find((t) => t.tenant_id === tenantId);
-  if (!user || !tenant) return <div className="loading">{error ?? "Loading…"}</div>;
+  if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
+  if (page === "entry")
+    return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/projects"; }} />;
+  const inProject = !["projects", "change-sets", "change-set", "prompts"].includes(page);
   const ctx: Ctx = {
     user,
     tenant,
     project,
     projectId,
+    inProject,
+    lock,
     canChange: tenant.permissions.includes("CHANGE"),
     go: (hash) => (window.location.hash = hash),
     refresh: () => setSaved((n) => n + 1),
     showError,
   };
-  const inProject = !["home", "projects", "change-sets", "change-set", "prompts"].includes(page);
   const current = page === "step" ? `step/${args[0]}` : page;
+  const pages = (
+    <>
+      {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
+      {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
+      {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}
+      {page === "prompts" && <PromptsPage ctx={ctx} />}
+      {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}
+      {inProject && projectId !== null && (
+        <>
+          {page === "overview" && <OverviewPage ctx={ctx} />}
+          {page === "scope" && <ScopePage ctx={ctx} />}
+          {page === "notes" && <NotesPage ctx={ctx} />}
+          {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
+          {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1]} />}
+        </>
+      )}
+    </>
+  );
 
   return (
-    <div className="shell">
-      <nav className="sidebar">
-        <div className="brand">GDS Workbench</div>
-        {[["projects", "Projects"], ["change-sets", "Change sets"], ["prompts", "Prompts"]].map(([key, label]) => (
-          <a key={key} href={`#/${key}`} className={page === key ? "on" : ""}>
-            {label}
-          </a>
-        ))}
-        {project && (
-          <div className="open-project">
-            <div className="muted-light">Open project</div>
-            <a href="#/overview" className={inProject ? "on" : ""}>
-              {project.project_name}
-            </a>
-          </div>
-        )}
-      </nav>
-      <div className="main">
-        <header className="topbar">
-          <label>
-            <span className="small">Tenant</span>
-            <select value={tenant.tenant_id} onChange={(e) => setTenantId(Number(e.target.value))}>
-              {tenants.map((t) => (
-                <option key={t.tenant_id} value={t.tenant_id}>
-                  {t.tenant_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="small">Project</span>
-            <select value={projectId ?? ""} onChange={(e) => setProjectId(Number(e.target.value))}>
-              {projects.length === 0 && <option value="">No projects</option>}
-              {projects.map((p) => (
-                <option key={p.project_id} value={p.project_id}>
-                  {p.project_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="spacer" />
-          <LockBar key={tenant.tenant_id} tenant={tenant} user={user} onChange={() => setError(null)} onError={showError} />
-          {IS_LOCAL ? (
-            <select
-              value={demoUser()}
-              onChange={(e) => {
-                setDemoUser(e.target.value);
-                window.location.reload();
-              }}
-            >
-              {DEMO_USERS.map((u) => (
-                <option key={u.email} value={u.email}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span>{user.display_name}</span>
-          )}
-        </header>
-        {inProject && project && (
-          <section className="project-head">
-            <div>
-              <h1>{project.project_name}</h1>
-              <div className="muted">{project.project_description}</div>
-            </div>
-            <span className="pill">Version {project.project_version}</span>
-            {project.is_locked && <span className="pill warn">Project locked</span>}
-          </section>
-        )}
-        {inProject && (
-          <nav className="ribbon">
-            {PROJECT_PAGES.map(([key, label]) => (
-              <a key={key} href={`#/${key}`} className={current === key ? "on" : ""}>
-                {label}
-              </a>
-            ))}
-          </nav>
-        )}
-        {error && (
-          <p className="error" onClick={() => setError(null)}>
-            {error}
-          </p>
-        )}
-        <main className="content">
-          {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
-          {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
-          {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}
-          {page === "prompts" && <PromptsPage ctx={ctx} />}
-          {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}
-          {inProject && projectId !== null && (
-            <>
-              {page === "overview" && <OverviewPage ctx={ctx} />}
-              {page === "scope" && <ScopePage ctx={ctx} />}
-              {page === "notes" && <NotesPage ctx={ctx} />}
-              {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
-              {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1]} />}
-            </>
-          )}
-        </main>
-      </div>
+    <div className={`app-shell${navCollapsed ? " is-global-nav-collapsed" : ""}`} onClick={() => open === "menu" && setOpen(null)}>
+      <Topbar ctx={ctx} menuOpen={open === "menu"} onMenu={() => setOpen(open === "menu" ? null : "menu")} />
+      <Sidebar ctx={ctx} page={page} collapsed={navCollapsed} onToggle={() => setNavCollapsed(!navCollapsed)} />
+      {inProject ? (
+        <div className="workspace workspace-project">
+          <ProjectHeader ctx={ctx} current={current} onLock={() => setOpen("lock")} />
+          <main className="project-workspace">{pages}</main>
+        </div>
+      ) : (
+        <main className="workspace">{pages}</main>
+      )}
+      {open === "lock" && <LockDialog ctx={ctx} onLock={(next) => { setLock(next); setError(null); }} onClose={() => setOpen(null)} />}
+      {open === "menu" && <UserMenu ctx={ctx} />}
+      {error && (
+        <div className="atlas-toast is-stop" role="status" onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
     </div>
   );
 }

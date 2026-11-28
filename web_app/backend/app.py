@@ -303,8 +303,8 @@ def start_run(project_id: int, body: NewRun, user=Depends(signed_in), conn=Depen
 
 
 @app.get("/api/projects/{project_id}/runs")
-def project_runs(project_id: int, user=Depends(signed_in), conn=Depends(database)):
-    return runs.list_runs(conn, user.principal_id, project_id)
+def project_runs(project_id: int, limit: int = 20, user=Depends(signed_in), conn=Depends(database)):
+    return runs.list_runs(conn, user.principal_id, project_id, limit)
 
 
 @app.get("/api/runs/{run_id}")

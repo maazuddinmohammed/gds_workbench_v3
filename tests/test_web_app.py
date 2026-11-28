@@ -148,6 +148,13 @@ def test_me_shows_the_user_and_their_tenants(web):
     assert [(t["tenant_code"], t["role"]) for t in body["tenants"]] == [("ACME", "developer"), ("GDS", "viewer")]
 
 
+def test_the_project_runs_newest_first_as_many_as_asked(web):
+    newer = runs.start_run(web.conn, web.ben, web.sales, "object_enrichment")
+    path = f"/api/projects/{web.sales}/runs"
+    assert [r["run_id"] for r in web.call("ben@demo.local", "GET", path).json()] == [newer, web.run]
+    assert [r["run_id"] for r in web.call("ben@demo.local", "GET", path, params={"limit": 1}).json()] == [newer]
+
+
 def test_the_scope_loop_through_http(web):
     ben = lambda method, path, **kw: web.call("ben@demo.local", method, path, **kw)  # noqa: E731
 
