@@ -68,7 +68,7 @@ export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: st
       <nav id="workspace-navigation-links">
         {NAV.map(([key, label, short, icon]) => (
           <a key={key} aria-label={label} data-short-label={short} title={label} href={`#/${key}`}
-             className={`nav-item${page === key ? " is-active active" : ""}`}>
+             className={`nav-item${page === key || page === key.replace(/s$/, "") ? " is-active active" : ""}`}>
             <Icon name={icon} />
             <span className="nav-item-label">{label}</span>
           </a>

@@ -10,7 +10,7 @@ import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from 
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
 import { ReviewPage } from "./Review";
 import { NotesPage } from "./NotesPage";
-import { PromptsPage } from "./PromptsPage";
+import { PromptPage, PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
 import { STEPS, StepPage } from "./StepPage";
 
@@ -91,7 +91,7 @@ export function App() {
   if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
   if (page === "entry")
     return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/projects"; }} />;
-  const inProject = !["projects", "change-sets", "change-set", "prompts"].includes(page);
+  const inProject = !["projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
   const ctx: Ctx = {
     user,
     tenant,
@@ -111,12 +111,13 @@ export function App() {
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
+      {page === "prompt" && <PromptPage ctx={ctx} promptId={Number(args[0])} />}
       {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}
       {inProject && projectId !== null && (
         <>
           {page === "overview" && <OverviewPage ctx={ctx} />}
           {page === "scope" && <ScopePage ctx={ctx} />}
-          {page === "notes" && <NotesPage ctx={ctx} />}
+          {page === "notes" && <NotesPage ctx={ctx} group={args[0] && decodeURIComponent(args[0])} />}
           {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
           {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1]} />}
         </>

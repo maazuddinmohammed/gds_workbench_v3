@@ -191,7 +191,7 @@ function modelView(m: "operational" | "dimensional", page: string) {
     return (
       <>
         <section className="detail-section atlas-run-pick">
-          {ctx.canChange && <button onClick={loadOrder}>Work out the load order</button>}
+          {ctx.canChange && <button className="button button-secondary button-small" type="button" onClick={loadOrder}>Work out the load order</button>}
           <label>
             Subject area for the Run{" "}
             <select value={picked} onChange={(e) => setPicks(new Set(e.target.value ? [e.target.value] : []))}>

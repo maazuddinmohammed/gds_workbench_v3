@@ -1,39 +1,12 @@
-/* The pages' own look until each page takes the prototype's markup (then its rules here go). The frame is drawn by
-   v2.css and atlas.css, so the element rules here stay inside <main>. */
-:root { --muted: #66708a; --green: #1a7f37; --red: #b42318; --amber: #9a6700; }
+/* The few things the pages need that v2.css and atlas.css (the Atlas prototype's look) do not draw. */
+:root { --muted: #66708a; --amber: #9a6700; }
 main a { cursor: pointer; }
-.card, .panel, .review, .changes { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
-.card h2, .panel h2, .review h2 { font-size: 15px; margin: 0 0 10px; }
-.card h3 { font-size: 13.5px; margin: 4px 0 8px; }
-.about { color: var(--muted); margin: 0; }
-.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
-/* Two small layouts the step pages need that the prototype draws inline. */
-.atlas-two-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; align-items: start; }
-.atlas-run-pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .project-workspace, .workspace { display: flex; flex-direction: column; gap: 14px; }
-main table { border-collapse: collapse; width: 100%; }
-main th, main td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eef1f7; vertical-align: top; }
-main th { font-weight: 600; color: var(--muted); font-size: 12px; white-space: nowrap; }
-td.long { min-width: 260px; max-width: 480px; }
-tr.off td { color: #9aa3b5; }
+.atlas-two-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.atlas-run-pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .records-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
-.tag { margin-left: 6px; font-size: 10.5px; padding: 1px 6px; border-radius: 10px; background: #eef1f7; color: #57606a; }
-main button:not(.button) { font: inherit; padding: 5px 12px; border-radius: 8px; border: 1px solid #cfd7e6; background: white; cursor: pointer; }
-main button.primary { background: var(--accent, #1d3fa8); color: white; border-color: var(--accent, #1d3fa8); }
-main button:disabled { opacity: 0.5; cursor: default; }
-main input, main select, main textarea { font: inherit; padding: 4px 8px; border: 1px solid #cfd7e6; border-radius: 8px; background: white; }
-.grow { flex: 1; min-width: 220px; }
-.status.running { color: #1d3fa8; } .status.completed, .status.applied { color: var(--green); }
-.status.failed, .status.rejected { color: var(--red); } .status.stopped, .status.draft { color: var(--amber); }
-.banner { background: #fff8e1; border: 1px solid #f3dc9a; border-radius: 10px; padding: 8px 12px; }
-.message { color: var(--green); background: #e7f7ec; padding: 8px 12px; border-radius: 8px; margin: 0; }
-.muted { color: var(--muted); }
-.problem { color: var(--red); } .warning { color: var(--amber); }
-.plus { color: var(--green); font-weight: 600; } .minus { color: var(--red); font-weight: 600; }
-.filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
-.pager, .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.changes ul { padding-left: 18px; }
-tr.leaving td { text-decoration: line-through; color: #9aa3b5; }
-.review h3 { font-size: 13.5px; margin: 14px 0 4px; }
+.records-bar input, .atlas-run-pick select { font: inherit; padding: 4px 8px; border: 1px solid #cfd7e6; border-radius: 8px; background: white; }
+tr.off td { color: #9aa3b5; }
 main pre { background: #f6f8fc; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; font-size: 12px; }
-.switch { display: flex; gap: 6px; }
+.muted { color: var(--muted); }
+.warning { color: var(--amber); }
