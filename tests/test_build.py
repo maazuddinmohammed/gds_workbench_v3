@@ -81,7 +81,7 @@ def test_web_folder_runs_from_its_own_folder_and_serves_the_built_page(tmp_path)
     assert answer["core"] == str((folder / "core").resolve())
     assert answer["health"]["version"] == (folder / "version.txt").read_text().strip()
     assert answer["health"]["environment"] == "production"
-    assert "<title>GDS Workbench</title>" in answer["page"]
+    assert "<title>Atlas</title>" in answer["page"]
     assert "X-Forwarded-Email" not in "".join(p.read_text() for p in (folder / "static").rglob("*.js"))
 
 
