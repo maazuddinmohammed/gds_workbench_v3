@@ -3,8 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CatalogTable, ScopeTable } from "./api.ts";
-import { addTable, inScopeAfter, removeTable, rowKey, undo } from "./scopeChanges.ts";
-import type { Pending } from "./scopeChanges.ts";
+import { addRecords, editRecords } from "./scopeChanges.ts";
 
 function table(schema: string, name: string, connectionTenant: string, connection: string, system: string): CatalogTable {
   return {
@@ -25,45 +24,32 @@ function scopeRow(schema: string, name: string, active: boolean, locked: boolean
 
 const VBAK = table("sap", "VBAK", "ACME", "sap_erp", "SAP_ERP");
 const BRONZE = table("bronze_sap", "vbak", "GDS", "gds_us", "GDS_US");
-const none: Pending = new Map();
 
 test("adding a table not in scope makes a record named by its connection's tenant", () => {
-  const records = [...addTable(none, [], BRONZE).values()];
-  assert.deepEqual(records, [{
+  assert.deepEqual(addRecords([], [BRONZE]), [{
     tenant_code: "GDS", system_code: "GDS_US", connection_code: "gds_us", object_schema: "bronze_sap",
     object_name: "vbak", is_active: true, is_locked: false,
   }]);
 });
 
 test("adding a table already in scope makes no record", () => {
-  assert.equal(addTable(none, [scopeRow("sap", "VBAK", true, false)], VBAK).size, 0);
-});
-
-test("taking out a locked row switches it off and keeps its lock", () => {
-  const row = scopeRow("sap", "VBAK", true, true);
-  const records = [...removeTable(none, [row], row).values()];
-  assert.equal(records.length, 1);
-  assert.equal(records[0].is_active, false);
-  assert.equal(records[0].is_locked, true);
+  assert.deepEqual(addRecords([scopeRow("sap", "VBAK", true, false)], [VBAK]), []);
 });
 
 test("putting back a row taken out earlier switches it on and keeps its lock", () => {
-  const records = [...addTable(none, [scopeRow("sap", "VBAK", false, true)], VBAK).values()];
-  assert.equal(records[0].is_active, true);
-  assert.equal(records[0].is_locked, true);
+  const [r] = addRecords([scopeRow("sap", "VBAK", false, true)], [VBAK]);
+  assert.equal(r.is_active, true);
+  assert.equal(r.is_locked, true);
 });
 
-test("adding back a table you just took out cancels the change", () => {
-  const scope = [scopeRow("sap", "VBAK", true, false)];
-  const removed = removeTable(none, scope, scope[0]);
-  assert.equal(inScopeAfter(removed, scope, scope[0]), false);
-  const back = addTable(removed, scope, VBAK);
-  assert.equal(back.size, 0);
-  assert.equal(inScopeAfter(back, scope, scope[0]), true);
+test("taking out a locked row switches it off and keeps its lock", () => {
+  const [r] = editRecords([scopeRow("sap", "VBAK", true, true)], { is_active: false });
+  assert.equal(r.is_active, false);
+  assert.equal(r.is_locked, true);
 });
 
-test("undo forgets one change and keeps the others", () => {
-  const two = addTable(addTable(none, [], VBAK), [], BRONZE);
-  const left = undo(two, rowKey(scopeRow("sap", "VBAK", true, false)));
-  assert.deepEqual([...left.values()].map((r) => r.object_name), ["vbak"]);
+test("locking rows changes only the open ones and keeps them in scope", () => {
+  const rows = [scopeRow("sap", "VBAK", true, false), scopeRow("sap", "VBAP", true, true)];
+  assert.deepEqual(editRecords(rows, { is_locked: true }).map((r) => [r.object_name, r.is_active, r.is_locked]),
+    [["VBAK", true, true]]);
 });

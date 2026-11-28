@@ -57,6 +57,12 @@ def test_zone_filter(cat):
     assert ids(page) == [cat.erp_bronze, cat.shared_bronze, cat.erp_gold]
 
 
+def test_search_finds_a_schema_name_or_system_ignoring_case(cat):
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, search="vbak")) == [cat.erp_source]
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, search="BRONZE_ERP.ord")) == [cat.erp_bronze]
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, search="erp_db")) == [cat.erp_source]
+
+
 def test_unknown_zone_is_refused(cat):
     with pytest.raises(ValueError, match="platinum"):
         list_tables(cat.conn, cat.eve, cat.erp, zones=["platinum"])
