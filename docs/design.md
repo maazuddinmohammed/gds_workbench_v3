@@ -628,6 +628,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   in plain words, and every problem with its rule ID (only while it waits for a decision). Apply and Reject each ask
   once more. As Maaz chose on Nov 21, the record by record list is not shown by default: it sits folded under the
   counts, loaded on demand, and a record that causes a problem can be taken out from the problem itself.
+- **Prompts** is the prototype's: tabs by step, the ledger (belongs to, step and kind of Run, latest version,
+  default), and a prompt's own page with its version history and the text of each version, read only for now.
+  **Notes** is the prototype's Context page under v3's word: the Note groups, then one group's Notes; Add Note makes
+  a draft. `styles.css` keeps only the few layouts the two stylesheets do not draw.
 - **Projects and Change Sets** are the prototype's ledgers. Change Sets has Waiting and All tabs; the prototype's
   Project and Metadata tabs come with metadata change sets.
 - **Tool based Runs** (Silver and Gold, `core/models.py`): one `Ledger` class serves both models. The conversation
