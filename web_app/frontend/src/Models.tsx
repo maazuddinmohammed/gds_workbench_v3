@@ -2,7 +2,7 @@
 // subject area, as entities, as links), a quick view, the bulk bar and More; then one entity with its definition,
 // attributes and their roles, its entity sources with their attribute sources, and its links.
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import { tableKey, useRecords, useScope } from "./Records";
@@ -173,6 +173,7 @@ export function modelView(m: M) {
 function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: ReturnType<typeof useModel> }) {
   const { m, name, areasOf, attrsOf, role, sources, attrSources, links, scope, entities } = model;
   const [editing, setEditing] = useState(false);
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const L = LAYER[m];
   const why = e.is_locked ? "This entity is locked. Unlock it first." : whyNoChange(ctx);
   const system = new Map(scope.map((t) => [tableKey(t), t.system_code]));
@@ -233,27 +234,39 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
       <section className="detail-section modeled-source-mappings">
         <header><h2>Entity sources</h2><span>{mySources.length} {m === "operational" ? "tables in scope" : "Silver entities"}</span></header>
         <Ledger cols={6} empty="No source yet." head={<><th>System</th><th>Schema</th><th>{m === "operational" ? "Table" : "Silver entity"}</th><th>Note for mapping</th><th>Status</th><th>Details</th></>}>
-          {mySources.map((s) => (
-            <tr key={sourceKey(s)}>
-              <td>{m === "operational" ? system.get(tableKey(s)) : "—"}</td>
-              <td>{String(m === "operational" ? s.object_schema : s.operational_entity_schema_name)}</td>
-              <td><strong>{brk(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
-              <td className="modeled-source-rationale">{String(s[`${m}_entity_source_note`] ?? "—")}</td>
-              <td>{onOff(s.is_active)}</td>
-              <td>
-                <details className="modeled-source-detail">
-                  <summary>Attribute sources</summary>
-                  <ol className="mapping-value-list">
-                    {colsOf(s).map((a) => (
-                      <li key={String(a[`${m}_attribute_name`])}><span className="mapping-json-scalar"><span>
-                        {String(m === "operational" ? a.attribute_name : a.operational_attribute_name)} → {String(a[`${m}_attribute_name`])}
-                      </span></span></li>
-                    ))}
-                  </ol>
-                </details>
-              </td>
-            </tr>
-          ))}
+          {mySources.map((s) => {
+            const open = opened.has(sourceKey(s));
+            return (
+              <Fragment key={sourceKey(s)}>
+                <tr>
+                  <td>{m === "operational" ? system.get(tableKey(s)) : "—"}</td>
+                  <td>{String(m === "operational" ? s.object_schema : s.operational_entity_schema_name)}</td>
+                  <td><strong>{brk(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
+                  <td className="modeled-source-rationale">{String(s[`${m}_entity_source_note`] ?? "—")}</td>
+                  <td>{onOff(s.is_active)}</td>
+                  <td><button className="text-action" type="button" aria-expanded={open} onClick={() => setOpened(toggled(opened, sourceKey(s)))}>
+                    {open ? "Hide" : "Show"} attribute sources ({colsOf(s).length})</button></td>
+                </tr>
+                {open && (
+                  <tr className="modeled-source-attributes">
+                    <td colSpan={6}>
+                      <table>
+                        <thead><tr><th>{m === "operational" ? "Source column" : "Silver attribute"}</th><th>{L.name} attribute</th></tr></thead>
+                        <tbody>
+                          {colsOf(s).map((a) => (
+                            <tr key={String(a[`${m}_attribute_name`])}>
+                              <td>{brk(m === "operational" ? a.attribute_name : a.operational_attribute_name)}</td>
+                              <td><strong>{brk(a[`${m}_attribute_name`])}</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </Ledger>
       </section>
       <section className="detail-section">
