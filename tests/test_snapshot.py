@@ -220,3 +220,16 @@ def test_a_sql_file_outside_an_entity_folder_stops_the_load(d):
     change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Stray SQL")
     with pytest.raises(ValueError, match="silver/stray.sql"):
         snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
+
+
+def test_the_overviews_list_every_table_area_key_column_and_entity(d):
+    assert change_sets.apply(d.conn, d.ben, change_sets.make_draft(d.conn, d.ben, d.sales, SILVER_ORDER, "SalesOrder")) == []
+    found = files(snapshot.create(d.conn, d.ben, d.sales)[2])
+    overview = found["_overview.rows"].splitlines()
+    assert overview[0] == "object_schema|object_name|system_code|row_count|column_count|object_definition|subject_areas"
+    assert overview[1].startswith("sap|VBAK|SAP_ERP|") and overview[1].endswith("|[]")
+    assert found["_link-columns.rows"] == "none\n"  # no column is marked as a key yet
+    entities = found["silver/_entities.rows"].splitlines()
+    assert entities[1].startswith("silver_sales|SalesOrder|") and "|3|" in entities[1]  # its three attributes
+    assert found["gold/_entities.rows"] == "none\n"
+    assert "_overview.rows" in found["README.md"]

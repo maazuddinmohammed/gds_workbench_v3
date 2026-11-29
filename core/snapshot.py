@@ -8,7 +8,9 @@ switched-off rows included. A file holds one part, or several: then each line na
 about one thing starts with a line naming it (`{"file": "table", ...}`), and the lines after it take their names
 from it (design/vscode/bridge.md). So far: `settings.jsonl`, `scope.jsonl`, `context_records/<type>.jsonl`,
 `subject-areas.jsonl`, `relationships.jsonl`, `tables/<schema>/<table>.rows` and `.jsonl`, and the Silver and Gold
-folders, one per entity (`entity.jsonl`, `mapping.jsonl`, `validation.jsonl` and each code file's `.sql`). A push sends a zip of the same shape back; loading it replaces the change set's records with
+folders, one per entity (`entity.jsonl`, `mapping.jsonl`, `validation.jsonl` and each code file's `.sql`). Files
+starting with `_` are overviews worked out at the pull: `_overview.rows`, `_link-columns.rows` and each model's
+`_entities.rows`. A push sends a zip of the same shape back; loading it replaces the change set's records with
 every line it holds. A missing line, field or file changes nothing, an empty line (every value null) too, and a push
 never deletes: `"is_active": false` switches a row off.
 """
@@ -114,6 +116,36 @@ def _models(folder):
     return split
 
 
+def _overviews(lines, cur, project_id):
+    """The `_` files, to read before opening the others: every scope table and subject area, every table's key
+    columns, and each model's entities, one line each."""
+    active = lambda part: [line for line in lines[part] if line["is_active"]]  # noqa: E731
+    areas_of = {}
+    for t in active("subject_area_table"):
+        areas_of.setdefault((t["object_schema"].lower(), t["object_name"].lower()), []).append(t["subject_area_name"])
+    tables = [t | {"subject_areas": sorted(areas_of.get((t["object_schema"].lower(), t["object_name"].lower()), []))}
+              for t in blocks.scope_tables(cur, project_id)]
+    areas = [a | {"table_count": sum(a["subject_area_name"] in names for names in areas_of.values())} for a in active("subject_area")]
+    keys = [c for c in active("attribute_enrichment") if c["is_natural_key"] or c["is_surrogate_key"] or c["is_foreign_key_candidate"]]
+    files = {
+        "_overview.rows": blocks.rows(tables, ("object_schema", "object_name", "system_code", "row_count", "column_count",
+                                               "object_definition", "subject_areas")) + "\n\n"
+                          + blocks.rows(areas, ("subject_area_name", "subject_area_definition", "table_count")) + "\n",
+        "_link-columns.rows": blocks.rows(keys, ("object_schema", "object_name", "attribute_name", "is_natural_key",
+                                                 "is_surrogate_key", "is_foreign_key_candidate")) + "\n",
+    }
+    for folder, m in MODELS.items():
+        entities = [e | {"attribute_count": sum(a[f"{m}_entity_name"] == e[f"{m}_entity_name"]
+                                                and a[f"{m}_entity_schema_name"] == e[f"{m}_entity_schema_name"]
+                                                for a in active(f"{m}_attribute"))}
+                    for e in active(f"{m}_entity")]
+        kind = "operational_entity_type_code" if m == "operational" else "dimensional_entity_type"
+        files[f"{folder}/_entities.rows"] = blocks.rows(entities, (f"{m}_entity_schema_name", f"{m}_entity_name", kind,
+                                                                   f"{m}_entity_dependency_order", "attribute_count",
+                                                                   f"{m}_entity_definition")) + "\n"
+    return files
+
+
 # Each kind of file: the paths it has, the parts its lines hold, and how the pull writes its files
 # ({part: lines}, cursor, project -> {path: lines, or the text of a .rows file}). A file of one part has lines without
 # "part".
@@ -131,11 +163,18 @@ FILES = [
 
 README = """# {project_name} ({tenant_code}), version {project_version}
 
-Files you edit, one database row per line (JSON). Each line names its row by names and codes, never by ids:
+Read first: `_overview.rows` (every scope table, then every subject area), `_link-columns.rows` (every table's key
+columns) and `silver/_entities.rows` and `gold/_entities.rows` (every entity). A `.rows` file is facts to read, not to
+edit: a line of field names, then one line per row, fields split by |; `none` means empty.
+
+Files you edit (`.jsonl`), one database row per line (JSON). Each line names its row by names and codes, never by ids.
+In a file of several parts, "part" says which. A file's first line may name what it is about ("file"), and its other
+lines take those names. Each Silver and Gold entity's SQL is a `.sql` file in its folder.
 {files}
 
-- To add a row, add a line. To change one, edit its values. To switch one off, set "is_active": false; to bring it
-  back, set it to true. Nothing is ever deleted, and a line you leave out changes nothing.
+- To add a row, add a line, or fill in an empty one (every value null). To change one, edit its values. To switch one
+  off, set "is_active": false; to bring it back, set it to true. Nothing is ever deleted, and a line you leave out,
+  or leave empty, changes nothing.
 - Push the folder back: the server loads every line into one change set and checks it. Each problem names its rule,
   file and line. A person applies the change set after reviewing it.
 - gds.json says which project version these files were taken from. A push built on an older version is refused:
@@ -154,11 +193,11 @@ def create(conn, principal_id, project_id, via_mcp=False):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("gds.json", json.dumps(meta, indent=1))
         z.writestr("README.md", README.format(files="\n".join(_shape(path, parts) for path, parts, _ in FILES), **meta))
+        lines = {part: [({"part": part} if len(parts) > 1 else {}) | record
+                        for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
+                 for _, parts, _ in FILES for part in parts}
         with conn.cursor(row_factory=dict_row) as cur:
-            for _, parts, split in FILES:
-                lines = {part: [({"part": part} if len(parts) > 1 else {}) | record
-                                for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
-                         for part in parts}
+            for split in [split for _, _, split in FILES] + [_overviews]:
                 for name, found in split(lines, cur, project_id).items():
                     z.writestr(name, found if isinstance(found, str)
                                else "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in found))
