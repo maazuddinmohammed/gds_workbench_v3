@@ -623,7 +623,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   official `openai` package and its Responses API, streamed, strict JSON schema, no retries. The web app reads
   v2's `GDS_WEB_FOUNDRY_OPENAI_BASE_URL` and `GDS_WEB_FOUNDRY_API_KEY`, and one new setting,
   `GDS_WEB_OPENAI_API_KEY`, which `scripts/run_local.py` fills from `OPEN_AI_KEY` in `.env`. The seed adds the
-  `openai` provider with GPT-6.2 Sol and GPT-6 Luna (prices as on Foundry, cached input at a tenth). With no model
+  `openai` provider with GPT-6.2 Sol and GPT-6 Luna (prices as on Foundry, cached input at a tenth); a deployment's
+  install (`scripts/db_install.py`) switches off every model but Foundry's OpenAI ones (Nov 29, Maaz). With no model
   set on the project, a Run uses the first active model of a provider core/ can call.
 - **Starter prompts are files**, one per step in `database/seed/prompts/`, loaded by `scripts/local_db.py` and
   `scripts/db_install.py` after the seed (a changed text becomes a new version; nothing is removed). A starter version

@@ -7,7 +7,8 @@ Set the variables below, then run it from the repo:
 
 Everything is every install file, every seed file and the starter prompts: the same files and order as
 scripts/local_db.py, never the demo data. 00_preflight.sql stops it unless the database is empty, and
-99_verify_install.sql checks the result. A name is a file in database/install/ or database/seed/, or `prompts` for the
+99_verify_install.sql checks the result. Then it switches off every AI model but Foundry's OpenAI ones: the others in
+the seed are for testing on this computer and cannot be called in a deployment (Nov 29, Maaz). A name is a file in database/install/ or database/seed/, or `prompts` for the
 starter prompts in database/seed/prompts/. Seed files and prompts are safe to run again; install files make tables, so
 they run once.
 
@@ -29,6 +30,11 @@ PORT = 5432
 DATABASE = "<new database>"
 USER = "<admin login>"
 SSLMODE = "require"  # Azure Postgres takes encrypted connections only
+
+ONLY_FOUNDRY_MODELS = """
+UPDATE reference.agent_model SET is_active = false, updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
+ WHERE agent_provider_id <> (SELECT agent_provider_id FROM reference.agent_provider
+                              WHERE agent_provider_code = 'foundry_openai')"""
 
 
 def run(conn, name):
@@ -52,6 +58,7 @@ def main(names):
                 run(conn, name)
         else:
             local_db.run_files(conn, with_demo=False)
+            conn.execute(ONLY_FOUNDRY_MODELS)
     print(f"done: database {DATABASE} on {HOST}")
 
 
