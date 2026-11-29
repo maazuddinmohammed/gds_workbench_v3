@@ -44,21 +44,21 @@ defaults below.
 1. List the candidate columns of `<from_table>`: every column marked `is_foreign_key_candidate`, and every other
    column whose name ends like a reference (`_id`, `_code`, `_key`, `_number`, `_user`, `_by`) or names a thing
    another table is about. Skip only the table's own key (see below), technical load columns and free text.
-2. For each candidate, find the thing it refers to. Look past role words: `current_assigned_compliance_region_id`,
-   `secondary_region_id` and `reviewer_region_id` all refer to a region; `created_by`, `archived_user` and
-   `tracking_system_user_id` refer to a user.
+2. For each candidate, find the thing it refers to. Look past role words: `ship_to_customer_id`,
+   `bill_to_customer_id` and `parent_customer_id` all refer to a customer; `created_by`, `approved_user` and
+   `owner_user_id` refer to a user.
 3. Find the table that holds one row per that thing: its Grain names it, and its key column is the end of the link
    (`<thing>_id`, `id`, or the column the Grain names). When a table, its history table and its views share the key,
    point at the table with one row per key, not the history.
 4. Check the evidence: the names and definitions agree, the types fit, and the samples look alike. Values padded or
-   trimmed (`0000012345` against `12345`) still match. A column of generic codes (`acquisition_code_id`) points at
+   trimmed (`0000012345` against `12345`) still match. A column of generic codes (`reason_code_id`) points at
    the table of generic codes when one is in scope.
 5. When the same thing is kept in two systems under the same key values (linked by `same_business_key`), a column that
    refers to it may match both: give a link to each table the samples or definitions support.
-6. A column that can hold two kinds of record (an `entity_security_id` holding an entity or a security) gets a link to
+6. A column that can hold two kinds of record (a `party_id` holding a customer or a supplier) gets a link to
    each kind.
 7. Check the table's own key last: when a table of another system has the same Grain (the same kind of thing) and a
-   key of the same name or meaning (an `entity_id` in both), the two tables keep the same things: give a
+   key of the same name or meaning (a `customer_id` in both), the two tables keep the same things: give a
    `same_business_key` link between the two keys.
 
 ### Rules

@@ -41,11 +41,15 @@ can be in more than one area (Account in both Sales and Service). The AI keeps a
 its history) together, and tables linked by `same_business_key` too, and leaves technical tables out.
 
 **How areas are found (Nov 29, Maaz: no fixed number, a real process).** The AI finds the anchors (tables of one row
-per main business thing, such as a holding or a user), makes one area per anchor named after it in PascalCase
-(`Holding`, `ComplianceRegion`), adds what belongs to the anchor (history, lines, assignments, reviews, its own code
-tables), adds the main tables of the other anchors its tables refer to, and puts code lists several areas use in a
-`Reference` area as well as in each area that uses them. The target column count only splits an area that is far too
-big; it never merges two things. The target is guidance in the prompt; nothing checks it.
+per main business thing, such as a customer or an order), makes one area per anchor named after it in PascalCase
+(`Customer`, `SalesOrder`), adds what belongs to the anchor (history, lines, assignments, reviews, its own code
+tables), and puts code lists several areas use in a `Reference` area as well as in each area that uses them. A table
+may be in several areas when several need it, but big tables are not repeated without need. Each area aims to stay
+near the target column count: a big area splits along its anchors, and an area under a quarter of the target is
+tiny and joins the neighbour it links to most, until no area but `Reference` is tiny. The target is guidance in the
+prompt; nothing checks it. (Nov 29 afternoon, Maaz: the overnight version added other areas' main tables to every
+area and never merged tiny ones, which made 18 areas on GRDM. The Nov 28 sentences alone still gave 17 small areas;
+with the quarter of the target as "tiny" it gave 9. Maaz chose the second.)
 
 **Reruns.** Unchanged areas are left out. A table in no area goes into an unlocked area that fits, or a new one. An
 area that is given back has its full table list, and keeps its definition word for word unless its boundary

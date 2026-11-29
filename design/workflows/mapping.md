@@ -127,6 +127,13 @@ link can cross systems. For a merged parent, the lookup matches on the natural k
 history, the lookup takes the row that fits: the current one in Silver, and in Gold the one valid on the fact's
 date ([gold-model.md](gold-model.md)).
 
+**Several driving sources** (Nov 29 afternoon, Maaz's go-ahead). When a Gold entity takes its rows from current rows
+and their history, the rows are a union, never a join of one to the other. The sample query has one branch per
+driving source: the first from `FROM`, each next one after a line `UNION ALL` as `SELECT * FROM` its driving source,
+with the same joins and aliases built from its own attributes. It stays valid SQL, and the code step writes each
+branch's columns in place of `*`. Each attribute line names its source in every branch ("Current rows: e.HireDate.
+Past versions: eh.HireDate.").
+
 **Reruns.** A first Run gives a line for every attribute with `map_in_this_call` true. A rerun gives only the lines it
 adds or changes, and never a locked one.
 

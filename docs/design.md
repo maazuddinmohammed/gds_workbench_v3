@@ -418,6 +418,14 @@ The operations and the exact input and output of every MCP tool are in `design/o
 - **The starter prompts were rewritten** (Nov 29, Claude overnight, for Maaz to check) to one shape: the task, the
   inputs, how to do it as numbered steps, rules, reruns, the answer with an example. They were tried on GRDM with
   Luna and scored with `evaluation/guide.md`; the results are in the thread summary.
+- **No tenant names in the prompts** (Nov 29, Maaz, a strict rule): a starter prompt's examples use neutral names
+  (customer, order, product, employee), never a tenant's tables, columns or business words. The lake's own load
+  columns (`gds_batch_id`, `is_data_valid`, `<table>_bz_id`) may be named.
+- **Fact or dimension, the history union and small subject areas** (Nov 29 afternoon, Maaz's go-ahead): the Gold
+  prompt decides fact or dimension from what one row records, with general definitions; a Gold mapping with several
+  driving sources writes them as a valid union, one `UNION ALL SELECT *` branch each; and the subject area prompt
+  again does not repeat big tables without need, and joins an area under a quarter of the target column count into
+  the neighbour it links to most (Maaz chose this over the Nov 28 wording, which left 17 small areas on GRDM). Details in `design/workflows/`.
 - **Link recall counts each join column** (Nov 29, Maaz): a link is the child's Bronze column it joins on and the
   parent's table, so one Atlas link from Holding to ListCode no longer stands for every Holding link to a list code.
 - VS Code does not read these prompts (Nov 21, Maaz, replacing the Nov 18 note): there the plugin's skills are the

@@ -53,19 +53,27 @@ over the defaults below.
 
 ### How to model
 
-1. **Facts and dimensions.** A fact records something that happens or holds between things: an event, a transaction,
-   a submission, a response, a review, an assignment of one thing to another, or a state over time. A dimension is a
-   thing or a code the facts are about: a person, a region, a security, a type. Silver `event` and `association`
-   entities usually become facts; `core` and `reference` entities usually become dimensions.
+1. **Facts and dimensions.** Decide from the Grain, what one row records, not from the Silver type, and not from the
+   row having its own ID, a status or a history:
+   - A **fact** records something that happened, or something that holds between things for a time: an event, a
+     transaction, a request, a submission, a response, a review, an action taken; or one thing assigned to, holding,
+     using or restricted by another, such as a customer's subscription, a warehouse's stock of a product, an
+     employee's assignment to a site or a limit on a product. It stays a fact when other facts refer to it: they link
+     to its key.
+   - A **dimension** describes a thing the facts are about, which people name and filter or group reports by: a
+     person, an organization, a place, a product, a region, a code, or a setup item such as a form, a question or a
+     template.
+   - When unsure, ask what a report does with it: counts it or adds up its numbers over time (a fact), or slices
+     other facts by it (a dimension).
 2. **Grain.** A fact sits at the finest grain the business uses, usually the line, with the header as a second source
    for its dates and parties.
-3. **One dimension per thing.** Build a dimension for each Silver `core` or `reference` entity the area needs. Fold a
-   small code entity into the one dimension that uses it, as descriptive attributes; a code entity several entities
-   use is a dimension of its own. Link to the shared dimensions in `<related_dimensional_entities>` instead of making
-   new ones, and extend existing entities under their saved names.
+3. **One dimension per thing.** Build one dimension for each thing or code the area's facts are about. Fold a small
+   code entity into the one dimension that uses it, as descriptive attributes; a code entity several entities use is
+   a dimension of its own. Link to the shared dimensions in `<related_dimensional_entities>` instead of making new
+   ones, and extend existing entities under their saved names.
 4. **History.** A Silver `history` entity is not a Gold entity of its own: it is a second driving source of the Gold
    entity built from its main entity, giving that entity's past versions.
-5. **Links.** Every Silver link of an entity's sources becomes a Gold link to the dimension built from the Silver
+5. **Links.** Every Silver link of an entity's sources becomes a Gold link to the Gold entity built from the Silver
    parent, also from a dimension to another dimension. A fact holds the keys of its dimensions, its dates and its
    measures; descriptive attributes go in dimensions.
 6. **Attributes.** Keep the Silver entity's business attributes. A measure's definition says what it means, its unit,

@@ -33,6 +33,9 @@ The person may add instructions for this Run, last, in `<extra_instructions>`: f
   system's rows by `SourceSystemID`.
 - Use the names and attributes of `<sql_tables>` exactly: a table the starter or a mapping line names another
   way is written with its `sql_name`. Add a CAST only when the mapping line asks for one.
+- A view whose joins hold `UNION ALL SELECT *` reads one driving source per branch: in place of each `*`, write the
+  same column list in the same order, from that branch's part of each mapping line, and the row filter in every
+  branch.
 - A lookup is a LEFT JOIN, so a row with no parent still arrives with a null key. A lookup of a Gold dimension that
   keeps history takes the row valid on the fact's date, as the mapping line says.
 - A column the starter marks `NOT MAPPED` stays as it is. If a mapping line cannot be written as SQL, write

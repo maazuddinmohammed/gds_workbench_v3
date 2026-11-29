@@ -43,6 +43,24 @@ below.
 
 Keep this system's rows: the driving Silver entity is filtered on `SourceSystemID = sys.SystemID`.
 
+With several driving sources, such as current rows and their history, the rows are a union of them, never a join of
+one to another. The sample query has one branch per driving source: the first as above, from `FROM`, and each next
+one after a line `UNION ALL` as `SELECT * FROM` its driving source, with the same joins built from its own
+attributes. The joined entities keep their aliases in every branch, and the code step writes each branch's columns in
+place of `*`. Each attribute line names its source in every branch: "Current rows: e.HireDate. Past versions:
+eh.HireDate."
+```
+FROM people_int.Employee AS e
+LEFT JOIN meta.system AS sys ON sys.SystemCode = 'WORKDAY_HR'
+LEFT JOIN people_int.Department AS d ON d.DepartmentID = e.DepartmentID
+LEFT JOIN people.DimDepartment AS dd ON dd.DepartmentCode = d.DepartmentCode AND dd.SourceSystemID = sys.SystemID
+UNION ALL
+SELECT * FROM people_int.EmployeeHistory AS eh
+LEFT JOIN meta.system AS sys ON sys.SystemCode = 'WORKDAY_HR'
+LEFT JOIN people_int.Department AS d ON d.DepartmentID = eh.DepartmentID
+LEFT JOIN people.DimDepartment AS dd ON dd.DepartmentCode = d.DepartmentCode AND dd.SourceSystemID = sys.SystemID
+```
+
 ### One line per attribute
 
 Each attribute with `map_in_this_call` true gets a line: how it is built, naming each source attribute as

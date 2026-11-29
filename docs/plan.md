@@ -140,6 +140,18 @@ makes a history entity a second source of its main entity's Gold entity and link
 `atlas-kpi/`): with Luna, Silver links went from 46% to 81%, Gold links from 31% to 78%, Silver columns from 77% to
 99%, relationships from 44% to 60%, fact or dimension from 70% to 80%. No SQL was run (no Databricks, no rows).
 
+**Nov 29, afternoon: prompt fixes after the plugin's full GRDM run (Maaz's go-ahead):** no tenant names in the
+prompts, a strict rule (examples use customer, order, product, employee; the lake's own load columns may be named).
+Subject areas: the Nov 28 sentences are back (do not repeat big tables without need, join tiny areas), and an area
+under a quarter of the target column count counts as tiny (Maaz chose this over the Nov 28 wording alone, which left
+17 small areas). The Gold model decides fact or dimension from what one row records, and a Gold mapping writes
+current rows plus history as a valid union. Tried with Luna on GRDM prompts 5 and scored against last night's
+rescored run: 9 areas instead of 18, and only small code tables sit in several; 0 of 77 Gold mappings are invalid SQL
+(5 of 90 before), and Gold links now lose 6 points from model to mapping (18 before); holdings, firm actions,
+restrictions, devices and submissions are facts. Fact or dimension is 76% (80%); 8 of its misses are GRDM's setup
+tables, kept as dimensions on purpose. Weaker: in the 21-table Employee area Luna left 5 history tables unmodeled,
+so Silver table coverage is 94% (100%) and Silver columns 93% (99%).
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
@@ -343,6 +355,8 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
    relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
    Real samples, or none, give a truer test.
+11. For Maaz to decide: in a 21-table subject area, Luna finished the Silver Run without modeling 5 history tables.
+   One line in the Silver prompt, "before you answer, check that every area table feeds an entity", may fix it.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

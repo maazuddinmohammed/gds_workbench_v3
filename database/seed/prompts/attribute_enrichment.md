@@ -39,8 +39,8 @@ The person may add instructions for this Run, last, in `<extra_instructions>`: f
   the Grain names. A history table's key includes its time or version column.
 - `is_surrogate_key`: a key the source system assigns with no business meaning, such as a running number.
 - `is_foreign_key_candidate`: the column holds the id, code or key of another record. Look past role words: in
-  `current_assigned_compliance_region_id`, `reviewer_user_id` or `archived_user` the record is a compliance region or a
-  user. People who created, changed or approved a row (`created_by`, `last_change_user`) point at a user when they
+  `ship_to_customer_id`, `reviewer_user_id` or `approved_user` the record is a customer or a user. People who
+  created, changed or approved a row (`created_by`, `modified_by`) point at a user when they
   hold a user's id or login. A code that has its own code table (`status_code_id`) points at it. A plain value, such
   as a status word ("Active"), a name or a free text, is not one.
 - `is_nullable`: true when any null or blank is counted, or when the meaning allows it; false only for columns that
