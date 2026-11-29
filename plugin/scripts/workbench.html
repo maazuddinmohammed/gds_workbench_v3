@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Atlas · Local Workbench</title>
+<!-- The Local Workbench (design/vscode/plugin.md): one page, no packages, view only. `atlas.py view <folder>` serves
+     it with the folder's files; it shows them as tables or text, marks what changed since the pull, and lists the
+     problems of the last check (problems.json), each linked to its file and line. It never changes a file. -->
+<style>
+  :root { --ink: #0c233c; --ink-2: #243b53; --muted: #586a80; --line: #dfe5ee; --accent: #1e49e2; --accent-soft: #edf2ff;
+          --amber: #87540a; --amber-soft: #fff5df; --green: #187252; --green-soft: #eaf6f1; --red: #b42318; --red-soft: #fdeceb;
+          --glass: rgba(255, 255, 255, .72); --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; color: var(--ink);
+         font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+         background: radial-gradient(62rem 38rem at 96% -6%, rgba(30, 73, 226, .13), transparent 62%),
+                     radial-gradient(46rem 30rem at 22% 112%, rgba(0, 51, 141, .10), transparent 64%),
+                     linear-gradient(180deg, #f6f8fc, #eff2f8); }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--glass); }
+  header strong { letter-spacing: .14em; color: var(--accent); }
+  header .facts { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .chip { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff; white-space: nowrap; }
+  .chip.bad { color: var(--red); border-color: #f3c3bf; background: var(--red-soft); }
+  .chip.good { color: var(--green); border-color: #bfe1d3; background: var(--green-soft); }
+  button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  .shell { flex: 1; display: flex; min-height: 0; }
+  nav { width: 340px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--glass); }
+  nav input { margin: 10px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  nav .files { overflow: auto; flex: 1; padding: 0 6px 20px; }
+  nav h4 { margin: 10px 6px 2px; font-size: 11px; color: var(--muted); font-weight: 600; word-break: break-all; }
+  nav a { display: flex; gap: 6px; align-items: center; padding: 2px 8px; border-radius: 6px; color: var(--ink-2); text-decoration: none; cursor: pointer; }
+  nav a:hover { background: var(--accent-soft); }
+  nav a.on { background: var(--accent); color: #fff; }
+  nav a span.name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mark { font-size: 10px; padding: 0 6px; border-radius: 999px; }
+  .mark.changed { background: var(--amber-soft); color: var(--amber); }
+  .mark.new { background: var(--green-soft); color: var(--green); }
+  .mark.missing { background: #eef1f6; color: var(--muted); }
+  .mark.problems { background: var(--red-soft); color: var(--red); }
+  main { flex: 1; overflow: auto; padding: 16px 22px 40px; }
+  section { margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
+  .quiet { color: var(--muted); }
+  .problem { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .problem:first-of-type { border-top: 0; }
+  .problem code, td code { font-family: var(--mono); font-size: 12px; }
+  .problem .rule { min-width: 130px; font-weight: 600; color: var(--red); }
+  .problem .rule.warning { color: var(--amber); }
+  .problem a, .where a { color: var(--accent); cursor: pointer; }
+  .scroll { overflow: auto; }
+  table { border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; max-width: 520px; overflow-wrap: break-word; }
+  th { position: sticky; top: 0; background: #f7f9fc; font-weight: 600; white-space: nowrap; }
+  td.n { color: var(--muted); font-family: var(--mono); text-align: right; white-space: nowrap; }
+  tr.changed td.n { background: var(--amber-soft); color: var(--amber); }
+  tr.has-problem td { background: var(--red-soft); }
+  tr.target td { outline: 2px solid var(--accent); outline-offset: -2px; }
+  tr.note td { color: var(--red); background: var(--red-soft); font-size: 12px; }
+  .null { color: #b3bccb; }
+  pre { margin: 0; font: 12px/1.5 var(--mono); }
+  pre .l { display: block; white-space: pre-wrap; }
+  pre .l b { display: inline-block; width: 46px; margin-right: 10px; color: var(--muted); font-weight: 400; text-align: right; user-select: none; }
+  pre .l.changed b { color: var(--amber); background: var(--amber-soft); }
+  pre .l.has-problem { background: var(--red-soft); }
+  pre .l.target { outline: 2px solid var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <strong>ATLAS</strong><span class="quiet">Local Workbench</span>
+  <div class="facts" id="facts"></div>
+  <button id="refresh" title="Read the files again">Refresh</button>
+</header>
+<div class="shell">
+  <nav><input id="filter" placeholder="Filter files"><div class="files" id="files"></div></nav>
+  <main id="main"></main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const get = async (url) => { const r = await fetch(url, { cache: "no-store" }); return r.ok ? r.text() : null; };
+let folder = null, problems = null, current = null;
+
+// A .rows line split into its fields (core/blocks.py): text as it is, `none` for empty, and JSON for a quoted text,
+// a list or an object, when the JSON ends where the field does.
+function splitRow(line) {
+  const out = [];
+  for (let i = 0; ;) {
+    let j = jsonEnd(line, i), value;
+    if (j > i && (j === line.length || line[j] === "|")) {
+      try { value = JSON.parse(line.slice(i, j)); } catch { j = -1; }
+    } else j = -1;
+    if (j < 0) {
+      j = line.indexOf("|", i);
+      if (j < 0) j = line.length;
+      value = line.slice(i, j) === "none" ? null : line.slice(i, j);
+    }
+    out.push(value);
+    if (j >= line.length) return out;
+    i = j + 1;
+  }
+}
+
+function jsonEnd(line, i) {  // where a JSON text, list or object starting at i ends; i when none starts there
+  if (i >= line.length || !'"[{'.includes(line[i])) return i;
+  let depth = 0, inText = false;
+  for (let j = i; j < line.length; j++) {
+    const c = line[j];
+    if (inText) { if (c === "\\") j++; else if (c === '"') { inText = false; if (depth === 0) return j + 1; } }
+    else if (c === '"') inText = true;
+    else if (c === "[" || c === "{") depth++;
+    else if ((c === "]" || c === "}") && --depth === 0) return j + 1;
+  }
+  return i;
+}
+
+const cell = (v) => v === null || v === undefined ? '<span class="null">null</span>'
+  : typeof v === "boolean" ? (v ? "true" : '<span class="quiet">false</span>')
+  : typeof v === "object" ? `<code>${esc(JSON.stringify(v))}</code>` : esc(v);
+
+// A link that opens the file at the line in VS Code: vscode://file/<absolute path>:<line>.
+const inVsCode = (path, line) => `vscode://file${encodeURI(("/" + folder.folder + "/" + path).replace(/\\/g, "/").replace(/^\/+/, "/"))}${line ? ":" + line : ""}`;
+
+function problemsAt(path) { return (problems?.problems || []).filter((p) => p.file === path); }
+
+function problemHtml(p, withWhere = true) {
+  const where = p.file ? `<a data-file="${esc(p.file)}" data-line="${p.line ?? ""}">${esc(p.file)}${p.line ? ":" + p.line : ""}</a>`
+    + ` · <a href="${inVsCode(p.file, p.line)}">open in VS Code</a>` : "";
+  return `<div class="problem"><span class="rule ${p.level === "warning" ? "warning" : ""}">${esc(p.rule_id || "load")}</span>
+    <span>${esc(p.message)}${withWhere && where ? `<div class="where">${where}</div>` : ""}</span></div>`;
+}
+
+function rowsTable(text, cleanLines, found) {
+  // Sections split by a blank line; each may start with a `table {...}` or `entity {...}` line, then a header line.
+  const lines = text.split("\n");
+  let html = "", n = 0;
+  while (n < lines.length) {
+    while (n < lines.length && !lines[n].trim()) n++;
+    if (n >= lines.length) break;
+    let head = "";
+    const m = lines[n].match(/^(table|entity) (\{.*\})$/);
+    if (m) { head = `<h3>${esc(m[1])} ${cell(JSON.parse(m[2]))}</h3>`; n++; }
+    const fields = n < lines.length && lines[n].trim() ? splitRow(lines[n++]) : [];
+    let body = "";
+    for (; n < lines.length && lines[n].trim(); n++) {
+      const cls = cleanLines && !cleanLines.has(lines[n]) ? "changed" : "";
+      body += rowHtml(n + 1, cls, splitRow(lines[n]), found);
+    }
+    html += `<section>${head}<div class="scroll"><table><thead><tr><th>Line</th>${fields.map((f) => `<th>${esc(f)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+  }
+  return html;
+}
+
+function rowHtml(number, cls, values, found) {
+  const here = found.filter((p) => p.line === number);
+  const tr = `<tr id="line-${number}" class="${cls} ${here.length ? "has-problem" : ""}"><td class="n">${number}</td>${values.map((v) => `<td>${cell(v)}</td>`).join("")}</tr>`;
+  return tr + here.map((p) => `<tr class="note"><td></td><td colspan="${values.length}">${esc(p.rule_id || "load")}: ${esc(p.message)}</td></tr>`).join("");
+}
+
+function jsonlTables(text, cleanLines, found) {
+  // One table per part, with the fields of its own lines; the first line ("file") says what the file is about.
+  const groups = new Map();
+  let about = "";
+  text.split("\n").forEach((line, i) => {
+    if (!line.trim()) return;
+    let record;
+    try { record = JSON.parse(line); } catch { record = { "(not JSON)": line }; }
+    if (record && record.file !== undefined) { about = `<h3>${Object.entries(record).map(([k, v]) => `${esc(k)}: <b>${esc(v)}</b>`).join(" · ")}</h3>`; return; }
+    const part = record.part || "";
+    if (!groups.has(part)) groups.set(part, { fields: [], lines: [] });
+    const g = groups.get(part);
+    Object.keys(record).forEach((k) => { if (k !== "part" && !g.fields.includes(k)) g.fields.push(k); });
+    g.lines.push({ number: i + 1, record, changed: cleanLines && !cleanLines.has(line) });
+  });
+  let html = about ? `<section>${about}</section>` : "";
+  for (const [part, g] of groups) {
+    const body = g.lines.map((l) => rowHtml(l.number, l.changed ? "changed" : "", g.fields.map((f) => l.record[f]), found)).join("");
+    html += `<section><h3>${esc(part || "lines")} <span class="quiet">${g.lines.length}</span></h3><div class="scroll"><table><thead><tr><th>Line</th>${g.fields.map((f) => `<th>${esc(f)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+  }
+  return html || '<p class="quiet">This file has no lines.</p>';
+}
+
+function textView(text, cleanLines, found) {
+  const body = text.split("\n").map((line, i) => {
+    const cls = [cleanLines && !cleanLines.has(line) ? "changed" : "", found.some((p) => p.line === i + 1) ? "has-problem" : ""].join(" ");
+    return `<span class="l ${cls}" id="line-${i + 1}"><b>${i + 1}</b>${esc(line)}</span>`;
+  }).join("");
+  return `<section><pre>${body}</pre></section>`;
+}
+
+async function show(path, line) {
+  current = { path, line };
+  location.hash = `file=${encodeURIComponent(path)}${line ? "&line=" + line : ""}`;
+  renderFiles();
+  const [text, clean] = await Promise.all([get(`/api/file?path=${encodeURIComponent(path)}`), get(`/api/clean?path=${encodeURIComponent(path)}`)]);
+  const entry = folder.files.find((f) => f.path === path);
+  const cleanLines = entry && entry.state === "changed" && clean !== null ? new Set(clean.split("\n")) : null;
+  const found = problemsAt(path);
+  const view = text === null ? '<p class="quiet">This file is no longer in the folder.</p>'
+    : path.endsWith(".rows") ? rowsTable(text, cleanLines, found)
+    : path.endsWith(".jsonl") ? jsonlTables(text, cleanLines, found)
+    : textView(text, cleanLines, found);
+  const state = entry ? { changed: "changed since the pull", new: "new since the pull", same: "as pulled" }[entry.state] : "removed since the pull";
+  const general = found.filter((p) => !p.line);
+  $("main").innerHTML = `<h2>${esc(path)} <span class="quiet">${state}</span></h2>`
+    + ` <a href="${inVsCode(path, line)}">open in VS Code</a>`
+    + (general.length ? `<section>${general.map((p) => problemHtml(p, false)).join("")}</section>` : "") + view;
+  const target = line && document.getElementById(`line-${line}`);
+  if (target) { target.classList.add("target"); target.scrollIntoView({ block: "center" }); }
+}
+
+function showOverview() {
+  current = null;
+  location.hash = "";
+  renderFiles();
+  const all = problems?.problems || [];
+  const changed = folder.files.filter((f) => f.state !== "same");
+  $("main").innerHTML = (problems ? `<section><h2>Problems of the last check <span class="quiet">${all.length}</span></h2>${all.length ? all.map((p) => problemHtml(p)).join("") : '<p class="quiet">No problems.</p>'}</section>`
+      : '<section><h2>Problems</h2><p class="quiet">No check yet: problems.json appears after a push.</p></section>')
+    + `<section><h2>Changed since the pull <span class="quiet">${changed.length + folder.missing.length}</span></h2>`
+    + (changed.length || folder.missing.length ? changed.map((f) => `<div><a data-file="${esc(f.path)}">${esc(f.path)}</a> <span class="mark ${f.state}">${f.state}</span></div>`).join("")
+      + folder.missing.map((m) => `<div>${esc(m)} <span class="mark missing">removed</span></div>`).join("") : '<p class="quiet">Nothing yet.</p>')
+    + "</section>";
+}
+
+function renderFiles() {
+  const filter = $("filter").value.toLowerCase();
+  const counts = {};
+  (problems?.problems || []).forEach((p) => { if (p.file) counts[p.file] = (counts[p.file] || 0) + 1; });
+  let html = `<a class="${current ? "" : "on"}" data-overview="1"><span class="name">Overview: problems and changes</span></a>`, dir = null;
+  for (const f of folder.files.filter((f) => f.path.toLowerCase().includes(filter))) {
+    const d = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
+    if (d !== dir) { html += `<h4>${esc(d || "/")}</h4>`; dir = d; }
+    html += `<a class="${current?.path === f.path ? "on" : ""}" data-file="${esc(f.path)}"><span class="name">${esc(f.path.slice(d ? d.length + 1 : 0))}</span>`
+      + (f.state !== "same" ? `<span class="mark ${f.state}">${f.state}</span>` : "")
+      + (counts[f.path] ? `<span class="mark problems">${counts[f.path]}</span>` : "") + "</a>";
+  }
+  $("files").innerHTML = html;
+}
+
+async function load() {
+  folder = JSON.parse(await get("/api/folder"));
+  const [meta, found] = await Promise.all([get("/api/file?path=gds.json"), get("/api/file?path=problems.json")]);
+  problems = found ? JSON.parse(found) : null;
+  const m = meta ? JSON.parse(meta) : {};
+  const id = problems && (problems.project_change_set_id ?? problems.metadata_change_set_id);
+  document.title = `Atlas · ${m.tenant_code || ""} ${m.project_name || m.kind || ""}`;
+  $("facts").innerHTML = [`<span class="chip">${esc(folder.folder.split(/[\\/]/).pop())}</span>`,
+    `<span class="chip">${esc(m.kind)} · ${esc(m.tenant_code)}${m.project_name ? " · " + esc(m.project_name) : ""} · version ${esc(m.project_version ?? m.metadata_version)}</span>`,
+    id ? `<span class="chip">change set ${esc(id)}</span>` : "",
+    problems ? `<span class="chip ${problems.can_apply ? "good" : "bad"}">${problems.can_apply ? "can apply" : (problems.problems || []).length + " problems"}</span>` : ""].join("");
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (current || hash.get("file")) show(current?.path || hash.get("file"), current ? current.line : Number(hash.get("line")) || null);
+  else showOverview();
+}
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-file], [data-overview]");
+  if (!a) return;
+  if (a.dataset.overview) showOverview(); else show(a.dataset.file, Number(a.dataset.line) || null);
+});
+$("filter").addEventListener("input", renderFiles);
+$("refresh").addEventListener("click", load);
+window.addEventListener("focus", load);
+load();
+</script>
+</body>
+</html>
