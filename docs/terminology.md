@@ -125,7 +125,7 @@ If a new term comes up, add it here.
 | Starter SQL | The SQL `core/` builds from every field of a code file's mappings, before the AI completes it. |
 | Batch token | `:batch_id` in code and checks. It is replaced with the batch being loaded when they run. |
 | Orchestrator | The pipeline framework outside the Workbench. It runs the code by tenant and system, replaces the batch ID, and decides how to load the result. |
-| Load order | The order entities must load in, parents before children. A separate step works it out from the links and stores it (`*_entity_dependency_order`); a person can edit it. |
+| Load order | The order entities must load in, parents before children. Entities with the same number can load at the same time. A separate step (Update load order) works it out from the links and stores it (`*_entity_dependency_order`); a person can edit it. |
 
 ## Changes and rules
 

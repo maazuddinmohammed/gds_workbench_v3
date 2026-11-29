@@ -147,7 +147,7 @@ def test_real_gold_tool_calls_build_on_the_silver_model(s):
     assert all(e["dimensional_entity_type"] in ("fact", "dimension") for e in saved) and saved
 
 
-def test_load_order_puts_parents_first(s):
+def test_load_order_puts_parents_first_and_shares_a_number_when_entities_can_load_together(s):
     from core import load_order
     ctx, _ = ledger_for(s, "Customer accounts")
     assert apply(s, replay(ctx)) == []
@@ -155,5 +155,6 @@ def test_load_order_puts_parents_first(s):
     assert loop == [] and change_sets.apply(s.conn, s.ben, change_set_id) == []
     order = {e["operational_entity_name"]: e["operational_entity_dependency_order"]
              for e in change_sets.read_records(s.conn, s.ben, s.sales, "operational_entity")}
-    assert order["User"] < order["Account"] < order["Contact"] and order["Account"] < order["CustomerSalesArea"]
+    # Parents first; entities that can load at the same time share a number.
+    assert order == {"User": 1, "SalesOrganization": 1, "Account": 2, "Contact": 3, "CustomerSalesArea": 3}
     assert load_order.make_draft(s.conn, s.ben, s.sales, "operational") == (None, [])  # nothing changes now
