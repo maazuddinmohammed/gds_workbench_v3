@@ -91,3 +91,18 @@ def test_web_requirements_have_what_the_web_app_needs_and_not_the_mcp_server(tmp
 
     assert {"fastapi", "uvicorn", "psycopg"} <= names
     assert not {"mcp", "gunicorn"} & names
+
+
+def test_plugin_zip_has_every_skill_named_as_its_folder_and_the_given_mcp_address(tmp_path):
+    """VS Code loads a skill only when its `name` is its folder's name, with a description of at most 1024 characters."""
+    target = build.build_plugin(tmp_path / "dist", mcp_url="http://127.0.0.1:8001/mcp")
+    with zipfile.ZipFile(target) as archive:
+        names = archive.namelist()
+        mcp = json.loads(archive.read("atlas/.mcp.json"))
+        skills = {name.split("/")[2]: archive.read(name).decode() for name in names if name.endswith("/SKILL.md")}
+    assert {"atlas/.claude-plugin/plugin.json", "atlas/scripts/atlas.py", "atlas/scripts/workbench.html"} <= set(names)
+    assert mcp["mcpServers"]["atlas"] == {"type": "http", "url": "http://127.0.0.1:8001/mcp"}
+    assert set(skills) == {"atlas", "atlas-steps", "atlas-metadata"}
+    for folder, text in skills.items():
+        head = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
+        assert head["name"] == folder and len(head["description"]) <= 1024
