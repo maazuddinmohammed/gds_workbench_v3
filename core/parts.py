@@ -12,7 +12,7 @@ Each part says, in data, how its records become rows:
 - `values`: columns copied as they are, written only when the field is in the record. So a record that leaves a
   field out keeps the saved value, and a missing record changes nothing (design/vscode/bridge.md).
 - `read`: the SQL that lists the project's saved rows as records, with the row's id as `id`.
-- `one_row`: the project has one such row (its settings), so the change set keeps the one record as an object
+- `one_row`: the project has one such row (itself, its settings), so the change set keeps the one record as an object
   (CHANGE-SET-009); everywhere else it is a list of one record, like every part.
 
 `core/change_sets.py` does the rest the same way for every part. The parts are listed parents first, which is the
@@ -103,6 +103,11 @@ SETTINGS = ("operational_schemas", "dimensional_schemas", "operational_entity_sc
 
 def _scope_parts():
     return [
+        Part(
+            "project", "project.project", "project_id",
+            key={"project_id": PROJECT}, values=("project_name", "project_description"), one_row=True,
+            read="SELECT project_id AS id, project_name, project_description FROM project.project WHERE project_id = %(project_id)s",
+        ),
         Part(
             "project_config", "project.project_config", "project_config_id",
             key={"project_id": PROJECT}, values=SETTINGS, one_row=True,

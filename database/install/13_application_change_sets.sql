@@ -18,7 +18,7 @@
 CREATE SCHEMA application;
 
 -- A project change set: changes to one project. One document (a list of records) per project or workflow table,
--- plus the project settings as one record.
+-- plus the project's name and description and its settings, each as one record.
 CREATE TABLE application.project_change_set (
     project_change_set_id                  BIGINT GENERATED ALWAYS AS IDENTITY,
     project_id                             BIGINT NOT NULL,
@@ -27,6 +27,7 @@ CREATE TABLE application.project_change_set (
     project_change_set_source              VARCHAR(20) NOT NULL,                     -- ai_run, vscode_push or web_app_edit
     base_project_version                   BIGINT NOT NULL,                          -- project version the change set was built on; Apply refuses an older one
     upload_number                          INTEGER,                                  -- the push upload it holds; empty until one is loaded
+    project_document                       JSONB NOT NULL DEFAULT '{}',              -- the project's name and description (one record)
     project_config_document                JSONB NOT NULL DEFAULT '{}',              -- the project's settings (one record)
     project_input_scope_document           JSONB NOT NULL DEFAULT '[]',
     attribute_profile_document             JSONB NOT NULL DEFAULT '[]',
@@ -79,7 +80,8 @@ CREATE TABLE application.project_change_set (
     CONSTRAINT ck_project_change_set_source CHECK (project_change_set_source IN ('ai_run', 'vscode_push', 'web_app_edit')),
     CONSTRAINT ck_project_change_set_base_project_version CHECK (base_project_version > 0),
     CONSTRAINT ck_project_change_set_documents CHECK (
-        jsonb_typeof(project_config_document) = 'object'
+        jsonb_typeof(project_document) = 'object'
+        AND jsonb_typeof(project_config_document) = 'object'
         AND jsonb_typeof(project_input_scope_document) = 'array'
         AND jsonb_typeof(attribute_profile_document) = 'array'
         AND jsonb_typeof(object_enrichment_document) = 'array'

@@ -153,8 +153,9 @@ otherwise. Every decision has a name and a time on it.
 ### CHANGE-SET-009 · Every section of a change set is a list
 *Database (`ck_project_change_set_documents`, `ck_metadata_change_set_documents`) · In the schema*
 
-Each section holds a JSON list of records, one list per table. The project settings section is a single record,
-because a project has one settings row. `core/` can then read every section the same way.
+Each section holds a JSON list of records, one list per table. The project section (name and description) and the
+project settings section are each a single record, because a project has one of each. `core/` can then read every
+section the same way.
 
 CHANGE-SET-006 (a push arriving in pieces) and CHANGE-SET-010 (its database checks) were dropped on Nov 21 with the
 two chunk tables: a push is one upload through Azure storage. Their numbers are not used again.

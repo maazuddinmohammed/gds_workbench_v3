@@ -574,3 +574,17 @@ def test_the_settings_record_can_be_taken_out_of_a_draft(p):
     assert take_out(p.conn, p.ben, draft, "project_config", 0) == []
     assert apply(p, draft) == []
     assert p.conn.execute("SELECT count(*) FROM project.project_config WHERE project_id = %s", (p.project,)).fetchone()[0] == 0
+
+
+def test_a_draft_renames_the_project_and_changes_its_description(p):
+    documents = {"project": [{"project_name": "Orders and returns", "project_description": "Sales orders and returns."}]}
+    assert apply(p, make_draft(p.conn, p.ben, p.project, documents, "Rename")) == []
+    project = get_project_detail(p.conn, p.ben, p.project)
+    assert (project["project_name"], project["project_description"], project["project_version"]) == (
+        "Orders and returns", "Sales orders and returns.", 2)
+
+
+def test_a_project_cannot_take_the_name_of_another_in_its_tenant(p):
+    p.conn.execute("INSERT INTO project.project (tenant_id, project_name) VALUES (%s, 'Invoices')", (p.cat.erp,))
+    draft = make_draft(p.conn, p.ben, p.project, {"project": [{"project_name": " invoices"}]}, "Rename")
+    assert check(p, draft) == [("DATABASE", 0)]
