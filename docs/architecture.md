@@ -55,11 +55,11 @@ flowchart TB
 ## How it gets built and deployed (by hand)
 
 There is no GitHub Actions and no automatic deploy. `scripts/build.py` runs on your laptop and writes files
-into `dist/`. You upload or share them yourself, the same way as v2.
+into `dist/`. You upload or share them yourself, the same way as v2, following `docs/deploy.md`.
 
 `core/` is not a separate server or a third deployment. It is just a folder of Python code. The build
-script copies it into **both** zips, next to the web app code and next to the MCP server code. The repo has
-one copy; each zip carries its own copy. When `core/` changes, rebuild and upload both zips.
+script copies it into **both** uploads, next to the web app code and next to the MCP server code. The repo has
+one copy; each upload carries its own copy. When `core/` changes, rebuild and upload both.
 
 ```mermaid
 flowchart LR
@@ -73,7 +73,7 @@ flowchart LR
     end
 
     subgraph DIST["dist/ made by scripts/build.py"]
-        WEBZIP["web.zip<br/>web_app + core"]
+        WEBZIP["web/ folder<br/>web_app + core"]
         MCPZIP["mcp.zip<br/>mcp_server + core"]
         PLUGINZIP["plugin.zip"]
         VSIX["bridge.vsix"]
@@ -93,8 +93,8 @@ flowchart LR
     DBCODE -- "you run db_install.py" --> PG[("Azure Postgres")]
 ```
 
-Each zip gets a `version.txt` (git commit and build time). Both servers show it on their `/health` page,
-so you can see at a glance that the web app and the MCP server run the same code.
+Each upload gets a `version.txt` (git commit and build time). The web app shows it at `/health` and the MCP server
+at `/health/live`, so you can see at a glance that both run the same code.
 
 ## How we test locally
 

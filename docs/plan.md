@@ -355,7 +355,7 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
    no retries, as designed.
 8. Not built yet: splitting a mapping of more than 100 attributes, a reason column for unmapped attributes (the reason
    is in the Run log only), Apply checking the upload number.
-9. Step 5e: build and deploy by hand when ready (`scripts/build.py`). The GRDM results live only in the local
+9. Step 5e: build and deploy by hand when ready, following `docs/deploy.md`. The GRDM results live only in the local
    `gds_local` database (`load_grdm.py --fresh` wipes them).
 10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
    relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
