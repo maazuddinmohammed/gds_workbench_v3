@@ -100,3 +100,51 @@ export function partName(part: string) {
   if (m) return `${m[1] === "operational" ? "Silver" : "Gold"} ${MODEL_WORDS[m[2]] ?? m[2].replaceAll("_", " ")}`;
   return PART_WORDS[part] ?? part.replaceAll("_", " ");
 }
+
+// SQL as an editor shows it (Nov 29, Maaz): line numbers, keywords, strings, comments, numbers and :placeholders in
+// colour, and a Copy button. A small tokenizer here, no library.
+const SQL_TOKENS = new RegExp([
+  "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)", // comment
+  "('(?:[^']|'')*')", // string
+  "(:\\w+)", // placeholder
+  "\\b(\\d+(?:\\.\\d+)?)\\b", // number
+  "\\b(SELECT|FROM|WHERE|AND|OR|NOT|AS|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|USING|CASE|WHEN|THEN|ELSE|END|CAST|IN|IS|NULL|" +
+    "LIKE|BETWEEN|EXISTS|WITH|UNION|ALL|DISTINCT|GROUP|BY|ORDER|HAVING|QUALIFY|OVER|PARTITION|LIMIT|ASC|DESC|CREATE|" +
+    "REPLACE|TEMPORARY|VIEW|TABLE|TRUE|FALSE|INT|BIGINT|STRING|DATE|TIMESTAMP|BOOLEAN|DECIMAL|DOUBLE)\\b", // keyword
+].join("|"), "gi");
+const SQL_KINDS = ["comment", "string", "placeholder", "number", "keyword"];
+
+function sqlLines(sql: string) {
+  const lines: [string, string][][] = [[]];
+  const add = (kind: string, text: string) => text.split("\n").forEach((part, i) => {
+    if (i > 0) lines.push([]);
+    if (part) lines[lines.length - 1].push([kind, part]);
+  });
+  let at = 0;
+  for (const m of sql.matchAll(SQL_TOKENS)) {
+    add("", sql.slice(at, m.index));
+    add(SQL_KINDS[m.slice(1).findIndex((g) => g !== undefined)], m[0]);
+    at = m.index + m[0].length;
+  }
+  add("", sql.slice(at));
+  return lines;
+}
+
+export function SqlView({ title, note, sql }: { title: string; note?: string; sql: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard.writeText(sql).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  return (
+    <section className="workspace-sql atlas-sql">
+      <header>
+        <h2>{title}</h2>
+        <span>{note}</span>
+        <button className="text-action" type="button" onClick={copy}>{copied ? "Copied" : "Copy SQL"}</button>
+      </header>
+      <pre className="sql-view"><code>
+        {sqlLines(sql.trimEnd()).map((line, i) => (
+          <span key={i} className="sql-line">{line.map(([kind, text], j) => kind ? <span key={j} className={`sql-${kind}`}>{text}</span> : text)}{"\n"}</span>
+        ))}
+      </code></pre>
+    </section>
+  );
+}

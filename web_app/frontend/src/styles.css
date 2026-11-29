@@ -35,3 +35,14 @@ thead th { text-transform: capitalize !important; }
 /* Context: the group details sit a little lower, apart from the table (Nov 29, Maaz). */
 .context-records-workspace > .detail-disclosure { margin-top: 1.75rem; }
 .row-actions { display: inline-flex; align-items: center; gap: 0.9rem; white-space: nowrap; }
+/* SqlView (ui.tsx): line numbers and quiet colours on the prototype's light code panel (Nov 29, Maaz). */
+.workspace-sql > header > .text-action { margin-left: auto; }
+.workspace-sql > pre.sql-view { padding: 0.9rem 1rem 0.9rem 0; background: #fbfcfe; counter-reset: sql-line; }
+.sql-view .sql-line::before { counter-increment: sql-line; content: counter(sql-line); display: inline-block; width: 2.2rem;
+  margin-right: 1rem; padding-right: 0.6rem; border-right: 1px solid var(--line); color: #a3abbd; text-align: right;
+  user-select: none; }
+.sql-view .sql-keyword { color: #1e49e2; font-weight: 600; }
+.sql-view .sql-string { color: #127a4b; }
+.sql-view .sql-number { color: #b45309; }
+.sql-view .sql-placeholder { color: #7c3aed; font-weight: 600; }
+.sql-view .sql-comment { color: #7a8396; font-style: italic; }

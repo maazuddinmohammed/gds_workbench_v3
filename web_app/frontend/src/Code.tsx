@@ -9,7 +9,7 @@ import type { Row } from "./Records";
 import { LayerSwitch } from "./Mapping";
 import { EditDialog, Facts, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, QuickButton, QuickView, QvFacts, Tabs } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, brk, latest, newest, whyNoChange } from "./ui";
+import { Badge, brk, latest, newest, SqlView, whyNoChange } from "./ui";
 
 const State = ({ stale }: { stale: boolean }) => <Badge kind={stale ? "stale" : "success"}>{stale ? "Stale" : "Current"}</Badge>;
 
@@ -156,10 +156,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar, stale }: {
           </div>
         </header>
         {stale && <div className="code-mapping-warning"><strong>Stale:</strong> the mapping of {ent(m, file)} changed after this file was written. Run again to bring the SQL in line.</div>}
-        <section className="workspace-sql generated-sql-section atlas-sql">
-          <header><h2>Stored SQL</h2><span>{sql.length} bytes · gives the final data frame</span></header>
-          <pre><code>{sql}</code></pre>
-        </section>
+        <SqlView title="Stored SQL" note={`${sql.length} bytes · gives the final data frame`} sql={sql} />
         <details className="workspace-detail-disclosure" open>
           <summary><h2>SQL details</h2></summary>
           <Facts pairs={[["Schema", String(file[`${m}_entity_schema_name`])], ["Entity", String(file[`${m}_entity_name`])], ["Source systems", systems.join(", ")],
