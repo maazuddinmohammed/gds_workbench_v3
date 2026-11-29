@@ -134,3 +134,17 @@ def test_a_gold_mapping_lists_the_silver_parent_behind_each_gold_link(s):
     items = plan_ctx.plan(entity, system)
     silver_link = plan_ctx.silver.entities[next(iter(attribute["sources"]))[:2]]["attributes"][next(iter(attribute["sources"]))[2:3]]["link_to"]
     assert ("added", models.SILVER.key(silver_link, "parent_")) in [(i["role"], i["key"]) for i in items]
+
+
+def test_the_driving_source_is_marked_in_the_mapping_input_and_gives_the_code_its_batch_filter(s):
+    mapped(s)
+    kna1 = ACCOUNT | {"object_schema": "sap", "object_name": "KNA1", "is_driving_source": True}
+    assert apply(s, {"operational_entity_source": [kna1]}) == []
+    _, _, _, inputs = step_run(s, "operational_mapping", {"mappings": [ACCOUNT | {"system_code": "SAP_ERP"}]})
+    assert '"object_name": "KNA1", "is_driving_source": true' in inputs["mapping_tables"]
+    # A sample query the starter cannot read a FROM in: the batch filter now comes from the flag alone.
+    s.conn.execute("UPDATE core.object SET batch_attribute_name = '_batch_id' WHERE object_schema = 'sap' AND object_name = 'KNA1'")
+    vague = ACCOUNT | {"system_code": "SAP_ERP", "operational_object_mapping_sample_query": "[the customer master, then its sales areas]"}
+    assert apply(s, {"operational_object_mapping": [vague]}) == []
+    _, _, _, inputs = step_run(s, "operational_code", {"code_files": [ACCOUNT]})
+    assert "WHERE k._batch_id = :batch_id" in inputs["starter_sql"]

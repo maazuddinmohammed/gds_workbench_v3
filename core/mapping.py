@@ -70,21 +70,24 @@ class Context:
                        for s in self.silver_systems(self.silver.entities[k])})
 
     def plan(self, e, system):
-        """The table list of one mapping: this system's sources, then the parent behind each link, each with an
-        alias. Each item: alias, role, its names as the mapping's table list stores them, and the row it is."""
+        """The table list of one mapping: this system's sources, its driving source first, then the parent behind
+        each link, each with an alias. Each item: alias, role, its names as the mapping's table list stores them, the
+        row it is, and whether it is the driving source."""
         m, taken, items = self.model.m, set(), []
-        for key, src in sorted(e["sources"].items()):
+        for key, src in sorted(e["sources"].items(), key=lambda kv: (not kv[1].get("is_driving_source"), kv[0])):
             if not src.get("is_active", True):
                 continue
             if self.model is SILVER and key in self.scope and self.scope[key]["system_code"] == system:
                 t = self.scope[key]
                 items.append({"alias": alias_for(t["object_name"], taken), "role": "source", "key": key, "row": t,
-                              "names": {"object_schema": t["object_schema"], "object_name": t["object_name"]}})
+                              "names": {"object_schema": t["object_schema"], "object_name": t["object_name"]},
+                              "is_driving_source": bool(src.get("is_driving_source"))})
             if self.model is GOLD and key in self.silver.entities and system in self.silver_systems(self.silver.entities[key]):
                 s = self.silver.entities[key]
                 items.append({"alias": alias_for(s["operational_entity_name"], taken), "role": "source", "key": key,
                               "row": s, "names": {"operational_entity_schema_name": s["operational_entity_schema_name"],
-                                                  "operational_entity_name": s["operational_entity_name"]}})
+                                                  "operational_entity_name": s["operational_entity_name"]},
+                              "is_driving_source": bool(src.get("is_driving_source"))})
         for a in sorted(e["attributes"].values(), key=lambda a: a.get(f"{m}_attribute_ordinal_position") or 0):
             link = a.get("link_to")
             if a["is_active"] and link and link.get("is_active", True):
@@ -168,6 +171,8 @@ def mapping_tables(ctx, e, items, extra=None):
                     nk_sources |= set(a["sources"])
     for i in items:
         head = {"alias": i["alias"], "role": i["role"], **i["names"], **((extra or (lambda _: {}))(i))}
+        if i["role"] == "source":
+            head["is_driving_source"] = i["is_driving_source"]
         if i["role"] == "lookup":
             out.append(lookup_block(ctx, i, head))
         elif ctx.model is SILVER:

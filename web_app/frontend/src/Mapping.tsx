@@ -64,7 +64,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
   const newMapping = (key: string, sys: string): Row => {
     const taken = new Set<string>();
     const tables = m === "operational"
-      ? sourcesOf(key).filter((x) => systemOfTable.get(tableKey(x)) === sys).map((x) => ({ alias: aliasFor(String(x.object_name), taken), role: "source", object_schema: x.object_schema, object_name: x.object_name }))
+      ? sourcesOf(key).filter((x) => systemOfTable.get(tableKey(x)) === sys).sort((a, b) => Number(!!b.is_driving_source) - Number(!!a.is_driving_source)).map((x) => ({ alias: aliasFor(String(x.object_name), taken), role: "source", object_schema: x.object_schema, object_name: x.object_name }))
       : sourcesOf(key).map((x) => ({ alias: aliasFor(String(x.operational_entity_name), taken), role: "source",
           operational_entity_schema_name: x.operational_entity_schema_name, operational_entity_name: x.operational_entity_name }));
     const [schema, name] = [key.split(".")[0], key.split(".").slice(1).join(".")];
