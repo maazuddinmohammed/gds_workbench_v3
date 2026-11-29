@@ -106,6 +106,16 @@ kind="metadata")`) pulls the catalog as files per connection and pushes back; GR
 change. Every MCP change set and snapshot tool takes `kind` "metadata"; Change Sets and the review page show both
 kinds.
 
+**Nov 29, overnight: the Atlas plugin and the Bridge (Claude, PRs #96 to #104; decisions for Maaz to check are in
+`design/vscode/plugin.md`):** `plugin/` is the Atlas plugin in the Claude Code layout, which VS Code also reads: three
+skills (`atlas`, `atlas-steps`, `atlas-metadata`), the MCP address, the helper script `scripts/atlas.py` (pull, push,
+view) and the Local Workbench `scripts/workbench.html`. `bridge/` is the Atlas Bridge extension (Pull, Push with the
+check, Open Local Workbench), plain JavaScript. `scripts/build.py plugin` and `bridge` write `dist/plugin.zip` and
+`dist/bridge.vsix`. Locally a folder stands in for Azure storage. The project snapshot carries each step's prompt
+(`prompts/<step>.md`), so the skills hold no modeling rules of their own. Problems name their file and line; change
+set answers list only the parts that change. Tried end to end on this Mac against a local MCP server; Copilot itself, a
+Claude Code model run and everything on Azure are not tried.
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
@@ -289,9 +299,9 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 3. Try `execute_databricks_sql` on a real workspace, with item 4's connection values.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
-5. The rest of the Bridge: the helper script, the Extension Bridge, 4d, built together, and how the Local Workbench
-   reaches the folder decided then (Nov 29, Maaz). (The project and metadata snapshots are built, Nov 29; their
-   storage links are untried on Azure. The snapshot's README sends the AI to `context_records/agent.jsonl` first.)
+5. Try the Atlas plugin for real (built Nov 29, `plugin/README.md`): Copilot in VS Code on the local server (build
+   with `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links, the extension's Microsoft sign-in).
+   Claude Code on Azure needs a client ID registered for it in Entra; decide whether that is wanted.
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).
