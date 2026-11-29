@@ -7,8 +7,8 @@ the rows format of the Run inputs, from the same `core/blocks.py`) and `.jsonl` 
 switched-off rows included. A file holds one part, or several: then each line names its part in `"part"`. A file
 about one thing starts with a line naming it (`{"file": "table", ...}`), and the lines after it take their names
 from it (design/vscode/bridge.md). So far: `settings.jsonl`, `scope.jsonl`, `context_records/<type>.jsonl`,
-`subject-areas.jsonl`, `relationships.jsonl` and `tables/<schema>/<table>.rows` and `.jsonl`; the Silver and Gold
-folders come next. A push sends a zip of the same shape back; loading it replaces the change set's records with
+`subject-areas.jsonl`, `relationships.jsonl`, `tables/<schema>/<table>.rows` and `.jsonl`, and the Silver and Gold
+folders, one per entity (`entity.jsonl`, `mapping.jsonl`, `validation.jsonl` and each code file's `.sql`). A push sends a zip of the same shape back; loading it replaces the change set's records with
 every line it holds. A missing line, field or file changes nothing, an empty line (every value null) too, and a push
 never deletes: `"is_active": false` switches a row off.
 """
@@ -69,6 +69,51 @@ def _tables(lines, cur, project_id):
     return files
 
 
+MODELS = {"silver": "operational", "gold": "dimensional"}  # folder -> the model's column prefix
+
+
+def _model_parts(m):
+    """The parts of one model's entity folders: the entity file, the mapping file, the validation file."""
+    return {"entity": (f"{m}_entity", f"{m}_attribute", f"{m}_entity_source", f"{m}_attribute_source", f"{m}_link"),
+            "mapping": (f"{m}_object_mapping", f"{m}_attribute_mapping"),
+            "validation": (f"{m}_validation_group", f"{m}_validation_check")}
+
+
+def _models(folder):
+    """One folder per entity of the model: `entity.jsonl` (the entity, its attributes, sources and links),
+    `mapping.jsonl` (its mapping for each source system, with an empty line for each attribute not mapped yet),
+    `validation.jsonl` (its checks for each source system) and each of its code files' SQL as a `.sql` file. Each
+    `.jsonl` starts with a line naming the entity."""
+    m = MODELS[folder]
+    keys = (f"{m}_entity_schema_name", f"{m}_entity_name")
+
+    def split(lines, cur, project_id):
+        of = lambda line: tuple(line[k].lower() for k in keys)  # noqa: E731
+        files = {}
+        for e in lines[f"{m}_entity"]:
+            path = f"{folder}/{file_name(e[keys[0]])}/{file_name(e[keys[1]])}"
+            attributes = sorted((a for a in lines[f"{m}_attribute"] if of(a) == of(e)),
+                                key=lambda a: a[f"{m}_attribute_ordinal_position"] or 0)
+            mapped = {(line["system_code"].lower(), line[f"{m}_attribute_name"].lower())
+                      for line in lines[f"{m}_attribute_mapping"] if of(line) == of(e)}
+            empty = [{"part": f"{m}_attribute_mapping", "system_code": x["system_code"], f"{m}_attribute_name": a[f"{m}_attribute_name"],
+                      f"{m}_attribute_mapping_transformation": None}
+                     for x in lines[f"{m}_object_mapping"] if of(x) == of(e)
+                     for a in attributes if a["is_active"] and not a["is_surrogate_key"]
+                     and (x["system_code"].lower(), a[f"{m}_attribute_name"].lower()) not in mapped]
+            for kind, parts in _model_parts(m).items():
+                found = [line for part in parts for line in (attributes if part == f"{m}_attribute" else lines[part]) if of(line) == of(e)]
+                if kind == "mapping":
+                    found += empty
+                files[f"{path}/{kind}.jsonl"] = [{"file": kind, keys[0]: e[keys[0]], keys[1]: e[keys[1]]}] + [
+                    {k: v for k, v in line.items() if k not in keys} for line in found]
+        for code in lines[f"{m}_code"]:
+            files[f"{folder}/{file_name(code[keys[0]])}/{file_name(code[keys[1]])}/{file_name(code[f'{m}_file_name'])}"] = code[f"{m}_code_text"]
+        return files
+
+    return split
+
+
 # Each kind of file: the paths it has, the parts its lines hold, and how the pull writes its files
 # ({part: lines}, cursor, project -> {path: lines, or the text of a .rows file}). A file of one part has lines without
 # "part".
@@ -80,6 +125,8 @@ FILES = [
      lambda lines, *_: {"subject-areas.jsonl": lines["subject_area"] + lines["subject_area_table"]}),
     ("relationships.jsonl", ("analysis_result",), lambda lines, *_: {"relationships.jsonl": lines["analysis_result"]}),
     ("tables/*.jsonl", ("object_enrichment", "attribute_enrichment"), _tables),
+    *[(f"{folder}/*.jsonl", tuple(p for parts in _model_parts(m).values() for p in parts) + (f"{m}_code",), _models(folder))
+      for folder, m in MODELS.items()],
 ]
 
 README = """# {project_name} ({tenant_code}), version {project_version}
@@ -166,7 +213,16 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
             raise Refused("CHANGE-SET-002", f"These files were taken at version {meta.get('project_version')}, but the "
                                             f"project is now at {row['project_version']}. Pull again and redo the "
                                             "changes on top.")
-        for name in z.namelist():
+        entities = {}  # entity folder -> the entity its files are about, for its .sql files
+        for name in sorted(z.namelist(), key=lambda n: n.endswith(".sql")):  # the .sql files last
+            if name.endswith(".sql"):
+                folder, file = name.rsplit("/", 1)
+                m = MODELS.get(name.split("/", 1)[0])
+                if m is None or folder not in entities:
+                    raise ValueError(f"{name}: a code file sits in an entity folder of silver/ or gold/, with its entity.jsonl")
+                documents.setdefault(f"{m}_code", []).append(
+                    entities[folder] | {f"{m}_file_name": file, f"{m}_code_text": z.read(name).decode("utf-8")})
+                continue
             if not name.endswith(".jsonl"):
                 continue
             parts = next((parts for path, parts, _ in FILES if fnmatch(name, path)), None)
@@ -184,6 +240,7 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                     raise ValueError(f"{name} line {line_number} is not one record")
                 if "file" in record:
                     about = {k: v for k, v in record.items() if k != "file"}
+                    entities[name.rsplit("/", 1)[0]] = about
                     continue
                 part = record.pop("part", None) if len(parts) > 1 else parts[0]
                 if part not in parts:
