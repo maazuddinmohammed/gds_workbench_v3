@@ -611,6 +611,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   and Add Tables (Source or Bronze, a search on schema, table or system, 50 a page, picks kept across pages). Each
   makes a draft that opens on the review page; the old list of changes not saved yet (with Undo) is gone. Left out for
   now: the prototype's Tenant and System pickers in Add Tables (the search covers the system) and the quick view.
+- **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
+  quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
+  shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
+  column count, and `GET /api/projects/{p}/columns` gives one scope table's catalog columns. The prototype's "Primary
+  key" column is v3's surrogate key. Left out: More (Import from Metadata, Export; exports are parked).
 - **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
   refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
   Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft

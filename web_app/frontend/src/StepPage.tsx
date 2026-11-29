@@ -2,17 +2,24 @@
 // their drafts, and what is saved now. Each step adds only its own view (what you pick and what is listed).
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { RunSummary } from "./api";
-import { Records } from "./Records";
+import { Records, tableKey, useRecords } from "./Records";
 import type { Row } from "./Records";
+import { EnrichmentView } from "./Enrichment";
 import { ActivityPanel, RunDialog } from "./RunPanel";
+import { LockNote } from "./proto";
 import { DetailHeader, RefreshButton, whyNoChange } from "./ui";
 
 type Layer = "operational" | "dimensional";
-type ViewProps = {
+type Action = { workflow: string; label: string; short?: string; title?: string };
+/** The pieces of a step's command bar that the frame owns: Activity, refresh, Run, and banners of waiting drafts. */
+export type Bar = { activity: ReactNode; refresh: ReactNode; run: ReactNode; drafts: ReactNode };
+export type ViewProps = {
   ctx: Ctx; detail?: string; picks: Set<string>; setPicks: (p: Set<string>) => void; version: number; layer: Layer;
+  setLayer: (l: Layer) => void; bar: Bar;
 };
 
 type StepDef = {
@@ -20,76 +27,19 @@ type StepDef = {
   about: string;
   layered?: boolean; // one page for Silver and Gold, with a switch
   noAI?: boolean; // profiling: queries only
-  actions: { workflow: string; label: string }[]; // in a layered step, {layer} in a workflow is the layer
+  actions: Action[]; // in a layered step, {layer} in a workflow is the layer; short is its name in the Run menu
+  ownBar?: boolean; // the view draws its own command bar, as the prototype's page does
   request: (picks: Set<string>, layer: Layer) => Record<string, unknown>;
   picked: (picks: Set<string>) => string;
   ready?: (picks: Set<string>) => string | null;
   View: (props: ViewProps) => React.ReactNode;
 };
 
-export function useRecords(ctx: Ctx, part: string, version: number) {
-  const [rows, setRows] = useState<Row[]>([]);
-  useEffect(() => {
-    api<Row[]>("GET", `/api/projects/${ctx.projectId}/records/${part}`).then(setRows).catch(ctx.showError);
-  }, [ctx.projectId, part, version, ctx.project?.project_version]);
-  return rows;
-}
-
-const tableKey = (r: Row) => `${r.object_schema}.${r.object_name}`;
 const tablesRequest = (picks: Set<string>) =>
   picks.size === 0
     ? {}
     : { tables: [...picks].map((k) => ({ object_schema: k.split(".")[0], object_name: k.split(".").slice(1).join(".") })) };
 const tablesPicked = (picks: Set<string>) => (picks.size === 0 ? "every table in scope" : `${picks.size} picked tables`);
-
-function EnrichmentView({ ctx, detail, picks, setPicks, version }: ViewProps) {
-  const scope = useRecords(ctx, "project_input_scope", version);
-  const enriched = useRecords(ctx, "object_enrichment", version);
-  const columns = useRecords(ctx, "attribute_enrichment", version);
-  const profiles = useRecords(ctx, "attribute_profile", version);
-  const byTable = new Map(enriched.map((e) => [tableKey(e), e]));
-  if (detail) {
-    const table = byTable.get(detail);
-    const profile = new Map(profiles.filter((p) => tableKey(p) === detail).map((p) => [p.attribute_name, p]));
-    const rows = columns
-      .filter((c) => tableKey(c) === detail)
-      .map((c) => ({ ...profile.get(c.attribute_name), ...c }));
-    return (
-      <section className="detail-section">
-        <DetailHeader back="#/step/enrichment" label="Enrichment" title={detail} />
-        <p>{(table?.object_definition as string) ?? <span className="muted">No definition yet.</span>}</p>
-        <p className="muted">{table?.object_grain as string}</p>
-        <Records
-          rows={rows.length ? rows : profiles.filter((p) => tableKey(p) === detail)}
-          rowKey={(r) => String(r.attribute_name)}
-          columns={["attribute_name", "attribute_definition", "attribute_inferred_data_type", "is_natural_key", "is_surrogate_key",
-            "is_foreign_key_candidate", "is_nullable", "is_pii", "distinct_count", "null_count", "sample_values"]}
-          labels={{ attribute_name: "Column", attribute_definition: "Definition", attribute_inferred_data_type: "Type", is_natural_key: "Natural key",
-            is_surrogate_key: "Surrogate", is_foreign_key_candidate: "Points elsewhere", is_nullable: "Nullable", is_pii: "Personal",
-            distinct_count: "Distinct", null_count: "Nulls", sample_values: "Samples" }}
-          empty="No columns enriched yet: run column enrichment for this table."
-        />
-      </section>
-    );
-  }
-  const rows = scope
-    .filter((s) => s.is_active)
-    .map((s) => ({ ...s, ...byTable.get(tableKey(s)), columns: columns.filter((c) => tableKey(c) === tableKey(s)).length }));
-  return (
-    <section className="detail-section">
-      <Records
-        rows={rows}
-        rowKey={tableKey}
-        selected={picks}
-        onSelect={setPicks}
-        onOpen={(r) => ctx.go(`#/step/enrichment/${tableKey(r)}`)}
-        columns={["object_name", "system_code", "object_definition", "object_grain", "columns"]}
-        labels={{ object_name: "Table", system_code: "Connection system", object_definition: "Definition", object_grain: "Grain", columns: "Columns enriched" }}
-        empty="Nothing in scope yet."
-      />
-    </section>
-  );
-}
 
 function RelationshipsView({ ctx, picks, setPicks, version }: ViewProps) {
   const scope = useRecords(ctx, "project_input_scope", version);
@@ -350,11 +300,12 @@ export const STEPS: Record<string, StepDef> = {
     title: "Enrichment",
     about: "The AI defines each table (definition and Grain), then its columns: definition, real type, keys, nullability and personal data. Run tables first, review and apply, then columns.",
     actions: [
-      { workflow: "object_enrichment", label: "Run table enrichment" },
-      { workflow: "attribute_enrichment", label: "Run column enrichment" },
+      { workflow: "object_enrichment", label: "Run table enrichment", short: "Tables", title: "Definition and Grain for each table" },
+      { workflow: "attribute_enrichment", label: "Run column enrichment", short: "Columns", title: "Definition, keys and PII flags for each column" },
     ],
     request: tablesRequest,
     picked: tablesPicked,
+    ownBar: true,
     View: EnrichmentView,
   },
   relationships: {
@@ -420,13 +371,16 @@ export const STEPS: Record<string, StepDef> = {
   },
 };
 
+const CLOCK = <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>;
+const DOWN = <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg>;
+
 export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; detail?: string }) {
   const step = STEPS[stepKey];
   const [picks, setPicks] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [layer, setLayer] = useState<Layer>("operational");
-  const [starting, setStarting] = useState<{ workflow: string; label: string } | null>(null);
+  const [starting, setStarting] = useState<Action | null>(null);
   const [activity, setActivity] = useState(false);
   const [watched, setWatched] = useState<number | null>(null);
   const actions = step.actions.map((a) => ({ ...a, workflow: a.workflow.replace("{layer}", layer) }));
@@ -440,56 +394,65 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   }, [ctx.projectId, version, ctx.project?.project_version, layer]);
 
   const waiting = runs.filter((r) => r.project_change_set_status === "draft");
-  const runButton = (a: { workflow: string; label: string }, cls: string) => (
-    <button key={a.workflow} className={cls} type="button" disabled={!!why} title={why}
+  const runButton = (a: Action, cls: string, text: string) => (
+    <button key={a.workflow} className={cls} type="button" disabled={!!why} title={why || a.title}
             onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setStarting(a); }}>
-      {a.label}
+      {text}
     </button>
   );
+  const bar: Bar = {
+    activity: (
+      <span className="workflow-activity-slot">
+        <button type="button" className="button button-secondary button-small workflow-activity-toggle" onClick={() => setActivity(!activity)}>
+          {CLOCK}Activity
+        </button>
+      </span>
+    ),
+    refresh: <RefreshButton onClick={() => setVersion((v) => v + 1)} />,
+    run: actions.length === 1 ? runButton(actions[0], "button button-primary button-small", actions[0].label) : (
+      why ? <button className="button button-primary button-small" type="button" disabled title={why}>Run {step.title}{DOWN}</button> : (
+        <details className="workflow-command-menu">
+          <summary className="button button-primary button-small">Run {step.title}{DOWN}</summary>
+          <div className="workflow-command-menu-content">{actions.map((a) => runButton(a, "button button-secondary button-small", a.short ?? a.label))}</div>
+        </details>
+      )),
+    drafts: waiting.map((r) => (
+      <div key={r.run_id} className="atlas-banner is-draft">
+        <span className="atlas-banner-dot" aria-hidden="true" />
+        <p><strong>Change set {r.project_change_set_id}</strong> from Run {r.run_id} ({r.project_workflow}) is waiting for review.</p>
+        <a href={`#/change-set/${r.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
+      </div>
+    )),
+  };
   return (
-    <div className="workflow-command-center">
-      <header className="workflow-commandbar project-section-toolbar">
-        <h1 className="project-section-title sr-only">{step.title}</h1>
-        <div className="workflow-command-context">
-          {step.layered ? (
-            <div className="mapping-layer-header">
-              <nav className="target-layer-switch" aria-label="Layer">
-                {(["operational", "dimensional"] as Layer[]).map((l) => (
-                  <a key={l} href={`#/step/${stepKey}`} className={layer === l ? "is-active" : ""}
-                     onClick={(e) => { e.preventDefault(); setLayer(l); setPicks(new Set()); }}>
-                    {l === "operational" ? "Silver" : "Gold"}
-                  </a>
-                ))}
-              </nav>
-              <span>{layer === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span>
+    <>
+      {step.ownBar ? (
+        <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} setLayer={setLayer} bar={bar} />
+      ) : (
+        <div className="workflow-command-center">
+          <header className="workflow-commandbar project-section-toolbar">
+            <h1 className="project-section-title sr-only">{step.title}</h1>
+            <div className="workflow-command-context">
+              {step.layered ? (
+                <div className="mapping-layer-header">
+                  <nav className="target-layer-switch" aria-label="Layer">
+                    {(["operational", "dimensional"] as Layer[]).map((l) => (
+                      <a key={l} href={`#/step/${stepKey}`} className={layer === l ? "is-active" : ""}
+                         onClick={(e) => { e.preventDefault(); setLayer(l); setPicks(new Set()); }}>
+                        {l === "operational" ? "Silver" : "Gold"}
+                      </a>
+                    ))}
+                  </nav>
+                  <span>{layer === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span>
+                </div>
+              ) : <LockNote ctx={ctx} />}
             </div>
-          ) : (
-            <span className={`lock-context${why ? "" : " is-held"}`}>{why ? why.replace(/^ACCESS-00\d: /, "") : "Tenant lock held · you can change"}</span>
-          )}
+            <div className="workflow-command-actions">{bar.activity}{bar.refresh}{bar.run}</div>
+          </header>
+          {bar.drafts}
+          <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} setLayer={setLayer} bar={bar} />
         </div>
-        <div className="workflow-command-actions">
-          <span className="workflow-activity-slot">
-            <button type="button" className="button button-secondary button-small workflow-activity-toggle" onClick={() => setActivity(!activity)}>
-              Activity
-            </button>
-          </span>
-          <RefreshButton onClick={() => setVersion((v) => v + 1)} />
-          {actions.length === 1 ? runButton(actions[0], "button button-primary button-small") : (
-            <details className="workflow-command-menu">
-              <summary className="button button-primary button-small">Run {step.title}</summary>
-              <div className="workflow-command-menu-content">{actions.map((a) => runButton(a, "button button-secondary button-small"))}</div>
-            </details>
-          )}
-        </div>
-      </header>
-      {waiting.map((r) => (
-        <div key={r.run_id} className="atlas-banner is-draft">
-          <span className="atlas-banner-dot" aria-hidden="true" />
-          <p><strong>Change set {r.project_change_set_id}</strong> from Run {r.run_id} ({r.project_workflow}) is waiting for review.</p>
-          <a href={`#/change-set/${r.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
-        </div>
-      ))}
-      <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} />
+      )}
       {starting && (
         <RunDialog ctx={ctx} workflow={starting.workflow} label={starting.label} about={step.about} noAI={step.noAI}
                    request={step.request(picks, layer)} picked={step.picked(picks)} ready={step.ready?.(picks)}
@@ -501,6 +464,6 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
         <ActivityPanel ctx={ctx} title={step.title} workflows={workflows} runId={watched} onPick={setWatched}
                        onEnded={() => setVersion((v) => v + 1)} onClose={() => setActivity(false)} />
       )}
-    </div>
+    </>
   );
 }

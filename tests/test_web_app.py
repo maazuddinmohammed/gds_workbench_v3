@@ -62,6 +62,7 @@ ROUTES = [
     ("POST", "/api/tenants/{tenant_id}/lock/override", None, "change"),
     ("GET", "/api/projects/{project_id}", None, "read"),
     ("GET", "/api/projects/{project_id}/scope", None, "read"),
+    ("GET", "/api/projects/{project_id}/columns", None, "read"),
     ("GET", "/api/projects/{project_id}/records/{part}", None, "read"),
     ("POST", "/api/projects/{project_id}/change-sets", {"title": "x", "documents": SCOPE_DOC}, "change"),
     ("GET", "/api/tenants/{tenant_id}/change-sets", None, "read"),
@@ -89,7 +90,8 @@ def routes(d):
         path = path.format(tenant_id=d.acme, project_id=d.sales, change_set_id=d.draft, kind="project",
                            part="project_input_scope", run_id=d.run, model="operational",
                            prompt_id=d.prompt)
-        filled.append((method, path + ("?part=project_input_scope" if path.endswith("/changes") else ""), body, kind))
+        query = {"/changes": "?part=project_input_scope", "/columns": "?object_schema=sap&object_name=VBAK"}
+        filled.append((method, path + next((q for end, q in query.items() if path.endswith(end)), ""), body, kind))
     return filled
 
 

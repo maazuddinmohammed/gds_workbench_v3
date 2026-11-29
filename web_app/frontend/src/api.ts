@@ -101,6 +101,8 @@ export type ScopeTable = {
   is_active: boolean;
   is_locked: boolean;
   table_is_active: boolean;
+  batch_attribute_name: string | null;
+  column_count: number;
 };
 export type ScopeRecord = {
   tenant_code: string;

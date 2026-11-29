@@ -155,6 +155,12 @@ def scope(project_id: int, include_switched_off: bool = False, user=Depends(sign
     return projects.current_scope(conn, user.principal_id, project_id, include_switched_off=include_switched_off)
 
 
+@app.get("/api/projects/{project_id}/columns")
+def table_columns(project_id: int, object_schema: str, object_name: str, user=Depends(signed_in), conn=Depends(database)):
+    """The catalog columns of one scope table, for the enrichment and profiling detail pages."""
+    return projects.table_columns(conn, user.principal_id, project_id, object_schema, object_name)
+
+
 @app.get("/api/projects/{project_id}/records/{part}")
 def records(project_id: int, part: str, user=Depends(signed_in), conn=Depends(database)):
     """The project's saved rows of one part (core/parts.py), as records."""
