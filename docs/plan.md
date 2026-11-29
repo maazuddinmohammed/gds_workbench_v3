@@ -12,8 +12,9 @@ Every AI step (enrichment, relationships, subject areas, Silver and Gold models,
 the web app's Run button and from VS Code through the plugin. Both GRDM projects were run end to end through the
 OpenAI API, and fresh Claude Code sessions did every step on all 93 GRDM tables with only the plugin. The eight
 prompts were rewritten, fixed after the plugin's full GRDM run and scored against v2's GRDM code on Nov 29
-(`evaluation/guide.md`; run folders in the git-ignored `atlas-kpi/`). The latest Luna run: 9 subject areas, 0 of 77
-Gold mappings invalid SQL, fact or dimension 76%, and 5 tables left unmodeled (Next, item 11). Decisions Claude made
+(`evaluation/guide.md`; run folders in the git-ignored `atlas-kpi/`). The latest Luna run: 9 subject areas, every
+scope table but one code table modeled, 0 of 93 Gold mappings invalid SQL, fact or dimension 82%, and the User entity
+only partly filled in (Next, item 11). Decisions Claude made
 for Maaz to check are marked "for Maaz to check" in `docs/design.md` and `design/vscode/plugin.md`.
 
 Not tried yet: anything on Azure or Databricks (the deploy, storage links, Foundry, profiling and
@@ -31,8 +32,7 @@ Not tried yet: anything on Azure or Databricks (the deploy, storage links, Found
 5. Try the Atlas plugin with Copilot in VS Code (built Nov 29, `plugin/README.md`; Claude Code with it is proven
    locally): on the local server (build with `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links,
    the extension's Microsoft sign-in). Claude Code on Azure needs a client ID registered for it in Entra; decide
-   whether that is wanted. Prompt fixes the plugin runs point at: how a mapping writes a union of current rows and
-   history as SQL, and the Gold prompt's fact or dimension judgment.
+   whether that is wanted.
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).
@@ -48,8 +48,9 @@ Not tried yet: anything on Azure or Databricks (the deploy, storage links, Found
 10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
    relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
    Real samples, or none, give a truer test.
-11. For Maaz to decide: in a 21-table subject area, Luna finished the Silver Run without modeling 4 history tables.
-   One line in the Silver prompt, "before you answer, check that every area table feeds an entity", may fix it.
+11. For Maaz to decide: an earlier area made User as a parent with only its keys, and User's own area then added
+   only 21 of its 97 columns, so Silver columns are 89%. Widening the Silver prompt's check (Nov 29: "every area
+   table feeds an entity") to "and each of its business columns feeds an attribute" may fix it.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 
