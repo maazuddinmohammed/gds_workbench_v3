@@ -102,3 +102,26 @@ def test_a_line_of_a_file_of_several_parts_must_name_one_of_them(d):
     change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Wrong part")
     with pytest.raises(ValueError, match="settings.jsonl line 3"):
         snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
+
+
+def test_context_comes_in_one_file_per_type_and_a_new_record_line_adds_a_record(d):
+    group = {"context_group_name": "SAP facts", "context_type_code": "source_information", "system_code": None}
+    record = {"context_group_name": "SAP facts", "context_record_number": 1, "context_record_text": "VBAK holds orders."}
+    draft = change_sets.make_draft(d.conn, d.ben, d.sales, {"context_group": [group], "context_record": [record]}, "SAP")
+    assert change_sets.apply(d.conn, d.ben, draft) == []
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    lines = [json.loads(line) for line in found["context_records/source_information.jsonl"].splitlines()]
+    assert [(line["part"], line["context_group_name"]) for line in lines] == [("context_group", "SAP facts"), ("context_record", "SAP facts")]
+    found["context_records/source_information.jsonl"] += json.dumps(
+        {"part": "context_record", "context_group_name": "SAP facts", "context_record_number": 2, "context_record_text": "KNA1 holds customers."}) + "\n"
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "One more fact")
+    assert snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]["context_record"]["added"] == 1
+
+
+def test_a_jsonl_file_the_server_does_not_read_stops_the_load(d):
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data) | {"notes.jsonl": "{}\n"}
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Unknown file")
+    with pytest.raises(ValueError, match="notes.jsonl is not a file the server reads"):
+        snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
