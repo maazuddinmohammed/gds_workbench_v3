@@ -34,8 +34,8 @@ class Part:
     one_row: bool = False
 
     @property
-    def key_fields(self):
-        return tuple(field for fields, _ in self.key.values() for field in fields)
+    def key_fields(self):  # each once, though several key columns may be worked out from the same fields
+        return tuple(dict.fromkeys(field for fields, _ in self.key.values() for field in fields))
 
     @property
     def fields(self):
@@ -437,3 +437,257 @@ def _model_parts(model):
 
 
 PARTS = {part.name: part for part in _scope_parts() + _model_parts("operational") + _model_parts("dimensional")}
+
+
+# --- The tenant's catalog: the parts of a metadata change set (design/vscode/bridge.md, metadata snapshot) ------------
+# A metadata change set changes the tables whose source tenant is its tenant; %(tenant_id)s is that tenant.
+
+TENANT = ((), "%(tenant_id)s")
+CONNECTION_FIELDS = ("tenant_code", "system_code", "connection_code")
+TABLE_FIELDS = CONNECTION_FIELDS + ("object_schema", "object_name")
+CONNECTION = f"""(SELECT c.connection_id FROM core.connection AS c JOIN core.tenant AS t USING (tenant_id)
+                  JOIN core.system AS s ON s.system_id = c.system_id
+                 WHERE {same('t.tenant_code', 'tenant_code')} AND {same('s.system_code', 'system_code')}
+                   AND {same('c.connection_code', 'connection_code')})"""
+
+
+def table_fields(prefix=""):
+    """A table's names in a record: its connection (tenant, system, code), schema and name, each field with `prefix`."""
+    return tuple(prefix + f for f in TABLE_FIELDS)
+
+
+def tenant_table(prefix=""):
+    """The id of one of the tenant's own tables, named by `table_fields(prefix)`."""
+    tenant, system, connection, schema, name = table_fields(prefix)
+    return f"""(SELECT o.object_id FROM core.object AS o JOIN core.connection AS c ON c.connection_id = o.connection_id
+                  JOIN core.tenant AS t ON t.tenant_id = c.tenant_id JOIN core.system AS s ON s.system_id = c.system_id
+                 WHERE o.source_tenant_id = %(tenant_id)s AND {same('t.tenant_code', tenant)}
+                   AND {same('s.system_code', system)} AND {same('c.connection_code', connection)}
+                   AND {same('o.object_schema', schema)} AND {same('o.object_name', name)})"""
+
+
+def lineage_read(alias, prefix):
+    """The names of a lineage row's source or target table, read as `table_fields(prefix)`."""
+    return (f"{alias}t.tenant_code AS {prefix}tenant_code, {alias}s.system_code AS {prefix}system_code, "
+            f"{alias}c.connection_code AS {prefix}connection_code, {alias}o.object_schema AS {prefix}object_schema, "
+            f"{alias}o.object_name AS {prefix}object_name")
+
+
+def lineage_joins(alias, column):
+    return f"""JOIN core.object AS {alias}o ON {alias}o.object_id = {column}
+               JOIN core.connection AS {alias}c ON {alias}c.connection_id = {alias}o.connection_id
+               JOIN core.tenant AS {alias}t ON {alias}t.tenant_id = {alias}c.tenant_id
+               JOIN core.system AS {alias}s ON {alias}s.system_id = {alias}c.system_id"""
+
+
+LINEAGE = f"""(SELECT ingestion_object_mapping_id FROM core.ingestion_object_mapping
+                WHERE source_object_id = {tenant_table('source_')} AND target_object_id = {tenant_table('target_')})"""
+TABLE_NAMES_READ = """ct.tenant_code, s.system_code, c.connection_code, o.object_schema, o.object_name"""
+TABLE_JOINS = """JOIN core.connection AS c ON c.connection_id = o.connection_id
+                 JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id JOIN core.system AS s ON s.system_id = c.system_id"""
+
+
+def _catalog_parts():
+    return [
+        Part(
+            "object", "core.object", "object_id",
+            key={"source_tenant_id": TENANT, "connection_id": (CONNECTION_FIELDS, CONNECTION),
+                 "object_schema": (("object_schema",), "btrim(%(object_schema)s)"),
+                 "object_name": (("object_name",), "btrim(%(object_name)s)")},
+            refs={"zone_id": (("zone_code",), f"(SELECT zone_id FROM reference.zone WHERE {same('zone_code', 'zone_code')})"),
+                  "object_type_id": (("object_type_code",), f"""(SELECT object_type_id FROM reference.object_type
+                                                                 WHERE {same('object_type_code', 'object_type_code')})""")},
+            values=("fc_object_schema", "fc_object_name", "object_transformation", "object_description",
+                    "batch_attribute_name", "is_active"),
+            read=f"""SELECT o.object_id AS id, {TABLE_NAMES_READ}, lower(btrim(z.zone_code)) AS zone_code, ot.object_type_code,
+                            o.fc_object_schema, o.fc_object_name, o.object_transformation, o.object_description,
+                            o.batch_attribute_name, o.is_active
+                       FROM core.object AS o {TABLE_JOINS}
+                       JOIN reference.zone AS z ON z.zone_id = o.zone_id
+                       JOIN reference.object_type AS ot ON ot.object_type_id = o.object_type_id
+                      WHERE o.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(c.connection_code), lower(o.object_schema), lower(o.object_name)""",
+        ),
+        Part(
+            "attribute", "core.attribute", "attribute_id",
+            key={"object_id": (TABLE_FIELDS, tenant_table()),
+                 "attribute_name": (("attribute_name",), "btrim(%(attribute_name)s)")},
+            values=("fc_attribute_name", "attribute_ordinal_position", "attribute_description", "attribute_data_type",
+                    "attribute_nullability", "attribute_custom_code", "is_surrogate_key", "is_natural_key",
+                    "is_meta_data", "is_masking_required", "is_active"),
+            read=f"""SELECT a.attribute_id AS id, {TABLE_NAMES_READ}, a.attribute_name, a.fc_attribute_name,
+                            a.attribute_ordinal_position, a.attribute_description, a.attribute_data_type,
+                            a.attribute_nullability, a.attribute_custom_code, a.is_surrogate_key, a.is_natural_key,
+                            a.is_meta_data, a.is_masking_required, a.is_active
+                       FROM core.attribute AS a JOIN core.object AS o USING (object_id) {TABLE_JOINS}
+                      WHERE o.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(c.connection_code), lower(o.object_schema), lower(o.object_name),
+                               a.attribute_ordinal_position""",
+        ),
+        Part(
+            "ingestion_object_mapping", "core.ingestion_object_mapping", "ingestion_object_mapping_id",
+            key={"source_object_id": (table_fields("source_"), tenant_table("source_")),
+                 "target_object_id": (table_fields("target_"), tenant_table("target_"))},
+            values=("is_active",),
+            read=f"""SELECT m.ingestion_object_mapping_id AS id, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, m.is_active
+                       FROM core.ingestion_object_mapping AS m {lineage_joins('src', 'm.source_object_id')}
+                       {lineage_joins('tgt', 'm.target_object_id')}
+                      WHERE tgto.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(tgto.object_schema), lower(tgto.object_name)""",
+        ),
+        Part(
+            "ingestion_attribute_mapping", "core.ingestion_attribute_mapping", "ingestion_attribute_mapping_id",
+            key={"ingestion_object_mapping_id": (table_fields("source_") + table_fields("target_"), LINEAGE),
+                 "source_object_id": (table_fields("source_"), tenant_table("source_")),
+                 "target_object_id": (table_fields("target_"), tenant_table("target_")),
+                 "source_attribute_id": (("source_attribute_name",), f"""(SELECT attribute_id FROM core.attribute
+                     WHERE object_id = {tenant_table('source_')} AND {same('attribute_name', 'source_attribute_name')})"""),
+                 "target_attribute_id": (("target_attribute_name",), f"""(SELECT attribute_id FROM core.attribute
+                     WHERE object_id = {tenant_table('target_')} AND {same('attribute_name', 'target_attribute_name')})""")},
+            values=("is_active",),
+            read=f"""SELECT m.ingestion_attribute_mapping_id AS id, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, sa.attribute_name AS source_attribute_name,
+                            ta.attribute_name AS target_attribute_name, m.is_active
+                       FROM core.ingestion_attribute_mapping AS m {lineage_joins('src', 'm.source_object_id')}
+                       {lineage_joins('tgt', 'm.target_object_id')}
+                       JOIN core.attribute AS sa ON sa.attribute_id = m.source_attribute_id
+                       JOIN core.attribute AS ta ON ta.attribute_id = m.target_attribute_id
+                      WHERE tgto.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(tgto.object_schema), lower(tgto.object_name), ta.attribute_ordinal_position""",
+        ),
+    ]
+
+
+def reference_by_name(table, field=None):
+    """The id of a reference row named by its name (the lists without a code), from `field`."""
+    return f"(SELECT {table}_id FROM reference.{table} WHERE {same(f'{table}_name', field or f'{table}_name')})"
+
+
+def group(kind):
+    """The id of one of the tenant's copy or member groups, named by its system and name."""
+    return f"""(SELECT g.{kind}_group_id FROM core.{kind}_group AS g WHERE g.tenant_id = %(tenant_id)s
+                 AND g.system_id = {system()} AND {same(f'g.{kind}_group_name', f'{kind}_group_name')})"""
+
+
+def _group_parts(kind, values):
+    """A copy or member group: the tenant's, named by its system and name."""
+    return Part(
+        f"{kind}_group", f"core.{kind}_group", f"{kind}_group_id",
+        key={"tenant_id": TENANT, "system_id": (("system_code",), system()),
+             f"{kind}_group_name": ((f"{kind}_group_name",), f"btrim(%({kind}_group_name)s)")},
+        values=values,
+        read=f"""SELECT g.{kind}_group_id AS id, s.system_code, g.{kind}_group_name, {', '.join(f'g.{v}' for v in values)}
+                   FROM core.{kind}_group AS g JOIN core.system AS s USING (system_id)
+                  WHERE g.tenant_id = %(tenant_id)s ORDER BY lower(s.system_code), lower(g.{kind}_group_name)""",
+    )
+
+
+COPY_VALUES = ("copy_source_record_limit", "copy_source_record_limit_attribute", "copy_source_initial_sql_script",
+               "copy_source_incremental_sql_script", "copy_source_file_name", "copy_source_file_pattern",
+               "copy_source_file_delimiter", "copy_source_order", "is_active")
+MEMBER_VALUES = ("member_name", "member_description", "member_attribute_name", "is_active")
+
+
+def _pipeline_parts():
+    return [
+        _group_parts("copy", ("copy_group_description", "is_member_group_required", "is_active")),
+        Part(
+            "copy", "core.copy", "copy_id",
+            key={"copy_group_id": (("system_code", "copy_group_name"), group("copy")),
+                 "ingestion_object_mapping_id": (table_fields("source_") + table_fields("target_"), LINEAGE)},
+            refs={"chunk_type_id": (("chunk_type_name",), reference_by_name("chunk_type")),
+                  "source_file_type_id": (("source_file_type_name",), reference_by_name("file_type", "source_file_type_name")),
+                  "source_data_operation_id": (("source_data_operation_name",),
+                                               reference_by_name("data_operation", "source_data_operation_name")),
+                  "target_data_operation_id": (("target_data_operation_name",),
+                                               reference_by_name("data_operation", "target_data_operation_name"))},
+            values=COPY_VALUES,
+            read=f"""SELECT x.copy_id AS id, s.system_code, g.copy_group_name, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, ch.chunk_type_name, ft.file_type_name AS source_file_type_name,
+                            so.data_operation_name AS source_data_operation_name,
+                            tgo.data_operation_name AS target_data_operation_name, {', '.join(f'x.{v}' for v in COPY_VALUES)}
+                       FROM core.copy AS x JOIN core.copy_group AS g USING (copy_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id
+                       JOIN core.ingestion_object_mapping AS m USING (ingestion_object_mapping_id)
+                       {lineage_joins('src', 'm.source_object_id')} {lineage_joins('tgt', 'm.target_object_id')}
+                       LEFT JOIN reference.chunk_type AS ch ON ch.chunk_type_id = x.chunk_type_id
+                       LEFT JOIN reference.file_type AS ft ON ft.file_type_id = x.source_file_type_id
+                       JOIN reference.data_operation AS so ON so.data_operation_id = x.source_data_operation_id
+                       JOIN reference.data_operation AS tgo ON tgo.data_operation_id = x.target_data_operation_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.copy_group_name), x.copy_source_order""",
+        ),
+        _group_parts("member", ("member_group_description", "member_group_initial_load_date", "is_active")),
+        Part(
+            "member", "core.member", "member_id",
+            key={"member_group_id": (("system_code", "member_group_name"), group("member")),
+                 "member_code": (("member_code",), "btrim(%(member_code)s)")},
+            values=MEMBER_VALUES,
+            read=f"""SELECT x.member_id AS id, s.system_code, g.member_group_name, x.member_code,
+                            {', '.join(f'x.{v}' for v in MEMBER_VALUES)}
+                       FROM core.member AS x JOIN core.member_group AS g USING (member_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.member_group_name), lower(x.member_code)""",
+        ),
+    ]
+
+
+ZONE = f"(SELECT zone_id FROM reference.zone WHERE {same('zone_code', 'zone_code')})"
+PROCESS_GROUP_VALUES = ("process_group_description", "process_group_dependency_order", "is_active")
+
+
+def _process_parts():
+    """Process groups (the tenant's, by system, zone and name) and their processes (by order, location and
+    executable). A process names the connection it runs on with `process_` fields and its table with `table_` ones."""
+    connection = f"""(SELECT c.connection_id FROM core.connection AS c JOIN core.tenant AS t USING (tenant_id)
+                       JOIN core.system AS s ON s.system_id = c.system_id
+                      WHERE {same('t.tenant_code', 'process_tenant_code')} AND {same('s.system_code', 'process_system_code')}
+                        AND {same('c.connection_code', 'process_connection_code')})"""
+    process_group = f"""(SELECT g.process_group_id FROM core.process_group AS g WHERE g.tenant_id = %(tenant_id)s
+                          AND g.system_id = {system()} AND g.zone_id = {ZONE}
+                          AND {same('g.process_group_name', 'process_group_name')})"""
+    return [
+        Part(
+            "process_group", "core.process_group", "process_group_id",
+            key={"tenant_id": TENANT, "system_id": (("system_code",), system()), "zone_id": (("zone_code",), ZONE),
+                 "process_group_name": (("process_group_name",), "btrim(%(process_group_name)s)")},
+            refs={"copy_group_id": (("copy_group_name",), group("copy"))},
+            values=PROCESS_GROUP_VALUES,
+            read=f"""SELECT g.process_group_id AS id, s.system_code, lower(btrim(z.zone_code)) AS zone_code,
+                            g.process_group_name, cg.copy_group_name, {', '.join(f'g.{v}' for v in PROCESS_GROUP_VALUES)}
+                       FROM core.process_group AS g JOIN core.system AS s ON s.system_id = g.system_id
+                       JOIN reference.zone AS z ON z.zone_id = g.zone_id
+                       JOIN core.copy_group AS cg ON cg.copy_group_id = g.copy_group_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), g.process_group_dependency_order, lower(g.process_group_name)""",
+        ),
+        Part(
+            "process", "core.process", "process_id",
+            key={"process_group_id": (("system_code", "zone_code", "process_group_name"), process_group),
+                 "process_execution_order": (("process_execution_order",), "%(process_execution_order)s::int"),
+                 "process_location": (("process_location",), "%(process_location)s"),
+                 "process_executable": (("process_executable",), "%(process_executable)s")},
+            refs={"connection_id": (("process_tenant_code", "process_system_code", "process_connection_code"), connection),
+                  "object_id": (table_fields("table_"), tenant_table("table_")),
+                  "process_type_id": (("process_type_name",), reference_by_name("process_type"))},
+            values=("is_active",),
+            read=f"""SELECT p.process_id AS id, s.system_code, lower(btrim(z.zone_code)) AS zone_code, g.process_group_name,
+                            p.process_execution_order, p.process_location, p.process_executable,
+                            pt.tenant_code AS process_tenant_code, ps.system_code AS process_system_code,
+                            pc.connection_code AS process_connection_code, {lineage_read('tbl', 'table_')},
+                            ty.process_type_name, p.is_active
+                       FROM core.process AS p JOIN core.process_group AS g USING (process_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id JOIN reference.zone AS z ON z.zone_id = g.zone_id
+                       JOIN core.connection AS pc ON pc.connection_id = p.connection_id
+                       JOIN core.tenant AS pt ON pt.tenant_id = pc.tenant_id JOIN core.system AS ps ON ps.system_id = pc.system_id
+                       {lineage_joins('tbl', 'p.object_id')}
+                       JOIN reference.process_type AS ty ON ty.process_type_id = p.process_type_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.process_group_name), p.process_execution_order""",
+        ),
+    ]
+
+
+METADATA_PARTS = {part.name: part for part in _catalog_parts() + _pipeline_parts() + _process_parts()}

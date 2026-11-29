@@ -83,7 +83,17 @@ The status goes: receiving (started, nothing loaded), then draft (loaded), then 
 - Problems are never stored. They are worked out fresh each time, so they cannot go stale.
 - The scope functions built in step 3d became the shared engine in step 4c2 (`core/change_sets.py`, with the parts in
   `core/parts.py` and the rules in `core/rules.py`). The web routes are the ones in the README (`/change-sets`).
-  Only project change sets are built; metadata change sets come with the metadata snapshot.
+- Metadata change sets use the same engine (Nov 29): a change set has a kind (`change_sets.KINDS`), project or
+  metadata, which says the table it is kept in, what it changes and its version check (CHANGE-SET-002 or 007). A
+  metadata change set changes the tables whose source tenant is its tenant: so far the parts `object` (a table, named
+  by its connection, schema and name), `attribute` (a column), `ingestion_object_mapping` and
+  `ingestion_attribute_mapping` (the lineage from a Source table to its Bronze copy, named by `source_` and `target_`
+  table names, and column names), `copy_group` and `copy` (a copy names its group by system and name, and its
+  lineage), `member_group` and `member`, `process_group` (by system, zone and name, with its copy group) and
+  `process` (by group, order, location and executable; it names the connection it runs on with `process_` fields and
+  its table with `table_` ones) in `core/parts.py` (`METADATA_PARTS`). Apply moves the tenant's metadata version; a
+  locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. A date written as text (`2026-11-29`)
+  compares equal to the saved date.
 - A change set has to remember which upload it holds. Both change set tables get one new column, `upload_number`
   (empty until an upload is loaded).
 
