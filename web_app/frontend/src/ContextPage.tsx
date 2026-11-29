@@ -1,6 +1,7 @@
 // Context, as the prototype draws it (v3's tables context_group and context_record): what the tenant knows and wants,
-// which each step reads by context type (design/shared/notes-and-prompt-builder.md). First the context groups, then
-// one group's context. Every hand edit makes a draft, reviewed and applied like any change.
+// which each step reads by context type (design/shared/notes-and-prompt-builder.md). First the context groups under
+// their context type, each type written once (Nov 29, Maaz), then one group's records. Every hand edit makes a draft,
+// reviewed and applied like any change.
 
 import { useState } from "react";
 import type { Ctx } from "./App";
@@ -49,9 +50,11 @@ function ContextGroups({ ctx, groups, notesOf, systems, onRefresh }: {
   const [quick, setQuick] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const why = whyNoChange(ctx);
+  const typeOrder = (x: Row) => TYPES.indexOf(String(x.context_type_code));
   const list = groups.filter((x) => String(x.context_group_name).toLowerCase().startsWith(f.name.toLowerCase())
     && (!f.type || x.context_type_code === f.type) && (!f.system || (x.system_code ?? WHOLE) === f.system)
-    && (!f.status || onOff(x.is_active) === f.status));
+    && (!f.status || onOff(x.is_active) === f.status))
+    .sort((a, b) => typeOrder(a) - typeOrder(b) || String(a.context_group_name).localeCompare(String(b.context_group_name)));
   const q = groups.find((x) => x.context_group_name === quick);
   return (
     <div className="context-page workflow-command-center">
@@ -71,13 +74,18 @@ function ContextGroups({ ctx, groups, notesOf, systems, onRefresh }: {
         </form>
       </div>
       <Ledger cols={8} label="Context groups" empty="No context yet. Create a group to start."
-              head={<><th>Context group</th><th>Context type</th><th>Source system</th><th>Context</th><th>Locked</th><th>Status</th><th>Updated</th><th>Actions</th></>}>
-        {list.map((x) => {
+              head={<><th>Context type</th><th>Context group</th><th>Source system</th><th>Context</th><th>Locked</th><th>Status</th><th>Updated</th><th>Actions</th></>}>
+        {list.map((x, i) => {
           const name = String(x.context_group_name), notes = notesOf(name);
+          const firstOfType = i === 0 || list[i - 1].context_type_code !== x.context_type_code;
           return (
             <tr key={name}>
+              {firstOfType && (
+                <td className="context-type-cell" rowSpan={list.filter((y) => y.context_type_code === x.context_type_code).length}>
+                  <strong>{words(x.context_type_code)}</strong>
+                </td>
+              )}
               <td><a className="text-action" href={`#/context/${encodeURIComponent(name)}`}><strong>{name}</strong></a></td>
-              <td>{words(x.context_type_code)}</td>
               <td>{String(x.system_code ?? WHOLE)}</td>
               <td>{notes.length}</td>
               <td>{notes.filter((n) => n.is_locked).length}</td>
@@ -150,7 +158,7 @@ function ContextGroup({ ctx, group: g, notes, systems }: { ctx: Ctx; group: Row;
         <Ledger cols={8} cls="context-records-table" label="Context" empty="No context in this group yet."
                 head={<>
                   <th><CheckAll keys={list.map(key)} picked={picked} onSet={setPicked} /></th>
-                  <th>Number</th><th>Context</th><th>Source reference</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
+                  <th>Number</th><th>Record</th><th>Source reference</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
                 </>}>
           {list.map((n) => (
             <tr key={key(n)}>
