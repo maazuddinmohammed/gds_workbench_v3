@@ -638,7 +638,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   people, the catalog lock and the project locks.
 - **Decided Nov 29 (Maaz), built one by one:** Tenant Access is edited in the app, as the prototype draws it: a
   member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
-  the user load still adds the people). Creating a project saves directly, because a new project has no version for
+  the user load still adds the people). Built: `access.set_member` (by email), `access.set_catalog_lock`,
+  `projects.set_project_lock`, each saved at once; SQL access waits for the SQL tool (ACCESS-010), and adding or
+  removing a person is left to the user load. Creating a project saves directly, because a new project has no version for
   a draft to build on. Developers and Tenant Admins save a new prompt version (`CHANGE`); only Tenant Admins set a
   step's default prompt (`MANAGE_TENANT`). Built: only a tenant's own prompts change in the app; a global prompt is
   copied into the tenant (version 1 = its latest text) to change it, so no tenant changes another's Runs. Who edits

@@ -342,3 +342,33 @@ def list_members(conn, principal_id, tenant_id, via_mcp=False):
             (tenant_id,),
         )
         return cur.fetchall()
+
+
+# --- Tenant Access: what a Tenant Admin changes, saved at once (Nov 29, Maaz) ----------------------------------------
+# Each needs MANAGE_TENANT and not the tenant lock (ACCESS-002), so a Tenant Admin can always unlock. The user load
+# adds the people; here a member's role and MCP access change, and the catalog lock switches.
+
+
+def set_member(conn, principal_id, tenant_id, principal_email, tenant_role=None, mcp_access_enabled=None, via_mcp=False):
+    """Change a member's role, MCP access, or both; a value left as None stays. The member is named by email."""
+    require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
+    if tenant_role is not None and tenant_role not in ROLE_PERMISSIONS:
+        raise ValueError(f"A role is one of {', '.join(ROLE_PERMISSIONS)}.")
+    cur = conn.execute(
+        """UPDATE security.tenant_principal_access AS a
+              SET tenant_role = coalesce(%s, a.tenant_role), mcp_access_enabled = coalesce(%s, a.mcp_access_enabled),
+                  updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
+             FROM security.principal AS p
+            WHERE p.principal_id = a.principal_id AND a.tenant_id = %s AND NOT p.is_super_admin
+              AND lower(btrim(p.principal_email)) = lower(btrim(%s))""",
+        (tenant_role, mcp_access_enabled, tenant_id, principal_email),
+    )
+    if cur.rowcount == 0:
+        raise NotFound("ACCESS-001", f"{principal_email} is not a member of this tenant.")
+
+
+def set_catalog_lock(conn, principal_id, tenant_id, is_locked, via_mcp=False):
+    """Lock or unlock the tenant's metadata catalog (CHANGE-SET-011 then stops or lets metadata changes)."""
+    require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
+    conn.execute("""UPDATE core.tenant SET is_metadata_locked = %s, updated_time = CURRENT_TIMESTAMP,
+                           updated_by = CURRENT_USER WHERE tenant_id = %s""", (is_locked, tenant_id))

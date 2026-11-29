@@ -5,7 +5,8 @@ The demo rows come from the `demo` fixture in conftest.py.
 
 import pytest
 
-from core.access import CHANGE, MANAGE_TENANT, READ, list_members, require
+from core.access import CHANGE, MANAGE_TENANT, READ, list_members, require, set_catalog_lock, set_member
+from core.projects import set_project_lock
 from core.problems import NotFound, Refused
 
 
@@ -188,3 +189,45 @@ def test_a_tenant_admin_lists_the_members_and_a_developer_is_refused(demo):
     with pytest.raises(Refused) as refused:
         list_members(demo.conn, demo.ben, demo.contoso)
     assert refused.value.rule_id == "ACCESS-002"
+
+
+
+# --- Tenant Access: saved at once by a Tenant Admin, without the tenant lock (Nov 29, Maaz) --------------------------
+
+
+def roles(demo):
+    return {m["principal_display_name"]: (m["tenant_role"], m["mcp_access_enabled"]) for m in list_members(demo.conn, demo.cara, demo.contoso)}
+
+
+def test_a_tenant_admin_changes_a_role_and_mcp_access_without_the_lock(demo):
+    set_member(demo.conn, demo.cara, demo.contoso, " BEN@contoso.com", tenant_role="viewer")
+    assert roles(demo)["Ben"] == ("viewer", True)  # MCP access left as it was
+    set_member(demo.conn, demo.cara, demo.contoso, "ben@contoso.com", mcp_access_enabled=False)
+    assert roles(demo)["Ben"] == ("viewer", False)
+    refused("ACCESS-002", lambda: require(demo.conn, demo.ben, demo.contoso, CHANGE))  # the new role counts at once
+
+
+def test_only_a_tenant_admin_changes_members_and_only_members_of_the_tenant(demo):
+    refused("ACCESS-002", lambda: set_member(demo.conn, demo.ben, demo.contoso, "asha@contoso.com", tenant_role="developer"))
+    refused("ACCESS-001", lambda: set_member(demo.conn, demo.cara, demo.contoso, "nobody@contoso.com", tenant_role="viewer"), NotFound)
+    with pytest.raises(ValueError):
+        set_member(demo.conn, demo.cara, demo.contoso, "asha@contoso.com", tenant_role="architect")
+    assert roles(demo)["Asha"] == ("viewer", False)
+
+
+def test_the_catalog_lock_stops_catalog_changes_until_a_tenant_admin_opens_it(demo):
+    demo.lock(demo.contoso, demo.ben)
+    set_catalog_lock(demo.conn, demo.cara, demo.contoso, True)
+    refused("CHANGE-SET-011", lambda: require(demo.conn, demo.ben, demo.contoso, CHANGE))
+    refused("ACCESS-002", lambda: set_catalog_lock(demo.conn, demo.ben, demo.contoso, False))
+    set_catalog_lock(demo.conn, demo.cara, demo.contoso, False)
+    require(demo.conn, demo.ben, demo.contoso, CHANGE)
+
+
+def test_a_project_lock_stops_changes_to_the_project_until_a_tenant_admin_opens_it(demo):
+    demo.lock(demo.contoso, demo.ben)
+    set_project_lock(demo.conn, demo.cara, demo.retail, True)
+    refused("CHANGE-SET-004", lambda: require(demo.conn, demo.ben, demo.contoso, CHANGE, project_id=demo.retail))
+    refused("ACCESS-002", lambda: set_project_lock(demo.conn, demo.ben, demo.retail, False))
+    set_project_lock(demo.conn, demo.cara, demo.retail, False)
+    require(demo.conn, demo.ben, demo.contoso, CHANGE, project_id=demo.retail)

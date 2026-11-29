@@ -141,6 +141,35 @@ def members(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return access.list_members(conn, user.principal_id, tenant_id)
 
 
+class MemberChange(BaseModel):
+    principal_email: str
+    tenant_role: str | None = None
+    mcp_access_enabled: bool | None = None
+
+
+@app.put("/api/tenants/{tenant_id}/members")
+def change_member(tenant_id: int, body: MemberChange, user=Depends(signed_in), conn=Depends(database)):
+    """A member's role or MCP access, saved at once (Tenant Access; MANAGE_TENANT, no tenant lock)."""
+    access.set_member(conn, user.principal_id, tenant_id, body.principal_email, body.tenant_role, body.mcp_access_enabled)
+    return {"changed": True}
+
+
+class LockSwitch(BaseModel):
+    is_locked: bool
+
+
+@app.put("/api/tenants/{tenant_id}/catalog-lock")
+def catalog_lock(tenant_id: int, body: LockSwitch, user=Depends(signed_in), conn=Depends(database)):
+    access.set_catalog_lock(conn, user.principal_id, tenant_id, body.is_locked)
+    return {"is_locked": body.is_locked}
+
+
+@app.put("/api/projects/{project_id}/lock")
+def project_lock(project_id: int, body: LockSwitch, user=Depends(signed_in), conn=Depends(database)):
+    projects.set_project_lock(conn, user.principal_id, project_id, body.is_locked)
+    return {"is_locked": body.is_locked}
+
+
 @app.get("/api/tenants/{tenant_id}/projects")
 def tenant_projects(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return projects.list_projects(conn, user.principal_id, tenant_id)
