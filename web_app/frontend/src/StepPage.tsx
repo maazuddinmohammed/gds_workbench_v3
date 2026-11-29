@@ -9,7 +9,9 @@ import type { RunSummary } from "./api";
 import { Records, tableKey, useRecords } from "./Records";
 import type { Row } from "./Records";
 import { EnrichmentView } from "./Enrichment";
+import { ProfilingView } from "./Profiling";
 import { ActivityPanel, RunDialog } from "./RunPanel";
+import type { Pick } from "./RunPick";
 import { LockNote } from "./proto";
 import { DetailHeader, RefreshButton, whyNoChange } from "./ui";
 
@@ -29,17 +31,10 @@ type StepDef = {
   noAI?: boolean; // profiling: queries only
   actions: Action[]; // in a layered step, {layer} in a workflow is the layer; short is its name in the Run menu
   ownBar?: boolean; // the view draws its own command bar, as the prototype's page does
-  request: (picks: Set<string>, layer: Layer) => Record<string, unknown>;
-  picked: (picks: Set<string>) => string;
-  ready?: (picks: Set<string>) => string | null;
+  pick: Pick; // what a Run works on, chosen in the Run dialog
   View: (props: ViewProps) => React.ReactNode;
 };
 
-const tablesRequest = (picks: Set<string>) =>
-  picks.size === 0
-    ? {}
-    : { tables: [...picks].map((k) => ({ object_schema: k.split(".")[0], object_name: k.split(".").slice(1).join(".") })) };
-const tablesPicked = (picks: Set<string>) => (picks.size === 0 ? "every table in scope" : `${picks.size} picked tables`);
 
 function RelationshipsView({ ctx, picks, setPicks, version }: ViewProps) {
   const scope = useRecords(ctx, "project_input_scope", version);
@@ -109,7 +104,6 @@ function modelView(m: "operational" | "dimensional", page: string) {
     const links = useRecords(ctx, `${m}_link`, version);
     const entitySources = useRecords(ctx, `${m}_entity_source`, version);
     const key = (r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
-    const picked = [...picks][0] ?? "";
     if (detail) {
       const entity = entities.find((e) => key(e) === detail);
       const attrKey = (r: Row) => `${key(r)}.${r[`${m}_attribute_name`]}`;
@@ -140,18 +134,11 @@ function modelView(m: "operational" | "dimensional", page: string) {
     }
     return (
       <>
-        <section className="detail-section atlas-run-pick">
-          {ctx.canChange && <button className="button button-secondary button-small" type="button" onClick={loadOrder}>Work out the load order</button>}
-          <label>
-            Subject area for the Run{" "}
-            <select value={picked} onChange={(e) => setPicks(new Set(e.target.value ? [e.target.value] : []))}>
-              <option value="">Pick an area</option>
-              {areas.filter((a) => a.is_active).map((a) => (
-                <option key={String(a.subject_area_name)}>{String(a.subject_area_name)}</option>
-              ))}
-            </select>
-          </label>
-        </section>
+        {ctx.canChange && (
+          <section className="detail-section atlas-run-pick">
+            <button className="button button-secondary button-small" type="button" onClick={loadOrder}>Work out the load order</button>
+          </section>
+        )}
         <section className="detail-section">
           <Records
             rows={entities.map((e) => ({ ...e, attributes: attributes.filter((a) => key(a) === key(e) && a.is_active).length }))}
@@ -167,19 +154,11 @@ function modelView(m: "operational" | "dimensional", page: string) {
   };
 }
 
-const areaRequest = (picks: Set<string>) => ({ subject_area_name: [...picks][0] });
-const areaPicked = (picks: Set<string>) => (picks.size ? `area ${[...picks][0]}` : "no area yet");
-const areaReady = (picks: Set<string>) => (picks.size ? null : "Pick a subject area first.");
 
 function entityKeyOf(m: Layer) {
   return (r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
 }
 
-const entityRequest = (field: string) => (picks: Set<string>, layer: Layer) =>
-  picks.size === 0
-    ? {}
-    : { [field]: [...picks].map((k) => ({ [`${layer}_entity_schema_name`]: k.split(".")[0], [`${layer}_entity_name`]: k.split(".").slice(1).join(".") })) };
-const entityPicked = (picks: Set<string>) => (picks.size === 0 ? "every entity" : `${picks.size} picked entities`);
 
 function layeredView(page: string, part: string, Detail: (p: { ctx: Ctx; m: Layer; entity: string; version: number }) => React.ReactNode) {
   return function LayeredView({ ctx, detail, picks, setPicks, version, layer: m }: ViewProps) {
@@ -259,114 +238,78 @@ function ValidationDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; ent
   );
 }
 
-function ProfilingView({ ctx, detail, picks, setPicks, version }: ViewProps) {
-  const scope = useRecords(ctx, "project_input_scope", version);
-  const profiles = useRecords(ctx, "attribute_profile", version);
-  if (detail) {
-    return (
-      <section className="detail-section">
-        <DetailHeader back="#/step/profiling" label="Profiling" title={detail} />
-        <Records rows={profiles.filter((p) => tableKey(p) === detail)} rowKey={(r) => String(r.attribute_name)}
-          columns={["attribute_name", "row_count", "null_count", "blank_count", "distinct_count", "min_data_length", "max_data_length", "sample_values"]}
-          labels={{ attribute_name: "Column", row_count: "Rows", null_count: "Nulls", blank_count: "Blanks", distinct_count: "Distinct", min_data_length: "Min length", max_data_length: "Max length", sample_values: "Samples" }} />
-      </section>
-    );
-  }
-  const rows = scope.filter((s) => s.is_active).map((s) => {
-    const mine = profiles.filter((p) => tableKey(p) === tableKey(s));
-    return { ...s, columns: mine.length, row_count: mine[0]?.row_count ?? null };
-  });
-  return (
-    <>
-      <section className="detail-section">
-        <Records rows={rows} rowKey={tableKey} selected={picks} onSelect={setPicks} onOpen={(r) => ctx.go(`#/step/profiling/${tableKey(r)}`)}
-          columns={["object_name", "row_count", "columns"]} labels={{ object_name: "Table", row_count: "Rows", columns: "Columns profiled" }} />
-      </section>
-    </>
-  );
-}
 
 export const STEPS: Record<string, StepDef> = {
   profiling: {
     title: "Profiling",
     about: "Measures the scope tables' columns on Databricks with queries (counts, nulls, distinct values, lengths, samples). No AI. The Run applies its own change set.",
     noAI: true,
-    actions: [{ workflow: "profiling", label: "Run profiling" }],
-    request: tablesRequest,
-    picked: tablesPicked,
+    actions: [{ workflow: "profiling", label: "Run Profiling" }],
+    pick: { kind: "tables" },
+    ownBar: true,
     View: ProfilingView,
   },
   enrichment: {
     title: "Enrichment",
     about: "The AI defines each table (definition and Grain), then its columns: definition, real type, keys, nullability and personal data. Run tables first, review and apply, then columns.",
     actions: [
-      { workflow: "object_enrichment", label: "Run table enrichment", short: "Tables", title: "Definition and Grain for each table" },
-      { workflow: "attribute_enrichment", label: "Run column enrichment", short: "Columns", title: "Definition, keys and PII flags for each column" },
+      { workflow: "object_enrichment", label: "Run Enrichment · Tables", short: "Tables", title: "Definition and Grain for each table" },
+      { workflow: "attribute_enrichment", label: "Run Enrichment · Columns", short: "Columns", title: "Definition, keys and PII flags for each column" },
     ],
-    request: tablesRequest,
-    picked: tablesPicked,
+    pick: { kind: "tables", lockPart: "object_enrichment" },
     ownBar: true,
     View: EnrichmentView,
   },
   relationships: {
     title: "Relationships",
     about: "The AI finds the links between scope tables, table by table: which column points at which key. It needs columns marked as keys by column enrichment.",
-    actions: [{ workflow: "analysis", label: "Run relationships" }],
-    request: tablesRequest,
-    picked: tablesPicked,
+    actions: [{ workflow: "analysis", label: "Run Relationships" }],
+    pick: { kind: "tables" },
     View: RelationshipsView,
   },
   "subject-areas": {
     title: "Subject Areas",
     about: "The AI groups the scope tables into business areas. Each area then gets its own Silver and Gold Run.",
-    actions: [{ workflow: "subject_area", label: "Run subject areas" }],
-    request: () => ({}),
-    picked: () => "the whole scope",
+    actions: [{ workflow: "subject_area", label: "Run Subject Areas" }],
+    pick: { kind: "none" },
     View: SubjectAreasView,
   },
   silver: {
     title: "Silver Model",
     about: "The AI builds the operational model for one subject area, working with tools: entities, attributes, where each comes from, and links. Apply one area before running the next.",
-    actions: [{ workflow: "operational", label: "Run Silver model" }],
-    request: areaRequest,
-    picked: areaPicked,
-    ready: areaReady,
+    actions: [{ workflow: "operational", label: "Run Silver Model" }],
+    pick: { kind: "area" },
     View: modelView("operational", "silver"),
   },
   gold: {
     title: "Gold Model",
     about: "The AI builds facts and dimensions for one subject area from its Silver entities, working with tools.",
-    actions: [{ workflow: "dimensional", label: "Run Gold model" }],
-    request: areaRequest,
-    picked: areaPicked,
-    ready: areaReady,
+    actions: [{ workflow: "dimensional", label: "Run Gold Model" }],
+    pick: { kind: "area" },
     View: modelView("dimensional", "gold"),
   },
   mapping: {
     title: "Mapping",
     about: "The AI writes how each source system loads each entity: rows to keep, joins, and one line per attribute. One Run maps the picked entities for every system they have a source in.",
     layered: true,
-    actions: [{ workflow: "{layer}_mapping", label: "Run mapping" }],
-    request: entityRequest("mappings"),
-    picked: entityPicked,
+    actions: [{ workflow: "{layer}_mapping", label: "Run {Layer} Mapping" }],
+    pick: { kind: "entities", field: "mappings", done: "object_mapping", doneWord: "Mappings now" },
     View: layeredView("mapping", "object_mapping", MappingDetail),
   },
   code: {
     title: "Code",
     about: "The AI completes the SQL of one code file per entity from its applied mappings: one temporary view per system, then one final SELECT.",
     layered: true,
-    actions: [{ workflow: "{layer}_code", label: "Run code" }],
-    request: entityRequest("code_files"),
-    picked: entityPicked,
+    actions: [{ workflow: "{layer}_code", label: "Run {Layer} Code" }],
+    pick: { kind: "entities", field: "code_files", done: "code", doneWord: "SQL files now" },
     View: layeredView("code", "code", CodeDetail),
   },
   validation: {
     title: "Validation",
     about: "The AI writes checks on each entity's loaded table for each system, from the applied mapping, never from the code. Each check counts the rows that break it.",
     layered: true,
-    actions: [{ workflow: "{layer}_validation", label: "Run validation" }],
-    request: entityRequest("mappings"),
-    picked: entityPicked,
+    actions: [{ workflow: "{layer}_validation", label: "Run {Layer} Validation" }],
+    pick: { kind: "entities", field: "mappings", done: "validation_group", doneWord: "Check groups now" },
     View: layeredView("validation", "validation_group", ValidationDetail),
   },
 };
@@ -383,7 +326,8 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   const [starting, setStarting] = useState<Action | null>(null);
   const [activity, setActivity] = useState(false);
   const [watched, setWatched] = useState<number | null>(null);
-  const actions = step.actions.map((a) => ({ ...a, workflow: a.workflow.replace("{layer}", layer) }));
+  const actions = step.actions.map((a) => ({ ...a, workflow: a.workflow.replace("{layer}", layer),
+                                              label: a.label.replace("{Layer}", layer === "operational" ? "Silver" : "Gold") }));
   const workflows = actions.map((a) => a.workflow);
   const why = whyNoChange(ctx);
 
@@ -455,7 +399,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
       )}
       {starting && (
         <RunDialog ctx={ctx} workflow={starting.workflow} label={starting.label} about={step.about} noAI={step.noAI}
-                   request={step.request(picks, layer)} picked={step.picked(picks)} ready={step.ready?.(picks)}
+                   pick={step.pick} layer={layer}
                    waitingDraft={waiting[0]?.project_change_set_id ?? null}
                    onClose={() => setStarting(null)}
                    onStarted={(id) => { setStarting(null); setWatched(id); setActivity(true); setVersion((v) => v + 1); }} />
