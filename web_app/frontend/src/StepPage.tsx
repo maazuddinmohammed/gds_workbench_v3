@@ -12,6 +12,7 @@ import { EnrichmentView } from "./Enrichment";
 import { ProfilingView } from "./Profiling";
 import { RelationshipsView } from "./Relationships";
 import { SubjectAreasView } from "./SubjectAreas";
+import { modelView } from "./Models";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
 import { LockNote } from "./proto";
@@ -40,64 +41,6 @@ type StepDef = {
 
 
 
-function modelView(m: "operational" | "dimensional", page: string) {
-  return function ModelView({ ctx, detail, picks, setPicks, version }: ViewProps) {
-    const areas = useRecords(ctx, "subject_area", version);
-    const entities = useRecords(ctx, `${m}_entity`, version);
-    const attributes = useRecords(ctx, `${m}_attribute`, version);
-    const sources = useRecords(ctx, `${m}_attribute_source`, version);
-    const links = useRecords(ctx, `${m}_link`, version);
-    const entitySources = useRecords(ctx, `${m}_entity_source`, version);
-    const key = (r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
-    if (detail) {
-      const entity = entities.find((e) => key(e) === detail);
-      const attrKey = (r: Row) => `${key(r)}.${r[`${m}_attribute_name`]}`;
-      const rows = attributes
-        .filter((a) => key(a) === detail)
-        .map((a) => ({
-          ...a,
-          sources: sources.filter((s) => attrKey(s) === attrKey(a) && s.is_active)
-            .map((s) => `${m === "operational" ? `${s.object_name}.${s.attribute_name}` : `${s.operational_entity_name}.${s.operational_attribute_name}`}${s[`${m}_attribute_source_note`] ? ` (${s[`${m}_attribute_source_note`]})` : ""}`).join("; "),
-          link: links.filter((l) => attrKey(l) === attrKey(a) && l.is_active).map((l) => l[`parent_${m}_entity_name`]).join(""),
-        }));
-      return (
-        <section className="detail-section">
-          <DetailHeader back={`#/step/${page}`} label={STEPS[page].title} title={detail} />
-          <p>{entity?.[`${m}_entity_definition`] as string}</p>
-          <p className="muted">{entity?.[`${m}_entity_grain`] as string} · {String(entity?.[m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type"] ?? "")}{entity?.is_merged ? " · merged" : ""}</p>
-          <p className="muted">Sources: {entitySources.filter((s) => key(s) === detail && s.is_active).map((s) => m === "operational" ? `${s.object_schema}.${s.object_name}` : `${s.operational_entity_name}`).join(", ")}</p>
-          <Records rows={rows} rowKey={(r) => String(r[`${m}_attribute_name`])}
-            columns={[`${m}_attribute_name`, `${m}_attribute_data_type`, "is_surrogate_key", "is_natural_key", "is_nullable", "link", "sources", `${m}_attribute_definition`]}
-            labels={{ [`${m}_attribute_name`]: "Attribute", [`${m}_attribute_data_type`]: "Type", is_surrogate_key: "Surrogate", is_natural_key: "Natural key", is_nullable: "Nullable", link: "Links to", sources: "From", [`${m}_attribute_definition`]: "Definition" }} />
-        </section>
-      );
-    }
-    function loadOrder() {
-      api<{ change_set_id: number | null; loop: string[] }>("POST", `/api/projects/${ctx.projectId}/load-order/${m}`)
-        .then((r) => (r.change_set_id ? ctx.go(`#/change-set/${r.change_set_id}`) : ctx.showError(new Error("The load order is already up to date."))))
-        .catch(ctx.showError);
-    }
-    return (
-      <>
-        {ctx.canChange && (
-          <section className="detail-section atlas-run-pick">
-            <button className="button button-secondary button-small" type="button" onClick={loadOrder}>Work out the load order</button>
-          </section>
-        )}
-        <section className="detail-section">
-          <Records
-            rows={entities.map((e) => ({ ...e, attributes: attributes.filter((a) => key(a) === key(e) && a.is_active).length }))}
-            rowKey={key}
-            onOpen={(e) => ctx.go(`#/step/${page}/${key(e)}`)}
-            columns={[`${m}_entity_name`, `${m}_entity_schema_name`, m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type", `${m}_entity_definition`, "attributes", `${m}_entity_dependency_order`]}
-            labels={{ [`${m}_entity_name`]: "Entity", [`${m}_entity_schema_name`]: "Schema", operational_entity_type_code: "Type", dimensional_entity_type: "Type", [`${m}_entity_definition`]: "Definition", attributes: "Attributes", [`${m}_entity_dependency_order`]: "Load order" }}
-            empty="No entities yet."
-          />
-        </section>
-      </>
-    );
-  };
-}
 
 
 function entityKeyOf(m: Layer) {
@@ -226,14 +169,16 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI builds the operational model for one subject area, working with tools: entities, attributes, where each comes from, and links. Apply one area before running the next.",
     actions: [{ workflow: "operational", label: "Run Silver Model" }],
     pick: { kind: "area" },
-    View: modelView("operational", "silver"),
+    ownBar: true,
+    View: modelView("operational"),
   },
   gold: {
     title: "Gold Model",
     about: "The AI builds facts and dimensions for one subject area from its Silver entities, working with tools.",
     actions: [{ workflow: "dimensional", label: "Run Gold Model" }],
     pick: { kind: "area" },
-    View: modelView("dimensional", "gold"),
+    ownBar: true,
+    View: modelView("dimensional"),
   },
   mapping: {
     title: "Mapping",
