@@ -233,3 +233,39 @@ def test_the_overviews_list_every_table_area_key_column_and_entity(d):
     assert entities[1].startswith("silver_sales|SalesOrder|") and "|3|" in entities[1]  # its three attributes
     assert found["gold/_entities.rows"] == "none\n"
     assert "_overview.rows" in found["README.md"]
+
+
+def test_a_metadata_snapshot_holds_the_tenants_catalog_by_connection_and_pushes_back_unchanged(d):
+    _, version, data = snapshot.create(d.conn, d.asha, d.acme, kind="metadata")  # a Viewer may pull
+    found = files(data)
+    assert json.loads(found["gds.json"])["kind"] == "metadata" and json.loads(found["gds.json"])["metadata_version"] == version
+    assert found["_connections.rows"].splitlines()[0] == "tenant_code|system_code|connection_code|table_count"
+    vbak = [json.loads(line) for line in found["tables/ACME.SAP_ERP.sap_erp/sap/VBAK.jsonl"].splitlines()]
+    assert vbak[0] == {"file": "table", "tenant_code": "ACME", "system_code": "SAP_ERP", "connection_code": "sap_erp",
+                       "object_schema": "sap", "object_name": "VBAK"}
+    assert [line["part"] for line in vbak[1:3]] == ["object", "attribute"]
+    bronze = [json.loads(line) for line in found["tables/GDS.GDS_US.gds_us/bronze_sap/vbak.jsonl"].splitlines()]
+    lineage = [line for line in bronze if line.get("part") == "ingestion_object_mapping"]
+    assert [(line["source_object_name"], line["target_object_name"]) for line in lineage] == [("VBAK", "vbak")]
+    assert "bronze_sap|vbak|bronze|" in found["tables/GDS.GDS_US.gds_us/_tables.rows"]
+    change_set_id = snapshot.start(d.conn, d.ben, d.acme, "Same catalog", kind="metadata")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, data, kind="metadata")["counts"]
+    assert counts and all(c["added"] == c["changed"] == c["switched_off"] == 0 for c in counts.values())
+
+
+def test_a_metadata_push_describes_a_column_and_apply_moves_the_metadata_version(d):
+    _, version, data = snapshot.create(d.conn, d.ben, d.acme, kind="metadata")
+    found = files(data)
+    name = "tables/ACME.SAP_ERP.sap_erp/sap/VBAK.jsonl"
+    lines = [json.loads(line) for line in found[name].splitlines()]
+    column = next(i for i, line in enumerate(lines) if line.get("part") == "attribute")
+    lines[column]["attribute_description"] = "The sales document number."
+    found[name] = "".join(json.dumps(line) + "\n" for line in lines)
+    change_set_id = snapshot.start(d.conn, d.ben, d.acme, "Describe a column", kind="metadata")
+    assert snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found), kind="metadata")["counts"]["attribute"]["changed"] == 1
+    assert change_sets.apply(d.conn, d.ben, change_set_id, kind="metadata") == []
+    assert snapshot.create(d.conn, d.ben, d.acme, kind="metadata")[1] == version + 1
+    late = snapshot.start(d.conn, d.ben, d.acme, "Late", kind="metadata")
+    with pytest.raises(Refused) as info:
+        snapshot.load(d.conn, d.ben, late, 1, data, kind="metadata")
+    assert info.value.rule_id == "CHANGE-SET-007"
