@@ -7,7 +7,9 @@ They differ only in the address and key, which the app passes in (`core/` never 
 provider code to {"base_url": ..., "api_key": ...}.
 
 The answer shape goes to the model as a strict JSON schema, so it cannot add or leave out a field. Answers are
-streamed with a generous output limit. There are no retries, not even the SDK's own.
+streamed with a generous output limit. There are no retries, not even the SDK's own. Nothing is stored at the provider
+(`store=False`, Nov 29, Maaz: as in v2, responses may not be kept on Microsoft's side), so a tool based Run sends its
+conversation so far with every call, its reasoning included as the provider hands it back, encrypted.
 """
 
 import json
@@ -54,10 +56,11 @@ def client(credentials, model):
     return OpenAI(api_key=found["api_key"], base_url=found.get("base_url") or None, max_retries=0, timeout=900)
 
 
-def call(ai_client, model, effort, input_items, schema=None, tools=None, previous_response_id=None):
+def call(ai_client, model, effort, input_items, schema=None, tools=None):
     """One model call. Returns (response, usage). `schema` is the answer's strict JSON schema ({"name", "schema"});
     `tools` are function tools for a tool based Run."""
-    kwargs = {"model": model.agent_model_name, "input": input_items, "max_output_tokens": MAX_OUTPUT_TOKENS}
+    kwargs = {"model": model.agent_model_name, "input": input_items, "max_output_tokens": MAX_OUTPUT_TOKENS,
+              "store": False}
     if effort and effort != "default":
         kwargs["reasoning"] = {"effort": effort}
     if schema:
@@ -65,8 +68,7 @@ def call(ai_client, model, effort, input_items, schema=None, tools=None, previou
     if tools:
         kwargs["tools"] = tools
         kwargs["parallel_tool_calls"] = True
-    if previous_response_id:
-        kwargs["previous_response_id"] = previous_response_id
+        kwargs["include"] = ["reasoning.encrypted_content"]  # the next call sends it back, as nothing is stored
     started = datetime.now(timezone.utc)
     try:
         with ai_client.responses.stream(**kwargs) as stream:

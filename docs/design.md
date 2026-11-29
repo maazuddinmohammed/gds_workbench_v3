@@ -743,8 +743,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   a draft. `styles.css` keeps only the few layouts the two stylesheets do not draw.
 - **Projects and Change Sets** are the prototype's ledgers. Change Sets has Waiting and All tabs; the prototype's
   Project and Metadata tabs come with metadata change sets.
-- **Tool based Runs** (Silver and Gold, `core/models.py`): one `Ledger` class serves both models. The conversation
-  continues with the provider's `previous_response_id`; the tools may be called several at once in one turn. A turn
+- **Tool based Runs** (Silver and Gold, `core/models.py`): one `Ledger` class serves both models. Nothing is stored
+  at the provider (`store=false`, Nov 29, Maaz, as in v2), so each call sends the conversation so far, with the
+  reasoning the provider hands back encrypted; the tools may be called several at once in one turn. A turn
   is one round of tool calls; the log notes every fifth. The tools follow `design/overview/run.md`, and a refused write
   answers with a short error. When the Run ends, only real differences from what is saved become the draft; a new
   attribute takes the next position in the order it was saved. Starter prompts ask for the surrogate key first.
