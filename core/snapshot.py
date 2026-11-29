@@ -4,7 +4,7 @@
 A snapshot is a zip: `gds.json` (the kind, tenant, project, version and snapshot id, sent back with a push),
 `README.md` (the rules and the shape of each file, for the AI) and `.jsonl` files, one record per line, switched-off
 rows included. A file holds one part, or several: then each line names its part in `"part"` (design/vscode/bridge.md).
-So far: `settings.jsonl` and `scope.jsonl`; the other files come file by file. A push sends a zip of the same shape
+So far: `settings.jsonl`, `scope.jsonl` and `context_records/<type>.jsonl`; the other files come file by file. A push sends a zip of the same shape
 back; loading it replaces the change set's records with every line it holds. A missing line, field or file changes
 nothing, and a push never deletes: `"is_active": false` switches a row off.
 """
@@ -13,6 +13,7 @@ import io
 import json
 import zipfile
 from datetime import datetime, timezone
+from fnmatch import fnmatch
 
 
 from core import change_sets
@@ -20,8 +21,24 @@ from core.access import CHANGE, READ, require
 from core.parts import PARTS
 from core.problems import NotFound, Refused
 
-# Each file and the parts its lines hold, in order. A file of one part has lines without "part".
-FILES = {"settings.jsonl": ("project", "project_config"), "scope.jsonl": ("project_input_scope",)}
+
+
+def _context(lines):
+    """One file per context type: its context groups, then their context records."""
+    type_of = {g["context_group_name"]: g["context_type_code"] for g in lines["context_group"]}
+    files = {}
+    for line in lines["context_group"] + lines["context_record"]:
+        files.setdefault(f"context_records/{type_of[line['context_group_name']]}.jsonl", []).append(line)
+    return files
+
+
+# Each kind of file: the paths it has, the parts its lines hold, and how the pull splits their lines into files
+# ({part: lines} -> {path: lines}). A file of one part has lines without "part".
+FILES = [
+    ("settings.jsonl", ("project", "project_config"), lambda lines: {"settings.jsonl": lines["project"] + lines["project_config"]}),
+    ("scope.jsonl", ("project_input_scope",), lambda lines: {"scope.jsonl": lines["project_input_scope"]}),
+    ("context_records/*.jsonl", ("context_group", "context_record"), _context),
+]
 
 README = """# {project_name} ({tenant_code}), version {project_version}
 
@@ -47,11 +64,13 @@ def create(conn, principal_id, project_id, via_mcp=False):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("gds.json", json.dumps(meta, indent=1))
-        z.writestr("README.md", README.format(files="\n".join(_shape(name, parts) for name, parts in FILES.items()), **meta))
-        for name, parts in FILES.items():
-            lines = [({"part": part} if len(parts) > 1 else {}) | record for part in parts
-                     for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
-            z.writestr(name, "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in lines))
+        z.writestr("README.md", README.format(files="\n".join(_shape(path, parts) for path, parts, _ in FILES), **meta))
+        for _, parts, split in FILES:
+            lines = {part: [({"part": part} if len(parts) > 1 else {}) | record
+                            for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
+                     for part in parts}
+            for name, file_lines in split(lines).items():
+                z.writestr(name, "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in file_lines))
     return snapshot_id, project["project_version"], buffer.getvalue()
 
 
@@ -103,9 +122,12 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
             raise Refused("CHANGE-SET-002", f"These files were taken at version {meta.get('project_version')}, but the "
                                             f"project is now at {row['project_version']}. Pull again and redo the "
                                             "changes on top.")
-        for name, parts in FILES.items():
-            if name not in z.namelist():
+        for name in z.namelist():
+            if not name.endswith(".jsonl"):
                 continue
+            parts = next((parts for path, parts, _ in FILES if fnmatch(name, path)), None)
+            if parts is None:
+                raise ValueError(f"{name} is not a file the server reads. The README lists them.")
             for line_number, line in enumerate(z.read(name).decode("utf-8").splitlines(), 1):
                 if not line.strip():
                     continue
