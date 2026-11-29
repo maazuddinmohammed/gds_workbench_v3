@@ -437,3 +437,64 @@ def _model_parts(model):
 
 
 PARTS = {part.name: part for part in _scope_parts() + _model_parts("operational") + _model_parts("dimensional")}
+
+
+# --- The tenant's catalog: the parts of a metadata change set (design/vscode/bridge.md, metadata snapshot) ------------
+# A metadata change set changes the tables whose source tenant is its tenant; %(tenant_id)s is that tenant.
+
+TENANT = ((), "%(tenant_id)s")
+CONNECTION_FIELDS = ("tenant_code", "system_code", "connection_code")
+TABLE_FIELDS = CONNECTION_FIELDS + ("object_schema", "object_name")
+CONNECTION = f"""(SELECT c.connection_id FROM core.connection AS c JOIN core.tenant AS t USING (tenant_id)
+                  JOIN core.system AS s ON s.system_id = c.system_id
+                 WHERE {same('t.tenant_code', 'tenant_code')} AND {same('s.system_code', 'system_code')}
+                   AND {same('c.connection_code', 'connection_code')})"""
+TENANT_TABLE = f"""(SELECT o.object_id FROM core.object AS o WHERE o.source_tenant_id = %(tenant_id)s
+                    AND o.connection_id = {CONNECTION} AND {same('o.object_schema', 'object_schema')}
+                    AND {same('o.object_name', 'object_name')})"""
+TABLE_NAMES_READ = """ct.tenant_code, s.system_code, c.connection_code, o.object_schema, o.object_name"""
+TABLE_JOINS = """JOIN core.connection AS c ON c.connection_id = o.connection_id
+                 JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id JOIN core.system AS s ON s.system_id = c.system_id"""
+
+
+def _catalog_parts():
+    return [
+        Part(
+            "object", "core.object", "object_id",
+            key={"source_tenant_id": TENANT, "connection_id": (CONNECTION_FIELDS, CONNECTION),
+                 "object_schema": (("object_schema",), "btrim(%(object_schema)s)"),
+                 "object_name": (("object_name",), "btrim(%(object_name)s)")},
+            refs={"zone_id": (("zone_code",), f"(SELECT zone_id FROM reference.zone WHERE {same('zone_code', 'zone_code')})"),
+                  "object_type_id": (("object_type_code",), f"""(SELECT object_type_id FROM reference.object_type
+                                                                 WHERE {same('object_type_code', 'object_type_code')})""")},
+            values=("fc_object_schema", "fc_object_name", "object_transformation", "object_description",
+                    "batch_attribute_name", "is_active"),
+            read=f"""SELECT o.object_id AS id, {TABLE_NAMES_READ}, lower(btrim(z.zone_code)) AS zone_code, ot.object_type_code,
+                            o.fc_object_schema, o.fc_object_name, o.object_transformation, o.object_description,
+                            o.batch_attribute_name, o.is_active
+                       FROM core.object AS o {TABLE_JOINS}
+                       JOIN reference.zone AS z ON z.zone_id = o.zone_id
+                       JOIN reference.object_type AS ot ON ot.object_type_id = o.object_type_id
+                      WHERE o.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(c.connection_code), lower(o.object_schema), lower(o.object_name)""",
+        ),
+        Part(
+            "attribute", "core.attribute", "attribute_id",
+            key={"object_id": (TABLE_FIELDS, TENANT_TABLE),
+                 "attribute_name": (("attribute_name",), "btrim(%(attribute_name)s)")},
+            values=("fc_attribute_name", "attribute_ordinal_position", "attribute_description", "attribute_data_type",
+                    "attribute_nullability", "attribute_custom_code", "is_surrogate_key", "is_natural_key",
+                    "is_meta_data", "is_masking_required", "is_active"),
+            read=f"""SELECT a.attribute_id AS id, {TABLE_NAMES_READ}, a.attribute_name, a.fc_attribute_name,
+                            a.attribute_ordinal_position, a.attribute_description, a.attribute_data_type,
+                            a.attribute_nullability, a.attribute_custom_code, a.is_surrogate_key, a.is_natural_key,
+                            a.is_meta_data, a.is_masking_required, a.is_active
+                       FROM core.attribute AS a JOIN core.object AS o USING (object_id) {TABLE_JOINS}
+                      WHERE o.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(c.connection_code), lower(o.object_schema), lower(o.object_name),
+                               a.attribute_ordinal_position""",
+        ),
+    ]
+
+
+METADATA_PARTS = {part.name: part for part in _catalog_parts()}

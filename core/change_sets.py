@@ -1,8 +1,10 @@
-"""Project change sets: the one engine every change to a project goes through (step 4c2).
+"""Change sets: the one engine every change to a project, or to a tenant's catalog, goes through (step 4c2).
 
 A hand edit, a Run and a push all make a draft change set: for each part (core/parts.py), a list of records. The draft
-changes nothing until a person applies it. Then all of it is saved in one transaction, or nothing, and the project
-version goes up by one.
+changes nothing until a person applies it. Then all of it is saved in one transaction, or nothing, and the version
+goes up by one. There are two kinds (`KINDS`): a project change set changes one project and moves its version; a
+metadata change set changes one tenant's catalog (its tables and columns) and moves its metadata version. Both work
+the same way; only the table they are kept in, what they change and their checks differ.
 
 How a draft is worked out: its records are saved on the project as it is now, part by part, parents first, inside a
 transaction. That shows what each record does (added, changed, switched off or unchanged) and what the project would
@@ -14,6 +16,7 @@ Nothing is ever deleted: a record with `"is_active": false` switches its row off
 keeps the saved value. Problems are never stored; they are worked out fresh each time (design/operations/change-sets.md).
 """
 
+from dataclasses import dataclass
 from decimal import Decimal
 
 import psycopg
@@ -22,7 +25,7 @@ from psycopg.types.json import Jsonb
 
 from core import rules
 from core.access import CHANGE, READ, require
-from core.parts import PARTS
+from core.parts import METADATA_PARTS, PARTS
 from core.problems import NotFound, Problem
 
 LOCK_RESPECTING_SOURCES = ("ai_run", "vscode_push")  # CHANGE-SET-005: these may not change a locked row
@@ -30,69 +33,130 @@ PAGE_SIZE = 50
 JSON_VALUES = {"validation_comparison_value"}  # a JSONB column that may hold a plain number or text
 
 
-def make_draft(conn, principal_id, project_id, documents, title, source="web_app_edit", via_mcp=False):
-    """Save `documents` ({part: [records]}) as a new draft on the project's current version, and return its id.
+@dataclass(frozen=True)
+class Kind:
+    """One kind of change set. It is kept in `application.{name}_change_set`, whose columns are named after it."""
 
-    Needs CHANGE, the tenant lock and an unlocked project. A document of the wrong shape is the caller's mistake
-    (ValueError). Whether its records name real rows and keep the rules is worked out by `validate`, so a draft can
-    be saved and its problems shown.
+    name: str  # "project" or "metadata"
+    owner: str  # the change set's column naming what it changes: project_id or tenant_id
+    word: str  # what it changes, in a problem: "project" or "catalog"
+    parts: dict
+    owner_sql: str  # (tenant_id, version) of what it changes
+    bump_sql: str  # its version goes up by one
+    joins: str  # from the change set to its tenant `t`, for the summary
+    columns: str  # the summary's columns about what it changes
+
+
+KINDS = {
+    "project": Kind(
+        "project", "project_id", "project", PARTS,
+        "SELECT tenant_id, project_version AS version FROM project.project WHERE project_id = %s",
+        """UPDATE project.project SET project_version = project_version + 1, updated_time = CURRENT_TIMESTAMP,
+                  updated_by = CURRENT_USER WHERE project_id = %s""",
+        "JOIN project.project AS p USING (project_id) JOIN core.tenant AS t ON t.tenant_id = p.tenant_id",
+        "p.project_name, cs.base_project_version, p.project_version, p.is_locked"),
+    "metadata": Kind(
+        "metadata", "tenant_id", "catalog", METADATA_PARTS,
+        "SELECT tenant_id, tenant_metadata_version AS version FROM core.tenant WHERE tenant_id = %s",
+        """UPDATE core.tenant SET tenant_metadata_version = tenant_metadata_version + 1,
+                  updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER WHERE tenant_id = %s""",
+        "JOIN core.tenant AS t USING (tenant_id)",
+        "t.tenant_name, cs.base_metadata_version, t.tenant_metadata_version, t.is_metadata_locked"),
+}
+ALL_PARTS = PARTS | METADATA_PARTS
+
+
+def kind_of(documents):
+    """The kind of change set the documents' parts belong to; a draft holds parts of one kind only."""
+    kinds = {name for name, k in KINDS.items() for part in documents if part in k.parts}
+    unknown = [part for part in documents if part not in ALL_PARTS]
+    if unknown:
+        raise ValueError(f"unknown part {unknown[0]!r}")
+    if len(kinds) != 1:
+        raise ValueError("a draft holds the parts of one project or of one catalog, not both")
+    return KINDS[kinds.pop()]
+
+
+def _require(conn, principal_id, kind, tenant_id, owner_id, permission, via_mcp):
+    """A project change set is checked on its project (CHANGE-SET-004); a metadata one on its tenant's catalog
+    (CHANGE-SET-011)."""
+    project_id = owner_id if kind.owner == "project_id" else None
+    require(conn, principal_id, tenant_id, permission, project_id=project_id, via_mcp=via_mcp)
+
+
+def _owner(conn, kind, owner_id):
+    row = conn.execute(kind.owner_sql, (owner_id,)).fetchone()
+    if row is None:
+        raise NotFound("ACCESS-001", f"{kind.word.capitalize()} not found.")
+    return {"tenant_id": row[0], "version": row[1]}
+
+
+def make_draft(conn, principal_id, owner_id, documents, title, source="web_app_edit", via_mcp=False):
+    """Save `documents` ({part: [records]}) as a new draft on the current version, and return its id. `owner_id` is
+    the project, or for catalog parts the tenant.
+
+    Needs CHANGE, the tenant lock, and an unlocked project or catalog. A document of the wrong shape is the caller's
+    mistake (ValueError). Whether its records name real rows and keep the rules is worked out by `validate`, so a
+    draft can be saved and its problems shown.
     """
-    project = _project(conn, project_id)
-    require(conn, principal_id, project["tenant_id"], CHANGE, project_id=project_id, via_mcp=via_mcp)
+    kind = kind_of(documents) if isinstance(documents, dict) and documents else KINDS["project"]
+    owner = _owner(conn, kind, owner_id)
+    _require(conn, principal_id, kind, owner["tenant_id"], owner_id, CHANGE, via_mcp)
     title = title.strip() if isinstance(title, str) else ""
     if not title:
         raise ValueError("a draft needs a title")
-    return save_draft(conn, project_id, principal_id, documents, title, source, project["project_version"])
+    return save_draft(conn, owner_id, principal_id, documents, title, source, owner["version"])
 
 
-def save_draft(conn, project_id, principal_id, documents, title, source, base_version):
+def save_draft(conn, owner_id, principal_id, documents, title, source, base_version):
     """Save a draft with no access check: for a Run, which checked access when it started. Its draft is saved even
     if the tenant lock ended while it ran; Apply needs the lock."""
     documents = well_formed(documents)
+    k = kind_of(documents)
     columns = [f"{part}_document" for part in documents]
     with conn.transaction():
         return conn.execute(
-            f"""INSERT INTO application.project_change_set
-                    (project_id, project_change_set_status, project_change_set_title, project_change_set_source,
-                     base_project_version, created_by_principal_id{''.join(', ' + c for c in columns)})
+            f"""INSERT INTO application.{k.name}_change_set
+                    ({k.owner}, {k.name}_change_set_status, {k.name}_change_set_title, {k.name}_change_set_source,
+                     base_{k.name}_version, created_by_principal_id{''.join(', ' + c for c in columns)})
                 VALUES (%s, 'draft', %s, %s, %s, %s{', %s' * len(columns)})
-                RETURNING project_change_set_id""",
-            (project_id, title, source, base_version, principal_id,
+                RETURNING {k.name}_change_set_id""",
+            (owner_id, title, source, base_version, principal_id,
              *[stored(part, records) for part, records in documents.items()]),
         ).fetchone()[0]
 
 
 def stored(part, records):
     """A part's records as the change set keeps them: a list, or for a one-row part its one record ({} for none)."""
-    if PARTS[part].one_row:
+    if ALL_PARTS[part].one_row:
         return Jsonb(records[0] if records else {})
     return Jsonb(records)
 
 
-def validate(conn, principal_id, change_set_id, via_mcp=False):
+def validate(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
     """Every problem of the change set, worked out fresh, each with its rule ID. Changes nothing."""
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, KINDS[kind])
     return _work_out_and_undo(conn, draft)[1]
 
 
-def get_change_set(conn, principal_id, change_set_id, via_mcp=False):
-    """Where a change set stands: its status, who made it and how, the version it was built on and the project's
-    version now, and for each part how many records add, change, switch off or leave a row unchanged."""
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
+def get_change_set(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
+    """Where a change set stands: its status, who made it and how, the version it was built on and the version now,
+    and for each part how many records add, change, switch off or leave a row unchanged."""
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, KINDS[kind])
     changes, _ = _work_out_and_undo(conn, draft)
     counts = {}
     for change in changes:
         part = counts.setdefault(change["part"], {"added": 0, "changed": 0, "switched_off": 0, "unchanged": 0})
         part[change["change"]] += 1
-    return {**_summary(conn, change_set_id), "counts": counts}
+    return {**_summary(conn, change_set_id, KINDS[kind]), "counts": counts}
 
 
-def list_changes(conn, principal_id, change_set_id, part, change=None, page=1, via_mcp=False):
+def list_changes(conn, principal_id, change_set_id, part, change=None, page=1, via_mcp=False, kind="project"):
     """One part's records that add, change or switch off a row, 50 per page, with what is saved now next to each
     change. `change` keeps only one kind. Unchanged records are never listed."""
-    if part not in PARTS:
+    if part not in KINDS[kind].parts:
         raise ValueError(f"unknown part {part!r}")
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, KINDS[kind])
     changes, _ = _work_out_and_undo(conn, draft)
     listed = [c for c in changes if c["part"] == part and c["change"] != "unchanged" and change in (None, c["change"])]
     start = (page - 1) * PAGE_SIZE
@@ -121,82 +185,80 @@ def list_change_sets(conn, principal_id, tenant_id, project_id=None, status=None
         return cur.fetchall()
 
 
-def apply(conn, principal_id, change_set_id, via_mcp=False):
+def apply(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
     """Apply: save the whole draft, or nothing. Returns the problems that stopped it; empty means applied.
 
-    Needs CHANGE, the tenant lock (ACCESS-003) and an unlocked project (CHANGE-SET-004). The project and change set
-    rows stay locked until the end, so two Applies at the same moment cannot both pass the version check
-    (CHANGE-SET-002). Warnings never stop it. Then the change set is marked applied with who and when
-    (CHANGE-SET-008), and the project version goes up by one.
+    Needs CHANGE, the tenant lock (ACCESS-003), and an unlocked project (CHANGE-SET-004) or catalog (CHANGE-SET-011).
+    The change set and what it changes stay locked until the end, so two Applies at the same moment cannot both
+    pass the version check (CHANGE-SET-002, CHANGE-SET-007). Warnings never stop it. Then the change set is marked
+    applied with who and when (CHANGE-SET-008), and the version goes up by one.
     """
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
-    require(conn, principal_id, draft["tenant_id"], CHANGE, project_id=draft["project_id"], via_mcp=via_mcp)
+    k = KINDS[kind]
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
+    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
     try:
         with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
-            draft = _load(cur, change_set_id, for_update=True)
+            draft = _load(cur, change_set_id, k, for_update=True)
             _, problems = _work_out(cur, draft)
             blocking = [p for p in problems if p.level == "blocks_apply"]
             if blocking:
                 raise _Undo(blocking)
-            _decide(cur, principal_id, change_set_id, "applied")
-            cur.execute(
-                """UPDATE project.project SET project_version = project_version + 1,
-                          updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
-                    WHERE project_id = %s""",
-                (draft["project_id"],),
-            )
+            _decide(cur, principal_id, change_set_id, "applied", k)
+            cur.execute(k.bump_sql, (draft["owner_id"],))
     except _Undo as undone:
         return undone.result
     return []
 
 
-def reject(conn, principal_id, change_set_id, via_mcp=False):
-    """Reject: mark it rejected with who and when; nothing in the project changes. Returns the problems that
-    stopped it; empty means rejected. A draft, or a change set still receiving, can be rejected (CHANGE-SET-001),
-    also one built on an older version: that is how it is cleared."""
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
-    require(conn, principal_id, draft["tenant_id"], CHANGE, project_id=draft["project_id"], via_mcp=via_mcp)
+def reject(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
+    """Reject: mark it rejected with who and when; nothing else changes. Returns the problems that stopped it; empty
+    means rejected. A draft, or a change set still receiving, can be rejected (CHANGE-SET-001), also one built on an
+    older version: that is how it is cleared."""
+    k = KINDS[kind]
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
+    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
-        draft = _load(cur, change_set_id, for_update=True)
+        draft = _load(cur, change_set_id, k, for_update=True)
         problem = change_set_001(draft["status"], rejecting=True)
         if problem is not None:
             return [problem]
-        _decide(cur, principal_id, change_set_id, "rejected")
+        _decide(cur, principal_id, change_set_id, "rejected", k)
     return []
 
 
-def take_out(conn, principal_id, change_set_id, part, record, via_mcp=False):
+def take_out(conn, principal_id, change_set_id, part, record, via_mcp=False, kind="project"):
     """Take one record out of a draft during review (C9), such as a link the reviewer does not want. The draft keeps
     the rest. Needs what Apply needs."""
-    draft = _readable(conn, principal_id, change_set_id, via_mcp)
-    require(conn, principal_id, draft["tenant_id"], CHANGE, project_id=draft["project_id"], via_mcp=via_mcp)
-    if part not in PARTS:
+    k = KINDS[kind]
+    draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
+    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
+    if part not in k.parts:
         raise ValueError(f"unknown part {part!r}")
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
-        draft = _load(cur, change_set_id, for_update=True)
+        draft = _load(cur, change_set_id, k, for_update=True)
         problem = change_set_001(draft["status"])
         if problem:
             return [problem]
         records = draft["documents"].get(part) or []
         if not 0 <= record < len(records):
             raise ValueError(f"{part} has no record {record}")
-        left = "'{}'::jsonb" if PARTS[part].one_row else f"{part}_document - %(record)s"
-        cur.execute(f"""UPDATE application.project_change_set SET {part}_document = {left},
+        left = "'{}'::jsonb" if k.parts[part].one_row else f"{part}_document - %(record)s"
+        cur.execute(f"""UPDATE application.{k.name}_change_set SET {part}_document = {left},
                                updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
-                         WHERE project_change_set_id = %(id)s""", {"record": record, "id": change_set_id})
+                         WHERE {k.name}_change_set_id = %(id)s""", {"record": record, "id": change_set_id})
     return []
 
 
-def read_records(conn, principal_id, project_id, part, via_mcp=False, with_times=False):
-    """The project's saved rows of one part, as records (the shape a draft uses), switched-off rows included. With
-    `with_times`, each also carries its row's last change (`updated_time`, which a draft leaves out), for the pages."""
-    if part not in PARTS:
-        raise ValueError(f"unknown part {part!r}")
-    project = _project(conn, project_id)
-    require(conn, principal_id, project["tenant_id"], READ, project_id=project_id, via_mcp=via_mcp)
-    p = PARTS[part]
+def read_records(conn, principal_id, owner_id, part, via_mcp=False, with_times=False):
+    """The saved rows of one part, as records (the shape a draft uses), switched-off rows included: of a project, or
+    for a catalog part of a tenant. With `with_times`, each also carries its row's last change (`updated_time`, which
+    a draft leaves out), for the pages."""
+    k = kind_of({part: None})
+    owner = _owner(conn, k, owner_id)
+    _require(conn, principal_id, k, owner["tenant_id"], owner_id, READ, via_mcp)
+    p = k.parts[part]
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(p.read, {"project_id": project_id})
+        cur.execute(p.read, {k.owner: owner_id})
         rows = cur.fetchall()
         times = {}
         if with_times and rows:
@@ -226,18 +288,19 @@ def _work_out_and_undo(conn, draft):
 
 
 def _work_out(cur, draft):
-    """Save the draft's records on the project and return (changes, problems): one change per record that names a
-    known row, in part order, and every problem in order: the whole draft, the records, then the rules."""
-    project_id = draft["project_id"]
+    """Save the draft's records and return (changes, problems): one change per record that names a known row, in
+    part order, and every problem in order: the whole draft, the records, then the rules."""
+    k, owner_id = draft["kind"], draft["owner_id"]
+    version_rule = change_set_002 if k.name == "project" else change_set_007
     problems = [problem for problem in (change_set_001(draft["status"]),
-                                        change_set_002(draft["base_project_version"], draft["project_version"]))
+                                        version_rule(draft["base_version"], draft["version"]))
                 if problem is not None]
     changes, touched = [], {}
-    for part in PARTS.values():
+    for part in k.parts.values():
         records = draft["documents"].get(part.name) or []
         if not records:
             continue
-        cur.execute(part.read, {"project_id": project_id})
+        cur.execute(part.read, {k.owner: owner_id})
         saved = {row.pop("id"): row for row in cur.fetchall()}
         seen = {}
         for index, record in enumerate(records):
@@ -245,9 +308,9 @@ def _work_out(cur, draft):
             if found:
                 problems.append(found)
                 continue
-            ids = _resolve(cur, part, record, project_id)
+            ids = _resolve(cur, part, record, {k.owner: owner_id})
             if ids is None:
-                problems.append(change_set_003(part, record, index))
+                problems.append(change_set_003(part, record, index, k.word))
                 continue
             row_id = _row_id(cur, part, ids)
             change, current = _compare(part, record, saved.get(row_id))
@@ -263,17 +326,18 @@ def _work_out(cur, draft):
             changes.append({"part": part.name, "index": index, "change": change, "record": record, "current": current})
             if row_id is not None:
                 touched[(part.name, row_id)] = index
-    for problem in rules.check(cur, project_id, set(draft["documents"]), touched):
+    for problem in rules.check(cur, owner_id, set(draft["documents"]), touched):
         problems.append(problem)
     return changes, problems
 
 
-def _resolve(cur, part, record, project_id):
-    """The record's key and reference ids, or None when a name it gives is unknown (CHANGE-SET-003)."""
+def _resolve(cur, part, record, owner):
+    """The record's key and reference ids, or None when a name it gives is unknown (CHANGE-SET-003). `owner` names
+    the project or tenant the change set changes."""
     columns = {**part.key, **{c: r for c, r in (part.refs or {}).items() if all(f in record for f in r[0])}}
     if not columns:
         return {}
-    params = {field: record.get(field) for field in part.fields} | {"project_id": project_id}
+    params = {field: record.get(field) for field in part.fields} | owner
     cur.execute("SELECT " + ", ".join(f"{sql} AS {column}" for column, (_, sql) in columns.items()), params)
     ids = cur.fetchone()
     for column, (fields, _) in columns.items():
@@ -358,9 +422,20 @@ def change_set_002(base_version, project_version):
     return None
 
 
-def change_set_003(part, record, index):
+def change_set_007(base_version, metadata_version):
+    """CHANGE-SET-007: a metadata draft applies only on the metadata version it was built on."""
+    if base_version != metadata_version:
+        return Problem(
+            "CHANGE-SET-007",
+            f"The draft was built on metadata version {base_version}, but the catalog is now at {metadata_version}. "
+            "Make a new draft from the current catalog.",
+        )
+    return None
+
+
+def change_set_003(part, record, index, word="project"):
     """CHANGE-SET-003: a record that names a row, table or column which does not exist is a problem."""
-    return Problem("CHANGE-SET-003", f"{_name(part, record)} names something that does not exist in this project.",
+    return Problem("CHANGE-SET-003", f"{_name(part, record)} names something that does not exist in this {word}.",
                    index, part.name)
 
 
@@ -394,62 +469,54 @@ def change_set_013(part, record, index, seen):
 # --- Helpers ---------------------------------------------------------------------------------------------------------
 
 
-def _project(conn, project_id):
-    row = conn.execute("SELECT tenant_id, project_version FROM project.project WHERE project_id = %s",
-                       (project_id,)).fetchone()
-    if row is None:
-        raise NotFound("ACCESS-001", "Project not found.")
-    return {"tenant_id": row[0], "project_version": row[1]}
-
-
-def _readable(conn, principal_id, change_set_id, via_mcp):
+def _readable(conn, principal_id, change_set_id, via_mcp, kind):
     with conn.cursor(row_factory=dict_row) as cur:
-        draft = _load(cur, change_set_id)
-    require(conn, principal_id, draft["tenant_id"], READ, project_id=draft["project_id"], via_mcp=via_mcp)
+        draft = _load(cur, change_set_id, kind)
+    _require(conn, principal_id, kind, draft["tenant_id"], draft["owner_id"], READ, via_mcp)
     return draft
 
 
-def _load(cur, change_set_id, for_update=False):
-    """The change set with its documents and its project's tenant and current version, or NotFound (ACCESS-001)."""
-    cur.execute(
-        f"""SELECT cs.*, p.tenant_id, p.project_version
-              FROM application.project_change_set AS cs JOIN project.project AS p USING (project_id)
-             WHERE cs.project_change_set_id = %s {"FOR UPDATE OF p, cs" if for_update else ""}""",
-        (change_set_id,),
-    )
+def _load(cur, change_set_id, kind, for_update=False):
+    """The change set with its documents, its tenant and the current version of what it changes, or NotFound
+    (ACCESS-001). With `for_update` the change set and what it changes stay locked until the transaction ends."""
+    k, lock = kind, " FOR UPDATE" if for_update else ""
+    cur.execute(f"SELECT * FROM application.{k.name}_change_set WHERE {k.name}_change_set_id = %s{lock}",
+                (change_set_id,))
     row = cur.fetchone()
     if row is None:
         raise NotFound("ACCESS-001", "Change set not found.")
-    return {"project_id": row["project_id"], "tenant_id": row["tenant_id"], "project_version": row["project_version"],
-            "status": row["project_change_set_status"], "source": row["project_change_set_source"],
-            "base_project_version": row["base_project_version"],
+    cur.execute(k.owner_sql + lock, (row[k.owner],))
+    owner = cur.fetchone()
+    return {"kind": k, "owner_id": row[k.owner], "tenant_id": owner["tenant_id"], "version": owner["version"],
+            "status": row[f"{k.name}_change_set_status"], "source": row[f"{k.name}_change_set_source"],
+            "base_version": row[f"base_{k.name}_version"],
             "documents": {name: [doc] if part.one_row else doc
-                          for name, part in PARTS.items() if (doc := row[f"{name}_document"])}}
+                          for name, part in k.parts.items() if (doc := row[f"{name}_document"])}}
 
 
-def _summary(conn, change_set_id):
+def _summary(conn, change_set_id, kind):
+    k = kind
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            """SELECT cs.project_change_set_id, t.tenant_code, p.project_name, cs.project_change_set_title,
-                      cs.project_change_set_status, cs.project_change_set_source, cs.base_project_version,
-                      p.project_version, p.is_locked, c.principal_display_name AS created_by_display_name,
-                      cs.created_time, d.principal_display_name AS decided_by_display_name, cs.decided_time
-                 FROM application.project_change_set AS cs JOIN project.project AS p USING (project_id)
-                 JOIN core.tenant AS t ON t.tenant_id = p.tenant_id
-                 JOIN security.principal AS c ON c.principal_id = cs.created_by_principal_id
-                 LEFT JOIN security.principal AS d ON d.principal_id = cs.decided_by_principal_id
-                WHERE cs.project_change_set_id = %s""",
+            f"""SELECT cs.{k.name}_change_set_id, t.tenant_code, {k.columns}, cs.{k.name}_change_set_title,
+                       cs.{k.name}_change_set_status, cs.{k.name}_change_set_source,
+                       c.principal_display_name AS created_by_display_name, cs.created_time,
+                       d.principal_display_name AS decided_by_display_name, cs.decided_time
+                  FROM application.{k.name}_change_set AS cs {k.joins}
+                  JOIN security.principal AS c ON c.principal_id = cs.created_by_principal_id
+                  LEFT JOIN security.principal AS d ON d.principal_id = cs.decided_by_principal_id
+                 WHERE cs.{k.name}_change_set_id = %s""",
             (change_set_id,),
         )
         return cur.fetchone()
 
 
-def _decide(cur, principal_id, change_set_id, status):
+def _decide(cur, principal_id, change_set_id, status, kind):
     cur.execute(
-        """UPDATE application.project_change_set
-              SET project_change_set_status = %s, decided_by_principal_id = %s, decided_time = CURRENT_TIMESTAMP,
-                  updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
-            WHERE project_change_set_id = %s""",
+        f"""UPDATE application.{kind.name}_change_set
+               SET {kind.name}_change_set_status = %s, decided_by_principal_id = %s, decided_time = CURRENT_TIMESTAMP,
+                   updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
+             WHERE {kind.name}_change_set_id = %s""",
         (status, principal_id, change_set_id),
     )
 
@@ -462,10 +529,9 @@ def well_formed(documents):
     them without `updated_time`, which a record read back may carry."""
     if not isinstance(documents, dict) or not documents:
         raise ValueError("a draft needs at least one part with records")
+    kind_of(documents)
     for part_name, records in documents.items():
-        part = PARTS.get(part_name)
-        if part is None:
-            raise ValueError(f"unknown part {part_name!r}")
+        part = ALL_PARTS[part_name]
         if not isinstance(records, list) or not records:
             raise ValueError(f"{part_name}: records must be a non-empty list")
         if part.one_row and len(records) != 1:
