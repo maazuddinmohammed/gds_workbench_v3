@@ -123,7 +123,7 @@ export function App() {
           {page === "scope" && <ScopePage ctx={ctx} />}
           {page === "context" && <ContextPage ctx={ctx} group={args[0] && decodeURIComponent(args[0])} />}
           {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
-          {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1]} />}
+          {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1] && decodeURIComponent(args[1])} />}
         </>
       )}
     </>
