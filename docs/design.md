@@ -616,6 +616,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
   column count, and `GET /api/projects/{p}/columns` gives one scope table's catalog columns. The prototype's "Primary
   key" column is v3's surrogate key. Left out: More (Import from Metadata, Export; exports are parked).
+- **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
+  version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
+  `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
 - **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
   refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
   Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft

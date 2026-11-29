@@ -2,6 +2,9 @@
 
 const paths = {
   collapse: <><rect x="3" y="3" width="18" height="18" rx="2.5" /><path d="M9 3v18" /><path d="m16 9-3 3 3 3" /></>,
+  home: <><path d="m3.5 10.5 8.5-7 8.5 7" /><path d="M5.5 9.25V20h13V9.25M9.5 20v-6h5v6" /></>,
+  metadata: <><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" /><path d="M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" /></>,
+  access: <><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
   projects: <><path d="m12 3 8 4.25-8 4.25-8-4.25L12 3Z" /><path d="m4 12 8 4.25L20 12M4 16.75 12 21l8-4.25" /></>,
   changes: <><path d="M7 3.5h7.5L19 8v12.5H7z" /><path d="M14.5 3.5V8H19" /><path d="M10 12.5h6M13 9.75v5.5M10 17.5h6" /></>,
   prompts: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z" /><path d="m8 9 2 2-2 2M13 13h3" /></>,
