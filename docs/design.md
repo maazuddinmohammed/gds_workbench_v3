@@ -118,6 +118,9 @@ tool's own description say the same. What was decided:
 - `scripts/db_install.py` runs the install and seed scripts and the starter prompts against a database you name
   (Nov 29): host, port, database and login are variables at the top of the file, the password is asked for
   when it runs, and named files (or `prompts`) run only those.
+- The build and the install also run on Windows (Nov 29, first deployment): the scripts read the repo's files as
+  UTF-8 (the starter prompts are not plain ASCII), find `npm` by its full path, and `.gitattributes` keeps `.sh` files
+  with Linux line endings, because App Service cannot run `startup.sh` with Windows ones.
 
 ## How the apps use core/ (Nov 21, Maaz)
 

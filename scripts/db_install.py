@@ -46,7 +46,7 @@ def run(conn, name):
     if not path.exists():
         path = local_db.SEED_DIR / name
     print(f"running {path.relative_to(local_db.ROOT)}")
-    conn.execute(path.read_text())
+    conn.execute(path.read_text(encoding="utf-8"))
 
 
 def main(names):

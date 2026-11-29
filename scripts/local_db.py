@@ -50,12 +50,12 @@ def run_files(conn, with_demo):
     """
     for path in sorted(INSTALL_DIR.glob("*.sql")) + sorted(SEED_DIR.glob("*.sql")):
         print(f"running {path.relative_to(ROOT)}")
-        conn.execute(path.read_text())
+        conn.execute(path.read_text(encoding="utf-8"))
     load_starter_prompts(conn)
     if with_demo:
         for path in sorted(DEMO_DIR.glob("*.sql")):
             print(f"running {path.relative_to(ROOT)}")
-            conn.execute(path.read_text())
+            conn.execute(path.read_text(encoding="utf-8"))
 
 
 def load_starter_prompts(conn):
@@ -64,7 +64,7 @@ def load_starter_prompts(conn):
     for path in sorted(PROMPTS_DIR.glob("*.md")):
         if path.name == "README.md":
             continue
-        lines = path.read_text().splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
         name, mode = lines[0].removeprefix("# ").strip(), lines[1].removeprefix("mode:").strip()
         text = "\n".join(lines[2:])
         system = text.split("## System", 1)[1].split("## Instruction", 1)[0].strip()

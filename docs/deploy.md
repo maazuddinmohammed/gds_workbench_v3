@@ -33,6 +33,13 @@ yet" at the end).
    git status
    ```
 
+   On a computer without the repo, clone it (a zip download has no commit for `version.txt`). On Windows keep Linux
+   line endings, which the App Service needs:
+
+   ```
+   git clone -c core.autocrlf=false https://github.com/maazuddinmohammed/gds_workbench_v3.git
+   ```
+
 2. Build the four uploads into `dist/`:
 
    ```
