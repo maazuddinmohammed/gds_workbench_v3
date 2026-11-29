@@ -34,8 +34,8 @@ class Part:
     one_row: bool = False
 
     @property
-    def key_fields(self):
-        return tuple(field for fields, _ in self.key.values() for field in fields)
+    def key_fields(self):  # each once, though several key columns may be worked out from the same fields
+        return tuple(dict.fromkeys(field for fields, _ in self.key.values() for field in fields))
 
     @property
     def fields(self):
@@ -449,9 +449,39 @@ CONNECTION = f"""(SELECT c.connection_id FROM core.connection AS c JOIN core.ten
                   JOIN core.system AS s ON s.system_id = c.system_id
                  WHERE {same('t.tenant_code', 'tenant_code')} AND {same('s.system_code', 'system_code')}
                    AND {same('c.connection_code', 'connection_code')})"""
-TENANT_TABLE = f"""(SELECT o.object_id FROM core.object AS o WHERE o.source_tenant_id = %(tenant_id)s
-                    AND o.connection_id = {CONNECTION} AND {same('o.object_schema', 'object_schema')}
-                    AND {same('o.object_name', 'object_name')})"""
+
+
+def table_fields(prefix=""):
+    """A table's names in a record: its connection (tenant, system, code), schema and name, each field with `prefix`."""
+    return tuple(prefix + f for f in TABLE_FIELDS)
+
+
+def tenant_table(prefix=""):
+    """The id of one of the tenant's own tables, named by `table_fields(prefix)`."""
+    tenant, system, connection, schema, name = table_fields(prefix)
+    return f"""(SELECT o.object_id FROM core.object AS o JOIN core.connection AS c ON c.connection_id = o.connection_id
+                  JOIN core.tenant AS t ON t.tenant_id = c.tenant_id JOIN core.system AS s ON s.system_id = c.system_id
+                 WHERE o.source_tenant_id = %(tenant_id)s AND {same('t.tenant_code', tenant)}
+                   AND {same('s.system_code', system)} AND {same('c.connection_code', connection)}
+                   AND {same('o.object_schema', schema)} AND {same('o.object_name', name)})"""
+
+
+def lineage_read(alias, prefix):
+    """The names of a lineage row's source or target table, read as `table_fields(prefix)`."""
+    return (f"{alias}t.tenant_code AS {prefix}tenant_code, {alias}s.system_code AS {prefix}system_code, "
+            f"{alias}c.connection_code AS {prefix}connection_code, {alias}o.object_schema AS {prefix}object_schema, "
+            f"{alias}o.object_name AS {prefix}object_name")
+
+
+def lineage_joins(alias, column):
+    return f"""JOIN core.object AS {alias}o ON {alias}o.object_id = {column}
+               JOIN core.connection AS {alias}c ON {alias}c.connection_id = {alias}o.connection_id
+               JOIN core.tenant AS {alias}t ON {alias}t.tenant_id = {alias}c.tenant_id
+               JOIN core.system AS {alias}s ON {alias}s.system_id = {alias}c.system_id"""
+
+
+LINEAGE = f"""(SELECT ingestion_object_mapping_id FROM core.ingestion_object_mapping
+                WHERE source_object_id = {tenant_table('source_')} AND target_object_id = {tenant_table('target_')})"""
 TABLE_NAMES_READ = """ct.tenant_code, s.system_code, c.connection_code, o.object_schema, o.object_name"""
 TABLE_JOINS = """JOIN core.connection AS c ON c.connection_id = o.connection_id
                  JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id JOIN core.system AS s ON s.system_id = c.system_id"""
@@ -480,7 +510,7 @@ def _catalog_parts():
         ),
         Part(
             "attribute", "core.attribute", "attribute_id",
-            key={"object_id": (TABLE_FIELDS, TENANT_TABLE),
+            key={"object_id": (TABLE_FIELDS, tenant_table()),
                  "attribute_name": (("attribute_name",), "btrim(%(attribute_name)s)")},
             values=("fc_attribute_name", "attribute_ordinal_position", "attribute_description", "attribute_data_type",
                     "attribute_nullability", "attribute_custom_code", "is_surrogate_key", "is_natural_key",
@@ -493,6 +523,38 @@ def _catalog_parts():
                       WHERE o.source_tenant_id = %(tenant_id)s
                       ORDER BY lower(c.connection_code), lower(o.object_schema), lower(o.object_name),
                                a.attribute_ordinal_position""",
+        ),
+        Part(
+            "ingestion_object_mapping", "core.ingestion_object_mapping", "ingestion_object_mapping_id",
+            key={"source_object_id": (table_fields("source_"), tenant_table("source_")),
+                 "target_object_id": (table_fields("target_"), tenant_table("target_"))},
+            values=("is_active",),
+            read=f"""SELECT m.ingestion_object_mapping_id AS id, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, m.is_active
+                       FROM core.ingestion_object_mapping AS m {lineage_joins('src', 'm.source_object_id')}
+                       {lineage_joins('tgt', 'm.target_object_id')}
+                      WHERE tgto.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(tgto.object_schema), lower(tgto.object_name)""",
+        ),
+        Part(
+            "ingestion_attribute_mapping", "core.ingestion_attribute_mapping", "ingestion_attribute_mapping_id",
+            key={"ingestion_object_mapping_id": (table_fields("source_") + table_fields("target_"), LINEAGE),
+                 "source_object_id": (table_fields("source_"), tenant_table("source_")),
+                 "target_object_id": (table_fields("target_"), tenant_table("target_")),
+                 "source_attribute_id": (("source_attribute_name",), f"""(SELECT attribute_id FROM core.attribute
+                     WHERE object_id = {tenant_table('source_')} AND {same('attribute_name', 'source_attribute_name')})"""),
+                 "target_attribute_id": (("target_attribute_name",), f"""(SELECT attribute_id FROM core.attribute
+                     WHERE object_id = {tenant_table('target_')} AND {same('attribute_name', 'target_attribute_name')})""")},
+            values=("is_active",),
+            read=f"""SELECT m.ingestion_attribute_mapping_id AS id, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, sa.attribute_name AS source_attribute_name,
+                            ta.attribute_name AS target_attribute_name, m.is_active
+                       FROM core.ingestion_attribute_mapping AS m {lineage_joins('src', 'm.source_object_id')}
+                       {lineage_joins('tgt', 'm.target_object_id')}
+                       JOIN core.attribute AS sa ON sa.attribute_id = m.source_attribute_id
+                       JOIN core.attribute AS ta ON ta.attribute_id = m.target_attribute_id
+                      WHERE tgto.source_tenant_id = %(tenant_id)s
+                      ORDER BY lower(tgto.object_schema), lower(tgto.object_name), ta.attribute_ordinal_position""",
         ),
     ]
 

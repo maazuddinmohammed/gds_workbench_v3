@@ -86,9 +86,11 @@ The status goes: receiving (started, nothing loaded), then draft (loaded), then 
 - Metadata change sets use the same engine (Nov 29): a change set has a kind (`change_sets.KINDS`), project or
   metadata, which says the table it is kept in, what it changes and its version check (CHANGE-SET-002 or 007). A
   metadata change set changes the tables whose source tenant is its tenant: so far the parts `object` (a table, named
-  by its connection, schema and name) and `attribute` (a column) in `core/parts.py` (`METADATA_PARTS`). Apply moves
-  the tenant's metadata version; a locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. Lineage
-  and the copy, member and process groups come next, then the metadata snapshot.
+  by its connection, schema and name), `attribute` (a column), `ingestion_object_mapping` and
+  `ingestion_attribute_mapping` (the lineage from a Source table to its Bronze copy, named by `source_` and `target_`
+  table names, and column names) in `core/parts.py` (`METADATA_PARTS`). Apply moves the tenant's metadata version; a
+  locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. The copy, member and process groups come
+  next, then the metadata snapshot.
 - A change set has to remember which upload it holds. Both change set tables get one new column, `upload_number`
   (empty until an upload is loaded).
 

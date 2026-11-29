@@ -85,3 +85,22 @@ def test_catalog_002_a_new_source_table_on_another_tenants_connection_is_stopped
 def test_a_draft_holds_the_parts_of_a_project_or_of_a_catalog_not_both(m):
     with pytest.raises(ValueError, match="not both"):
         change_sets.well_formed({"object": [VBAK], "project_input_scope": [VBAK]})
+
+
+def prefixed(prefix, table):
+    return {prefix + k: v for k, v in table.items()}
+
+
+def test_lineage_from_a_source_table_to_its_bronze_copy_column_by_column(m):
+    columns = [VBAK | {"attribute_name": "VBELN", "attribute_ordinal_position": 1, "attribute_data_type": "STRING"},
+               ORDERS | {"attribute_name": "vbeln", "attribute_ordinal_position": 1, "attribute_data_type": "STRING"}]
+    tables = prefixed("source_", VBAK) | prefixed("target_", ORDERS)
+    documents = {"attribute": columns, "ingestion_object_mapping": [tables],
+                 "ingestion_attribute_mapping": [tables | {"source_attribute_name": "VBELN", "target_attribute_name": "vbeln"}]}
+    assert change_sets.apply(m.conn, m.ben, draft(m, documents), kind="metadata") == []
+    [lineage] = change_sets.read_records(m.conn, m.ben, m.erp, "ingestion_object_mapping")
+    assert (lineage["source_object_name"], lineage["target_object_name"]) == ("VBAK", "orders")
+    [pair] = change_sets.read_records(m.conn, m.ben, m.erp, "ingestion_attribute_mapping")
+    assert (pair["source_attribute_name"], pair["target_attribute_name"]) == ("VBELN", "vbeln")
+    unknown = tables | {"source_attribute_name": "NOPE", "target_attribute_name": "vbeln"}
+    assert check(m, draft(m, {"ingestion_attribute_mapping": [unknown]})) == [("CHANGE-SET-003", 0)]
