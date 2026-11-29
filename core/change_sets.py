@@ -78,7 +78,7 @@ def kind_of(documents):
     return KINDS[kinds.pop()]
 
 
-def _require(conn, principal_id, kind, tenant_id, owner_id, permission, via_mcp):
+def check_access(conn, principal_id, kind, tenant_id, owner_id, permission, via_mcp):
     """A project change set is checked on its project (CHANGE-SET-004); a metadata one on its tenant's catalog
     (CHANGE-SET-011)."""
     project_id = owner_id if kind.owner == "project_id" else None
@@ -102,7 +102,7 @@ def make_draft(conn, principal_id, owner_id, documents, title, source="web_app_e
     """
     kind = kind_of(documents) if isinstance(documents, dict) and documents else KINDS["project"]
     owner = _owner(conn, kind, owner_id)
-    _require(conn, principal_id, kind, owner["tenant_id"], owner_id, CHANGE, via_mcp)
+    check_access(conn, principal_id, kind, owner["tenant_id"], owner_id, CHANGE, via_mcp)
     title = title.strip() if isinstance(title, str) else ""
     if not title:
         raise ValueError("a draft needs a title")
@@ -196,7 +196,7 @@ def apply(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
     """
     k = KINDS[kind]
     draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
-    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
+    check_access(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
     try:
         with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
             draft = _load(cur, change_set_id, k, for_update=True)
@@ -217,7 +217,7 @@ def reject(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
     older version: that is how it is cleared."""
     k = KINDS[kind]
     draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
-    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
+    check_access(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
         draft = _load(cur, change_set_id, k, for_update=True)
         problem = change_set_001(draft["status"], rejecting=True)
@@ -232,7 +232,7 @@ def take_out(conn, principal_id, change_set_id, part, record, via_mcp=False, kin
     the rest. Needs what Apply needs."""
     k = KINDS[kind]
     draft = _readable(conn, principal_id, change_set_id, via_mcp, k)
-    _require(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
+    check_access(conn, principal_id, k, draft["tenant_id"], draft["owner_id"], CHANGE, via_mcp)
     if part not in k.parts:
         raise ValueError(f"unknown part {part!r}")
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
@@ -256,7 +256,7 @@ def read_records(conn, principal_id, owner_id, part, via_mcp=False, with_times=F
     a draft leaves out), for the pages."""
     k = kind_of({part: None})
     owner = _owner(conn, k, owner_id)
-    _require(conn, principal_id, k, owner["tenant_id"], owner_id, READ, via_mcp)
+    check_access(conn, principal_id, k, owner["tenant_id"], owner_id, READ, via_mcp)
     p = k.parts[part]
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(p.read, {k.owner: owner_id})
@@ -475,7 +475,7 @@ def change_set_013(part, record, index, seen):
 def _readable(conn, principal_id, change_set_id, via_mcp, kind):
     with conn.cursor(row_factory=dict_row) as cur:
         draft = _load(cur, change_set_id, kind)
-    _require(conn, principal_id, kind, draft["tenant_id"], draft["owner_id"], READ, via_mcp)
+    check_access(conn, principal_id, kind, draft["tenant_id"], draft["owner_id"], READ, via_mcp)
     return draft
 
 
