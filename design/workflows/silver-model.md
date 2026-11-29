@@ -119,8 +119,9 @@ the AI makes a small parent entity with only a surrogate key and a natural key. 
 later. Every column with a `foreign_key` link becomes a link attribute, and every business column of a table an
 entity is built from is kept, also one the profile shows empty today; only technical load columns and exact copies
 of another column are left out (Nov 29, Claude for Maaz to check: the GRDM reference keeps them). Before it
-answers, the AI checks that every area table feeds an entity, except technical tables (Nov 29, Maaz: Luna had left
-4 history tables of a 21-table area unmodeled).
+answers, the AI checks that every area table feeds an entity, and each of its business columns an attribute, except
+technical ones (Nov 29, Maaz: Luna had left 4 history tables of a 21-table area unmodeled, then filled in only 21 of
+the 97 columns of an entity another area had made with only its keys; the column part is not tried yet).
 
 **Later areas and reruns.** The AI extends existing and related entities under their saved names, and saves only
 what changes. It may change only entities it was shown in full (RUN-007).
