@@ -44,8 +44,8 @@ People use it from VS Code (plugin + Bridge + Local Workbench) and from a web ap
 - `core/` Python logic shared by everything
 - `web_app/backend/` FastAPI (Databricks App), `web_app/frontend/` React
 - `mcp_server/` MCP server (Azure App Service), also serves the Bridge's pull/check/push
-- `plugin/` skills and MCP address
-- `bridge/` VS Code extension: pull, check, push, Local Workbench
+- `plugin/` the Atlas plugin: skills, MCP address, the helper script and the Local Workbench (`design/vscode/plugin.md`)
+- `bridge/` the Atlas Bridge VS Code extension: Pull, Push, Open Local Workbench
 - `scripts/` local database, run locally, build zips, database install
 - `dist/` build output (zips), not saved in git
 - `tests/`

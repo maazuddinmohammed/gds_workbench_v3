@@ -1,7 +1,8 @@
 """Build the uploads for the apps into dist/ (step 5). Maaz uploads them by hand; nothing here deploys.
 
-    uv run scripts/build.py mcp   # dist/mcp.zip for the MCP server's App Service (step 5b)
-    uv run scripts/build.py web   # dist/web/, the folder for the Databricks App (step 5c)
+    uv run scripts/build.py mcp      # dist/mcp.zip for the MCP server's App Service (step 5b)
+    uv run scripts/build.py web      # dist/web/, the folder for the Databricks App (step 5c)
+    uv run scripts/build.py plugin   # dist/plugin.zip, the Atlas plugin (add --mcp-url for another server)
 
 Each upload carries its own copy of core/ next to its app.py, so the app's `from core import ...` works the same as
 from the repo root. It also carries:
@@ -13,6 +14,7 @@ from the repo root. It also carries:
 """
 
 import argparse
+import json
 import shutil
 import stat
 import subprocess
@@ -95,11 +97,31 @@ def build_web(dist=DIST):
     return target
 
 
+def build_plugin(dist=DIST, mcp_url=None):
+    """dist/plugin.zip: the plugin folder as `atlas/` (people unzip it and point VS Code or Claude Code at it), with
+    version.txt, and the MCP address swapped for `mcp_url` when one is given (such as the local server)."""
+    dist.mkdir(parents=True, exist_ok=True)
+    target = dist / "plugin.zip"
+    target.unlink(missing_ok=True)
+    plugin = ROOT / "plugin"
+    with zipfile.ZipFile(target, "w") as archive:
+        for path in sorted(p for p in plugin.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+            content = path.read_bytes()
+            if path.name == ".mcp.json" and mcp_url:
+                config = json.loads(content)
+                config["mcpServers"]["atlas"]["url"] = mcp_url
+                content = json.dumps(config, indent=2) + "\n"
+            add(archive, f"atlas/{path.relative_to(plugin).as_posix()}", content)
+        add(archive, "atlas/version.txt", version_text())
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build the uploads into dist/.")
-    parser.add_argument("app", choices=["mcp", "web"])
+    parser.add_argument("app", choices=["mcp", "web", "plugin"])
+    parser.add_argument("--mcp-url", help="plugin only: the MCP server's address, such as http://127.0.0.1:8001/mcp")
     args = parser.parse_args()
-    target = {"mcp": build_mcp, "web": build_web}[args.app]()
+    target = build_plugin(mcp_url=args.mcp_url) if args.app == "plugin" else {"mcp": build_mcp, "web": build_web}[args.app]()
     print(f"Built {target.relative_to(ROOT)}")
 
 

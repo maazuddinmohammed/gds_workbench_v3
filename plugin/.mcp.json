@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "atlas": {
+      "type": "http",
+      "url": "https://gds-workbench-v1.goamrasedevgdsgblai001.appserviceenvironment.net/mcp"
+    }
+  }
+}
