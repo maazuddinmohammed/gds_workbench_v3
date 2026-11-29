@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: Start here for any Atlas (GDS Workbench) work. Covers pulling a project or a tenant's metadata into local files, pushing changes back as a change set, checking it, reviewing it with the person and applying it after their yes. Use it whenever the person mentions Atlas, a tenant, a project, scope, enrichment, subject areas, a Silver or Gold model, mapping, load SQL, validation checks or a change set.
+description: Start here for any Atlas (GDS Workbench) work, and when the person says "start Atlas": it shows what Atlas can help with and asks only what the work needs. Covers pulling a project or a tenant's metadata into local files, pushing changes back as a change set, checking it, reviewing it with the person and applying it after their yes. Use it whenever the person mentions Atlas, a tenant, a project, scope, enrichment, subject areas, a Silver or Gold model, mapping, load SQL, validation checks or a change set.
 ---
 
 # Atlas
@@ -38,11 +38,50 @@ on its own, with absolute paths and the link in double quotes (`python` in place
 - `python3 <plugin>/scripts/atlas.py view <folder>`: the Local Workbench, a page that shows the folder's files, what
   changed since the pull and the problems of the last check. It keeps running, so start it in the background.
 
-## Start or resume
+## Start
+
+When the person says "start Atlas", or asks for Atlas work without saying what:
+
+1. `list_tenants`: it signs them in and shows their role, MCP access and SQL access in each tenant. Look in the
+   working folder for snapshot folders: each one's `gds.json` names its tenant, project and version, and its
+   `problems.json` the change set it pushed into.
+2. Show this list, numbered, and wait for their pick. Put "Carry on in `<folder>`" first for each snapshot folder,
+   with where it stands.
+   1. Explain something: Atlas, a project, an entity or where a column comes from. Nothing changes.
+   2. The catalog: find, register or describe tables and their lineage.
+   3. A project's scope, settings and Context.
+   4. Know the sources: profiling, enrichment, relationships and subject areas.
+   5. The Silver (operational) model.
+   6. The Gold (dimensional) model.
+   7. Mapping, load SQL and validation checks.
+   8. All of it, end to end, from scope to validation checks.
+   9. Review a change set, yours or one made in the web app, and apply it.
+   10. Something else: say it in your own words.
+
+   When their message already says what they want, skip the list.
+3. Work out what the pick needs, then ask everything still open in one message, each question with your suggestion:
+   - The tenant and the project (`list_projects`): ask only when more than one fits. A role without `CHANGE` can only
+     read: say so, and offer to explain.
+   - What the work covers: which tables, subject areas or entities, and whether the steps before it are done
+     (`get_project_detail` counts each part's rows).
+   - Hands-on or on their behalf (below).
+   - The SQL policy, when the work can use the data (2 to 8) and the tenant shows `sql_access_enabled`: **Never** (no
+     SQL, no profiling), **Essential** (only to settle what blocks a decision) or **Proactive** (also checks that make
+     the work better), and the environment, `dev` unless they say. Without SQL access, say a Tenant Admin can turn it
+     on, and work from the profile (a profiling Run needs no SQL access).
+   - The sub-agent policy, for large work (a step over many tables, or end to end) when you can start sub-agents:
+     **None**, **the model of this chat** or **a model they name**.
+4. Pull what the work needs: the project snapshot for a project's work (scope also reads the metadata snapshots of
+   the tenant and of its data lake tenant), the metadata snapshot for the catalog, nothing to explain Atlas itself or
+   to review a change set. Say in two or three lines what you will do, then start. Work that spans steps goes one
+   step at a time: each step reads what the one before applied, so each is its own change set and waits for their yes.
+
+Their answers hold for this chat; ask again in a new one.
+
+## Pull or resume
 
 1. A snapshot folder in the working folder (`<tenant>-<project>/` or `<tenant>-metadata/`, with `gds.json`) may
-   already hold the work: its `gds.json` names the tenant, project and version. Otherwise find the tenant and project
-   with `list_tenants` and `list_projects`, and ask only when it is unclear which one.
+   already hold the work, and its `problems.json` names the change set it pushes into.
 2. To pull: `create_snapshot` (kind `project` with `project_name`, or kind `metadata` for the tenant's catalog), then
    the helper's pull into `<working folder>/<tenant code>-<project name>/` or `<tenant code>-metadata/` (a character a
    folder name cannot hold becomes `_`). A pull replaces the folder, so pull again only to start fresh, after the last
@@ -83,6 +122,12 @@ on its own, with absolute paths and the link in double quotes (`python` in place
   ask.
 - **On their behalf**: the person gives you an outcome. Pull, do the work, push and fix until no problem blocks Apply,
   then stop with a short summary and ask for the yes.
+
+## Sub-agents
+
+Only when the person chose a model for them. Give each sub-agent its own files (a batch of tables, one subject area's
+entities), the step to do with the `atlas-steps` skill, and that model. Sub-agents only change files: you push, check
+and ask for the yes, once for all of them. If you cannot start one on that model, say so and do the work yourself.
 
 ## Keep what you learn
 

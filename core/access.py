@@ -116,6 +116,7 @@ class MyTenant:
     is_metadata_locked: bool  # catalog lock (CHANGE-SET-011)
     role: str
     mcp_access_enabled: bool  # your MCP access in this tenant (ACCESS-004); Super Admins always have it
+    sql_access_enabled: bool  # your SQL access in this tenant (ACCESS-010); Super Admins always have it
     permissions: list[str]  # what the role may do (ROLE_PERMISSIONS), so the apps can offer only what you may do
 
 
@@ -182,7 +183,8 @@ def my_tenants(conn, principal_id):
                       CASE WHEN c.connection_id IS NOT NULL THEN jsonb_build_object(
                           'tenant_code', ct.tenant_code, 'system_code', s.system_code,
                           'connection_code', c.connection_code) END AS data_lake_connection,
-                      coalesce(u.is_super_admin OR a.mcp_access_enabled, FALSE) AS mcp_access_enabled
+                      coalesce(u.is_super_admin OR a.mcp_access_enabled, FALSE) AS mcp_access_enabled,
+                      coalesce(u.is_super_admin OR a.sql_access_enabled, FALSE) AS sql_access_enabled
                  FROM core.tenant AS t
                  JOIN security.principal AS u ON u.principal_id = %(p)s
                  LEFT JOIN security.tenant_principal_access AS a

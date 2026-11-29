@@ -34,6 +34,37 @@ AI for one change at a time, and looks at the Local Workbench. Autonomous: the p
 pulls, works, pushes and fixes problems until the check is clean, then stops for the yes to apply. Both use the same
 MCP tools, the same helper script and the same files, so a person can switch between them in the middle of a task.
 
+**The guided start** (Nov 29, Maaz asked for it; Claude shaped it). A person says "start Atlas" and the AI walks
+them in, as v2 did:
+
+```mermaid
+flowchart LR
+    A["Start Atlas"] --> B["list_tenants<br/>signs in; role,<br/>MCP and SQL access"]
+    B --> C["What can I help with?<br/>10 choices, or carry on<br/>in a pulled folder"]
+    C --> D["One message of questions<br/>the pick needs, each<br/>with a suggestion"]
+    D --> E["Pull what the work needs:<br/>project, metadata<br/>or nothing"]
+    E --> F["Say the plan<br/>in a few lines,<br/>then start"]
+```
+
+- The choices: explain something; the catalog; a project's scope, settings and Context; know the sources (profiling,
+  enrichment, relationships, subject areas); the Silver model; the Gold model; mapping, load SQL and validation checks;
+  all of it end to end; review a change set and apply it; something else in their own words. A message that already
+  says what it wants skips the list.
+- The questions, all in one message and only those the pick needs: the tenant and project when more than one fits;
+  what the work covers and whether the steps before it are done; hands-on or on their behalf; the SQL policy; the
+  sub-agent policy.
+- **SQL access and the SQL policy are two things.** SQL access, switched on per person by a Tenant Admin, says whether
+  the person's SQL may run at all (ACCESS-010); `list_tenants` shows it. The SQL policy says how much the AI uses it in
+  this chat: **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a decision) or **Proactive**
+  (also checks that make the work better), plus the environment (`dev` unless they say). It is asked only when SQL
+  access is on; without it, the AI says a Tenant Admin can turn it on and works from the profile.
+- **The sub-agent policy** is asked only for large work (a step over many tables, or end to end) when the AI can start
+  sub-agents: **None**, **the model of this chat** or **a model they name**. Sub-agents only change files, each its
+  own; the main AI pushes, checks and asks for the yes once.
+- The answers hold for one chat and are not saved anywhere (v2 kept them in `.atlas/session.json`): a new chat asks
+  again. Work that spans steps goes one step at a time, each its own change set waiting for the yes, because each step
+  reads what the one before applied.
+
 **The plugin** is one folder, `plugin/`, read by GitHub Copilot in VS Code (first target) and Claude Code (second).
 It uses the Claude Code layout, which VS Code also reads, so there is one manifest and nothing written twice.
 
@@ -129,5 +160,12 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
   Context and an Agent note, changing settings, describing a catalog table and registering a new table with its Bronze
   copy and lineage. What the fields and codes mean comes with each pull too: `_codes.rows` lists the codes the files
   use from the reference lists, with their descriptions, in both kinds of snapshot.
+- The guided start (Nov 29, evening): fresh Claude Code sessions that were only told "start Atlas", then answered
+  like a person would, on GRDM and ACME in a local database. Each signed in and showed the list; picking "end to end"
+  brought one message of questions (project, scope, hands-on or not, SQL policy, sub-agent policy) with suggestions;
+  after "go with your suggestions" it pulled the project, had five sub-agents enrich the 93 tables, pushed one change
+  set with a clean check and stopped for the yes. A catalog question pulled only the metadata; a tenant without SQL
+  access got no SQL question and was told a Tenant Admin can turn it on; a folder with earlier work was offered first,
+  with its change set waiting for the yes; a message naming the tenant, project and task skipped the list.
 - Not tried: Copilot itself using the plugin (it needs a person signed in to Copilot), a Claude Code model run (its
   CLI was not signed in), and everything on Azure (sign-in from the extension, storage links).
