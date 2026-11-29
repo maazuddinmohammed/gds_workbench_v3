@@ -1,0 +1,38 @@
+{
+  "name": "atlas-bridge",
+  "displayName": "Atlas Bridge",
+  "description": "Pull an Atlas project or a tenant's metadata into your working folder, push your changes back as a change set with its problems, and look at them in the Local Workbench.",
+  "version": "0.1.0",
+  "publisher": "gds-workbench",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Atlas runs its helper script in your working folder." }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "atlas.pull", "title": "Pull", "category": "Atlas" },
+      { "command": "atlas.push", "title": "Push", "category": "Atlas" },
+      { "command": "atlas.openWorkbench", "title": "Open Local Workbench", "category": "Atlas" }
+    ],
+    "configuration": {
+      "title": "Atlas",
+      "properties": {
+        "atlas.mcpUrl": {
+          "type": "string",
+          "default": "",
+          "description": "The Atlas MCP server's address. Empty: the address this extension was built with. On your own computer: http://127.0.0.1:8001/mcp (no sign-in)."
+        },
+        "atlas.python": {
+          "type": "string",
+          "default": "",
+          "description": "The Python that runs the helper script. Empty: python3 (python on Windows)."
+        }
+      }
+    }
+  }
+}

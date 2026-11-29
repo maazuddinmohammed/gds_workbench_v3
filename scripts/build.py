@@ -3,6 +3,7 @@
     uv run scripts/build.py mcp      # dist/mcp.zip for the MCP server's App Service (step 5b)
     uv run scripts/build.py web      # dist/web/, the folder for the Databricks App (step 5c)
     uv run scripts/build.py plugin   # dist/plugin.zip, the Atlas plugin (add --mcp-url for another server)
+    uv run scripts/build.py bridge   # dist/bridge.vsix, the Atlas Bridge extension for VS Code (--mcp-url too)
 
 Each upload carries its own copy of core/ next to its app.py, so the app's `from core import ...` works the same as
 from the repo root. It also carries:
@@ -97,6 +98,14 @@ def build_web(dist=DIST):
     return target
 
 
+def mcp_json(mcp_url=None):
+    """The plugin's MCP address, or `mcp_url` in its place."""
+    config = json.loads((ROOT / "plugin" / ".mcp.json").read_text())
+    if mcp_url:
+        config["mcpServers"]["atlas"]["url"] = mcp_url
+    return json.dumps(config, indent=2) + "\n"
+
+
 def build_plugin(dist=DIST, mcp_url=None):
     """dist/plugin.zip: the plugin folder as `atlas/` (people unzip it and point VS Code or Claude Code at it), with
     version.txt, and the MCP address swapped for `mcp_url` when one is given (such as the local server)."""
@@ -106,22 +115,67 @@ def build_plugin(dist=DIST, mcp_url=None):
     plugin = ROOT / "plugin"
     with zipfile.ZipFile(target, "w") as archive:
         for path in sorted(p for p in plugin.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-            content = path.read_bytes()
-            if path.name == ".mcp.json" and mcp_url:
-                config = json.loads(content)
-                config["mcpServers"]["atlas"]["url"] = mcp_url
-                content = json.dumps(config, indent=2) + "\n"
+            content = mcp_json(mcp_url) if path.name == ".mcp.json" else path.read_bytes()
             add(archive, f"atlas/{path.relative_to(plugin).as_posix()}", content)
         add(archive, "atlas/version.txt", version_text())
     return target
 
 
+VSIX_MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="{name}" Version="{version}" Publisher="{publisher}"/>
+    <DisplayName>{displayName}</DisplayName>
+    <Description xml:space="preserve">{description}</Description>
+    <Categories>Other</Categories>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/>
+    </Properties>
+  </Metadata>
+  <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
+  <Dependencies/>
+  <Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets>
+</PackageManifest>
+"""
+
+CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension=".json" ContentType="application/json"/><Default Extension=".js" ContentType="application/javascript"/>
+  <Default Extension=".py" ContentType="text/plain"/><Default Extension=".html" ContentType="text/html"/>
+  <Default Extension=".txt" ContentType="text/plain"/><Default Extension=".vsixmanifest" ContentType="text/xml"/>
+</Types>
+"""
+
+
+def build_bridge(dist=DIST, mcp_url=None):
+    """dist/bridge.vsix: the Atlas Bridge extension, packed the way VS Code installs it (Extensions: Install from
+    VSIX), with the plugin's helper script, Local Workbench page and MCP address next to extension.js. Written here
+    with zipfile, so no packaging tool is needed."""
+    dist.mkdir(parents=True, exist_ok=True)
+    target = dist / "bridge.vsix"
+    target.unlink(missing_ok=True)
+    package = json.loads((ROOT / "bridge" / "package.json").read_text())
+    with zipfile.ZipFile(target, "w") as archive:
+        add(archive, "extension.vsixmanifest", VSIX_MANIFEST.format(**package, engine=package["engines"]["vscode"]))
+        add(archive, "[Content_Types].xml", CONTENT_TYPES)
+        for path in (ROOT / "bridge" / "package.json", ROOT / "bridge" / "extension.js",
+                     ROOT / "plugin" / "scripts" / "atlas.py", ROOT / "plugin" / "scripts" / "workbench.html"):
+            add(archive, f"extension/{path.name}", path.read_bytes())
+        add(archive, "extension/mcp.json", mcp_json(mcp_url))
+        add(archive, "extension/version.txt", version_text())
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build the uploads into dist/.")
-    parser.add_argument("app", choices=["mcp", "web", "plugin"])
-    parser.add_argument("--mcp-url", help="plugin only: the MCP server's address, such as http://127.0.0.1:8001/mcp")
+    parser.add_argument("app", choices=["mcp", "web", "plugin", "bridge"])
+    parser.add_argument("--mcp-url", help="plugin and bridge: the MCP server's address, such as http://127.0.0.1:8001/mcp")
     args = parser.parse_args()
-    target = build_plugin(mcp_url=args.mcp_url) if args.app == "plugin" else {"mcp": build_mcp, "web": build_web}[args.app]()
+    if args.app in ("plugin", "bridge"):
+        target = {"plugin": build_plugin, "bridge": build_bridge}[args.app](mcp_url=args.mcp_url)
+    else:
+        target = {"mcp": build_mcp, "web": build_web}[args.app]()
     print(f"Built {target.relative_to(ROOT)}")
 
 

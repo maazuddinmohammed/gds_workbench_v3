@@ -106,3 +106,17 @@ def test_plugin_zip_has_every_skill_named_as_its_folder_and_the_given_mcp_addres
     for folder, text in skills.items():
         head = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
         assert head["name"] == folder and len(head["description"]) <= 1024
+
+
+def test_bridge_vsix_carries_what_the_extension_reads_next_to_it(tmp_path):
+    """extension.js runs atlas.py, which serves workbench.html, and reads the address from mcp.json, all from its own
+    folder; the manifest names the package's id and version, which VS Code checks on install."""
+    target = build.build_bridge(tmp_path / "dist", mcp_url="http://127.0.0.1:8001/mcp")
+    with zipfile.ZipFile(target) as archive:
+        names = set(archive.namelist())
+        manifest = archive.read("extension.vsixmanifest").decode()
+        mcp = json.loads(archive.read("extension/mcp.json"))
+        package = json.loads(archive.read("extension/package.json"))
+    assert {"[Content_Types].xml", "extension/extension.js", "extension/atlas.py", "extension/workbench.html"} <= names
+    assert f'Id="{package["name"]}" Version="{package["version"]}" Publisher="{package["publisher"]}"' in manifest
+    assert mcp["mcpServers"]["atlas"]["url"] == "http://127.0.0.1:8001/mcp"

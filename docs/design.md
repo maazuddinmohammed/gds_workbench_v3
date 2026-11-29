@@ -54,8 +54,8 @@ The full design page from the planning thread has more detail; this file is the 
 - The problems reach the Local Workbench as a file (Nov 21, Maaz): the AI saves the server's answer as
   `problems.json` in the project folder, and the Extension Bridge saves the same file itself. The page reads it.
 - The AI may apply after the person reviews and says yes in chat (see "How work happens").
-- The tools were settled in the Operations tables step (Nov 21): see "Operations and MCP tools" below. Left for when
-  the extension is built: whether it calls the helper script or packs and uploads itself. To try on Azure: the server
+- The tools were settled in the Operations tables step (Nov 21): see "Operations and MCP tools" below. The extension
+  calls the helper script (Nov 29), so packing and uploading exist once, in `atlas.py`. To try on Azure: the server
   handing out upload links, Claude Code signing in to the MCP server, one upload of the biggest real project.
 - How the Local Workbench page reaches the folder is decided with the helper script and the Extension Bridge, when
   they are built, since the three go together (Nov 29, Maaz).
