@@ -53,8 +53,8 @@ Silver models.
 saves only what changes.
 
 **What it writes.** The same tools and fields as Silver, with `dimensional_` names. Each entity has a
-`dimensional_entity_type` of `fact` or `dimension` in place of a type code. Its sources are Silver entities (one
-marked `is_driving_source` for each source system, as in Silver), and an attribute's sources are Silver attributes. Python adds the same as in Silver, and the load order is the same
+`dimensional_entity_type` of `fact` or `dimension` in place of a type code. Its sources are Silver entities (usually
+one marked `is_driving_source` for each source system, as in Silver), and an attribute's sources are Silver attributes. Python adds the same as in Silver, and the load order is the same
 separate step.
 
 - A measure's definition gives its meaning, its unit and whether it can be summed. A ratio or year-to-date KPI is not

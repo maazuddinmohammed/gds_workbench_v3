@@ -637,6 +637,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **The pages for features not built yet are the prototype's, read only** (Nov 29): Metadata shows the tenant's
   catalog as sheets (`core/metadata.py`), and Tenant Access (Tenant Admins only, `access.list_members`) shows the
   people, the catalog lock and the project locks.
+- **Also decided Nov 29 (Maaz):** adding and removing people stays in the separate user load, not in the app; so
+  does creating lanes and tenants. Deleting and cleaning up in the catalog and in projects comes with extracts in the
+  V2 release, not now; until then rows are switched off. A new project gets no starter Context. v2's Optimize Run is
+  left out of v1. Excel import and export stay parked. A driving source is usually one per source system, but more
+  are allowed (for a union, say), so no rule checks it.
 - **Decided Nov 29 (Maaz), built one by one:** Tenant Access is edited in the app, as the prototype draws it: a
   member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
   the user load still adds the people). Built: `access.set_member` (by email), `access.set_catalog_lock`,
@@ -644,8 +649,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   removing a person is left to the user load. Creating a project saves directly, because a new project has no version for
   a draft to build on. Developers and Tenant Admins save a new prompt version (`CHANGE`); only Tenant Admins set a
   step's default prompt (`MANAGE_TENANT`). Built: only a tenant's own prompts change in the app; a global prompt is
-  copied into the tenant (version 1 = its latest text) to change it, so no tenant changes another's Runs. Who edits
-  the global prompts themselves is still open (today: the starter prompt files). The Settings page also edits the audit columns and the default AI
+  copied into the tenant (version 1 = its latest text) to change it, so no tenant changes another's Runs. A global
+  prompt itself is changed by a Super Admin only (Nov 29, Maaz; PROMPT-002). The Settings page also edits the audit columns and the default AI
   settings, in the same draft.
 - **Project settings save through a change set** (Nov 29, Maaz: "definitely draft", because the version moves
   whether the web app or VS Code changed them). They are the part `project_config`, the first part a draft saves. A
