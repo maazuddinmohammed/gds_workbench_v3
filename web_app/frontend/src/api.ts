@@ -127,20 +127,34 @@ export type Problem = {
   level: "blocks_apply" | "warning";
 };
 export type Counts = { added: number; changed: number; switched_off: number; unchanged: number };
+export type Kind = "project" | "metadata";
+/** A change set of either kind (a project's, or a tenant's catalog), in the words the pages use. */
 export type ChangeSet = {
-  project_change_set_id: number;
-  project_name: string;
-  project_change_set_title: string;
-  project_change_set_status: "receiving" | "draft" | "applied" | "rejected";
-  project_change_set_source: string;
-  base_project_version: number;
-  project_version: number;
+  kind: Kind;
+  id: number;
+  title: string;
+  status: "receiving" | "draft" | "applied" | "rejected";
+  source: string;
+  base_version: number;
+  version: number;
+  about: string; // "Project Sales", or "Metadata catalog"
   created_by_display_name: string;
   created_time: string;
   decided_by_display_name: string | null;
   decided_time: string | null;
-  counts: Record<string, Counts>;
+  counts?: Record<string, Counts>;
 };
+/** The view of a change set as the backend sends it, whose fields are named after its kind. */
+export function asChangeSet(kind: Kind, r: Record<string, any>): ChangeSet {
+  return {
+    kind, id: r[`${kind}_change_set_id`], title: r[`${kind}_change_set_title`], status: r[`${kind}_change_set_status`],
+    source: r[`${kind}_change_set_source`], base_version: r[`base_${kind}_version`],
+    version: kind === "project" ? r.project_version : r.tenant_metadata_version,
+    about: kind === "project" ? `Project ${r.project_name}` : "Metadata catalog",
+    created_by_display_name: r.created_by_display_name, created_time: r.created_time,
+    decided_by_display_name: r.decided_by_display_name, decided_time: r.decided_time, counts: r.counts,
+  };
+}
 export type Change = {
   change: "added" | "changed" | "switched_off";
   record: Record<string, unknown>;

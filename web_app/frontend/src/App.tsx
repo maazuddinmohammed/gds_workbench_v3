@@ -125,7 +125,7 @@ export function App() {
       {page === "access" && <TenantAccessPage ctx={ctx} projects={projects} />}
       {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
-      {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}
+      {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args.at(-1))} kind={args.length > 1 ? "metadata" : "project"} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
       {page === "prompt" && <PromptPage ctx={ctx} promptId={Number(args[0])} />}
       {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}

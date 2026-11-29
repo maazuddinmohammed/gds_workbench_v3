@@ -5,8 +5,8 @@
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
-import { api } from "./api";
-import type { Change, ChangeSet, Problem } from "./api";
+import { api, asChangeSet } from "./api";
+import type { Change, ChangeSet, Kind, Problem } from "./api";
 import { Badge, partName, when, whyNoChange } from "./ui";
 import type { BadgeKind } from "./ui";
 
@@ -21,16 +21,16 @@ const Banner = ({ kind, children }: { kind: string; children: React.ReactNode })
   <div className={`atlas-banner is-${kind}`}><span className="atlas-banner-dot" aria-hidden="true" /><p>{children}</p></div>
 );
 
-export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number }) {
+export function ReviewPage({ ctx, changeSetId, kind }: { ctx: Ctx; changeSetId: number; kind: Kind }) {
   const [cs, setCs] = useState<ChangeSet | null>(null);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [changes, setChanges] = useState<Record<string, Change[]>>({});
   const [asking, setAsking] = useState<"apply" | "reject" | null>(null);
   const [seen, setSeen] = useState(0);
-  const path = `/api/change-sets/project/${changeSetId}`;
+  const path = `/api/change-sets/${kind}/${changeSetId}`;
 
   useEffect(() => {
-    api<ChangeSet>("GET", path).then(setCs).catch(ctx.showError);
+    api<Record<string, unknown>>("GET", path).then((r) => setCs(asChangeSet(kind, r))).catch(ctx.showError);
     api<{ problems: Problem[] }>("GET", `${path}/problems`).then((r) => setProblems(r.problems)).catch(ctx.showError);
     setChanges({});
   }, [path, seen]);
@@ -58,28 +58,30 @@ export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number
   if (!cs) return null;
   const blocking = problems.filter((p) => p.level === "blocks_apply").length;
   const warnings = problems.length - blocking;
-  const stale = cs.project_change_set_status === "draft" && cs.base_project_version !== cs.project_version;
+  const stale = cs.status === "draft" && cs.base_version !== cs.version;
   const noChange = whyNoChange(ctx);
-  const noApply = cs.project_change_set_status !== "draft" ? "CHANGE-SET-001: only a draft can be applied."
-    : noChange || (stale ? `CHANGE-SET-002: built on version ${cs.base_project_version}, the version is now ${cs.project_version}.` : "")
+  const versionRule = kind === "project" ? "CHANGE-SET-002" : "CHANGE-SET-007";
+  const noApply = cs.status !== "draft" ? "CHANGE-SET-001: only a draft can be applied."
+    : noChange || (stale ? `${versionRule}: built on version ${cs.base_version}, the version is now ${cs.version}.` : "")
       || (blocking ? `${blocking} problem${blocking > 1 ? "s" : ""} must be fixed before Apply.` : "");
-  const noReject = !["draft", "receiving"].includes(cs.project_change_set_status)
+  const noReject = !["draft", "receiving"].includes(cs.status)
     ? "CHANGE-SET-001: only a draft, or one still receiving, can be rejected." : noChange;
-  const lists = Object.entries(cs.counts);
+  const lists = Object.entries(cs.counts ?? {});
   const total = (k: "added" | "changed" | "switched_off" | "unchanged") => lists.reduce((n, [, c]) => n + c[k], 0);
-  const open = ["draft", "receiving"].includes(cs.project_change_set_status); // problems only matter before a decision
-  const canTakeOut = cs.project_change_set_status === "draft" && !noChange;
+  const open = ["draft", "receiving"].includes(cs.status); // problems only matter before a decision
+  const canTakeOut = cs.status === "draft" && !noChange;
+  const word = kind === "project" ? "project" : "catalog";
 
   return (
     <article className="workflow-detail-page atlas-review workflow-command-center">
       <header className="workflow-detail-header">
         <div>
           <a className="text-action" href="#/change-sets">← Back to Change Sets</a>
-          <p className="atlas-context-line">Change set {cs.project_change_set_id} · Project {cs.project_name}</p>
-          <h1>{cs.project_change_set_title}</h1>
+          <p className="atlas-context-line">Change set {cs.id} · {cs.about}</p>
+          <h1>{cs.title}</h1>
         </div>
         <div className="workflow-command-actions">
-          <div className="detail-badge-stack"><StatusBadge status={cs.project_change_set_status} /><span className="zone-badge">project</span></div>
+          <div className="detail-badge-stack"><StatusBadge status={cs.status} /><span className="zone-badge">{kind}</span></div>
           <div className="project-detail-tools">
             <div className="workflow-command-actions">
               <button className="button button-secondary button-small" type="button" disabled={!!noReject} title={noReject} onClick={() => setAsking("reject")}>Reject</button>
@@ -88,22 +90,22 @@ export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number
           </div>
         </div>
       </header>
-      {cs.project_change_set_status === "applied" ? <Banner kind="ok"><strong>Applied</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Everything in it was saved in one go.</Banner>
-        : cs.project_change_set_status === "rejected" ? <Banner kind="info"><strong>Rejected</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Nothing was saved.</Banner>
-        : cs.project_change_set_status === "receiving" ? <Banner kind="info">This change set is still <strong>receiving</strong>. Nothing has been loaded into it yet, so there is nothing to review. It can be rejected.</Banner>
+      {cs.status === "applied" ? <Banner kind="ok"><strong>Applied</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Everything in it was saved in one go.</Banner>
+        : cs.status === "rejected" ? <Banner kind="info"><strong>Rejected</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Nothing was saved.</Banner>
+        : cs.status === "receiving" ? <Banner kind="info">This change set is still <strong>receiving</strong>. Nothing has been loaded into it yet, so there is nothing to review. It can be rejected.</Banner>
         : noApply ? <Banner kind={blocking || stale ? "stop" : "draft"}><strong>Apply is not available.</strong> {noApply}</Banner>
         : <Banner kind="ok"><strong>Ready to apply.</strong> No problem blocks Apply{warnings ? `, ${warnings} warning${warnings > 1 ? "s" : ""} to read` : ""}. Apply saves everything in one go, or nothing.</Banner>}
       <section className="detail-section detail-primary">
         <header><h2>About this change set</h2></header>
         <dl className="detail-fact-grid">
-          <div><dt>Source</dt><dd>{sourceName(cs.project_change_set_source)}</dd></div>
+          <div><dt>Source</dt><dd>{sourceName(cs.source)}</dd></div>
           <div><dt>Made by</dt><dd>{cs.created_by_display_name} · {when(cs.created_time)}</dd></div>
-          <div><dt>Built on</dt><dd>Project version {cs.base_project_version}</dd></div>
-          <div><dt>Version now</dt><dd>{cs.project_version}{stale ? " · moved on" : ""}</dd></div>
+          <div><dt>Built on</dt><dd>{kind === "project" ? "Project" : "Metadata"} version {cs.base_version}</dd></div>
+          <div><dt>Version now</dt><dd>{cs.version}{stale ? " · moved on" : ""}</dd></div>
         </dl>
       </section>
       <section className="detail-section">
-        <header><h2>{open ? "What it would do" : "Its records next to the project now"}</h2><span>{total("added")} added · {total("changed")} changed · {total("switched_off")} made inactive</span></header>
+        <header><h2>{open ? "What it would do" : `Its records next to the ${word} now`}</h2><span>{total("added")} added · {total("changed")} changed · {total("switched_off")} made inactive</span></header>
         <section className="workflow-draft-review atlas-glass-card">
           <div className="workflow-draft-review-scroll">
             <table className="atlas-counts" aria-label="What this change set would do">
@@ -183,16 +185,16 @@ export function ReviewPage({ ctx, changeSetId }: { ctx: Ctx; changeSetId: number
         <div className="dialog-scrim" role="presentation" onClick={() => setAsking(null)}>
           <section className="atlas-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <header>
-              <div><small>{asking === "apply" ? "Apply" : "Reject"}</small><h2>{asking === "apply" ? "Apply" : "Reject"} change set {cs.project_change_set_id}?</h2></div>
+              <div><small>{asking === "apply" ? "Apply" : "Reject"}</small><h2>{asking === "apply" ? "Apply" : "Reject"} change set {cs.id}?</h2></div>
               <button className="panel-close" type="button" aria-label="Close" onClick={() => setAsking(null)}>×</button>
             </header>
             {asking === "apply" ? (
               <>
-                <p>“{cs.project_change_set_title}” will be saved to the project {cs.project_name} under your tenant lock: {total("added")} added, {total("changed")} changed, {total("switched_off")} made inactive.</p>
-                <p>The rules run once more first. Then everything is saved in one go, or nothing. The project version goes from {cs.project_version} to {cs.project_version + 1}.</p>
+                <p>“{cs.title}” will be saved to the {cs.about.replace("Project", "project")} under your tenant lock: {total("added")} added, {total("changed")} changed, {total("switched_off")} made inactive.</p>
+                <p>The rules run once more first. Then everything is saved in one go, or nothing. The {kind === "project" ? "project" : "metadata"} version goes from {cs.version} to {cs.version + 1}.</p>
               </>
             ) : (
-              <p>“{cs.project_change_set_title}” is closed without saving. It is marked rejected with your name and the time. Nothing else changes, and it cannot be opened again.</p>
+              <p>“{cs.title}” is closed without saving. It is marked rejected with your name and the time. Nothing else changes, and it cannot be opened again.</p>
             )}
             <footer>
               <button className="button button-secondary" type="button" onClick={() => setAsking(null)}>Cancel</button>
