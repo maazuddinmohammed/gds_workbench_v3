@@ -169,7 +169,7 @@ The exact inputs and outputs of each route are written in its group's file when 
 | 17 | `reject_change_set` ✓ | change-sets | closes the change set |
 | 18 | `start_profiling_run` ✓ | databricks | starts a Run that saves profiles |
 | 19 | `get_profiling_run` ✓ | databricks | no |
-| 20 | `execute_databricks_sql` | databricks | no |
+| 20 | `execute_databricks_sql` ✓ | databricks | no |
 
 **Not tools, on purpose (Nov 21, Maaz).** There are no tools that list tables, describe a table, read the scope, read
 a project's records, read Notes or read prompts. A snapshot holds all of that as files, which the AI can search

@@ -37,7 +37,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from core import access, change_sets, profiling, projects, runs, snapshot, storage, tenant_lock
+from core import access, change_sets, databricks, profiling, projects, runs, snapshot, storage, tenant_lock
 from core.parts import PARTS
 from core.problems import NotFound, Refused
 
@@ -559,6 +559,21 @@ def get_profiling_run(run_id: int, ctx: Context) -> dict:
     """Used for: waiting for a profiling Run to finish, seeing how far it is (tables_done of table_count) or why it
     failed, and knowing the new project version when it is done."""
     return call_core(ctx, lambda conn, user: profiling_answer(conn, user, run_id))
+
+
+@server.tool()
+def execute_databricks_sql(tenant_code: str, sql: str, ctx: Context, environment_code: str = "dev") -> dict:
+    """Used for: looking at real data when the profile is not enough, for example to check a join or try a mapping's
+    query. One statement that only reads: a query (use CTEs in place of temporary views), SHOW or DESCRIBE, with every
+    table written as catalog.schema.table. Runs on the tenant's data lake for `environment_code`. Returns at most 50
+    rows, every value as text or null; rows_truncated says there were more. Needs SQL access in the tenant."""
+
+    def work(conn, user):
+        tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)
+        answer = databricks.execute_sql(conn, user.principal_id, tenant_id, environment_code, sql, secret, via_mcp=True)
+        return {"tenant_code": tenant_code, "environment_code": environment_code, **answer}
+
+    return call_core(ctx, work)
 
 
 # --- The app App Service runs (startup.sh: gunicorn app:app) ------------------------------------------------------

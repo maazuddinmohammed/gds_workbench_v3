@@ -130,7 +130,7 @@ def execute(conn, run_id, secret):
         run = cur.fetchone()
         request = run["run_request_document"]
         try:
-            values = databricks.lake_values(conn, run["tenant_id"], request["environment_code"])
+            values = databricks.lake_values(conn, run["tenant_id"], request["environment_code"], "RUN-005")
             cur.execute("SELECT is_sample_storage_allowed, sample_size FROM project.project_config WHERE project_id = %s",
                         (run["project_id"],))
             config = cur.fetchone() or {"is_sample_storage_allowed": False, "sample_size": 5}

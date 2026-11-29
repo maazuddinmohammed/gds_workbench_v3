@@ -267,6 +267,8 @@ workspace), the profiling page and route, and the MCP tools `validate_change_set
 Snapshot and push for scope (4c3, 4c4, Nov 28): `core/snapshot.py`, `core/storage.py` (not tried on Azure) and the MCP
 tools `create_snapshot`, `start_change_set`, `start_change_set_upload`, `load_upload_into_change_set`; 19 of the 20
 tools are built, all but `execute_databricks_sql`.
+`execute_databricks_sql` (Nov 29): one statement that reads, rules DATABRICKS-SQL-001 to 004 (Approved Nov 29) and the
+SQL access switch (ACCESS-010) on Tenant Access. All 20 MCP tools are built; this one is not tried on Databricks.
 The snapshot folder is decided (Nov 28, Maaz): `design/vscode/bridge.md`. Step 4c's `create_snapshot` and `push`
 follow it. The step 6 design is done (Nov 28, see "Where we are"). When each workflow is built, it still gets its Operations
 file, its rules approved, `core/`, its starter prompt, and its web, MCP and Bridge parts.
@@ -276,7 +278,7 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
    lower `subject_area_target_column_count` for GRDM (Luna's 11 areas averaged about 270 columns, close to v2's 13
    submodels), or decide that a Run may wait out a rate limit (a kind of retry, so yours to approve).
-3. Write the SQL policy of `execute_databricks_sql` as rules, with ACCESS-010's `sql_access_enabled`, then build it.
+3. Try `execute_databricks_sql` on a real workspace, with item 4's connection values.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
 5. The rest of the Bridge: the metadata snapshot, the helper script, the Extension Bridge, 4d. (The project
