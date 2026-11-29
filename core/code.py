@@ -34,6 +34,15 @@ def file_name(model, e, systems):
     return f"{name}_{systems[0].upper()}.sql" if len(systems) == 1 else f"{name}.sql"
 
 
+def applied_systems(ctx):
+    """Each entity's systems that have an applied mapping: {entity key: [system codes]}."""
+    applied = {}
+    for key, saved in ctx.mappings.items():
+        if saved["is_active"]:
+            applied.setdefault(key[:2], []).append(saved["system_code"])
+    return applied
+
+
 def picked_files(model):
     """Items: (entity key, file name, systems). From `request["code_files"]`, or one file per entity covering every
     system with an applied mapping."""
@@ -41,10 +50,7 @@ def picked_files(model):
 
     def items(cur, project_id, request):
         ctx = Context(cur, project_id, model)
-        applied = {}
-        for key, saved in ctx.mappings.items():
-            if saved["is_active"]:
-                applied.setdefault(key[:2], []).append(saved["system_code"])
+        applied = applied_systems(ctx)
         wanted = request.get("code_files")
         found = []
         if wanted:

@@ -204,6 +204,9 @@ def test_a_silver_entity_has_a_folder_with_its_entity_mapping_validation_and_cod
                                          ("operational_attribute_mapping", "OrderDate", None)]  # an empty line to fill in
     assert found[f"{folder}/validation.jsonl"] == json.dumps({"file": "validation"} | ENTITY) + "\n"
     assert found[f"{folder}/sales_order_sap_erp.sql"] == "SELECT 1"
+    starter = found[f"{folder}/code-starter.txt"]  # what a code Run starts from, from the applied mapping
+    assert "save it in this folder as SalesOrder_SAP_ERP.sql" in starter
+    assert "[v.VBELN as it is.] AS SalesOrderNumber" in starter and "AS OrderDate, -- NOT MAPPED" in starter
 
     mapping[3]["operational_attribute_mapping_transformation"] = "v.AUDAT as a date."
     found[f"{folder}/mapping.jsonl"] = "".join(json.dumps(line) + "\n" for line in mapping)
@@ -275,6 +278,7 @@ def test_each_steps_prompt_comes_with_the_snapshot_the_tenants_own_default_first
     found = files(snapshot.create(d.conn, d.ben, d.sales)[2])
     assert "`context_records/mapping_requirement.jsonl`" in found["prompts/operational_mapping.md"]
     assert "Fixed conventions" in found["prompts/operational.md"]  # the global starter prompt's system text
+    assert '"validation_comparison_operator": "equal"' in found["prompts/operational_validation.md"]
 
     global_id = d.conn.execute("SELECT prompt_id FROM application.prompt WHERE project_workflow = 'operational' "
                                "AND tenant_id IS NULL AND is_default").fetchone()[0]
