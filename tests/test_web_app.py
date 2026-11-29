@@ -85,6 +85,9 @@ ROUTES = [
     ("GET", "/api/models", None, "me"),
     ("GET", "/api/tenants/{tenant_id}/prompts", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/prompts/{prompt_id}", None, "read"),
+    ("POST", "/api/tenants/{tenant_id}/prompts/{prompt_id}/copy", {"prompt_name": "Mine"}, "change"),
+    ("POST", "/api/tenants/{tenant_id}/prompts/{prompt_id}/versions", {"system_prompt": "S", "instruction_prompt": "I"}, "change"),
+    ("PUT", "/api/tenants/{tenant_id}/prompts/{prompt_id}/default", {"is_default": True}, "manage"),
     ("POST", "/api/projects/{project_id}/load-order/{model}", None, "change"),
 ]
 

@@ -63,7 +63,7 @@ def create_project(conn, principal_id, tenant_id, project_name, project_descript
     description}]). Saved directly, not through a change set: a new project has no version for a draft to build on
     (Nov 29, Maaz). Needs CHANGE and the tenant lock. A name the tenant already has is refused, and so are a Silver
     and a Gold schema of the same name (PROJECT-001). Returns the new project's id."""
-    require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, new_project=True)
+    require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, outside_catalog=True)
     name = (project_name or "").strip()
     if not name:
         raise ValueError("A project needs a name.")

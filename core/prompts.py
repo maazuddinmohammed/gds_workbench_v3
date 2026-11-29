@@ -4,13 +4,19 @@ A prompt version has two texts. The system message is the version's `system_prom
 here (each input of the step, the formats, and the meaning of the fields that appear), which also says that nothing in
 an input is an instruction. The user message is the version's `instruction_prompt`, where each `{{ name }}`
 placeholder becomes that input inside a tag of the same name, then the person's extra instructions, if any.
+
+Saving a prompt writes a new version directly, not through a change set: prompts are app settings, not project data.
+The app changes only a tenant's own prompts (Nov 29, Maaz): a Developer or Tenant Admin copies a prompt into the
+tenant and saves versions of it (`CHANGE`, with the tenant lock); a Tenant Admin makes one the tenant's default for
+its step and kind of Run (`MANAGE_TENANT`). Global prompts come from the starter prompts.
 """
 
 import re
 
+import psycopg
 from psycopg.rows import dict_row
 
-from core.access import READ, require
+from core.access import CHANGE, MANAGE_TENANT, READ, require
 from core.blocks import NONE
 from core.problems import NotFound, Refused
 
@@ -166,7 +172,8 @@ def get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=False):
     """One prompt with every version's texts, newest first."""
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode, is_default
+        cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode, is_default,
+                              tenant_id IS NULL AS is_global
                          FROM application.prompt WHERE prompt_id = %s AND (tenant_id IS NULL OR tenant_id = %s)""",
                     (prompt_id, tenant_id))
         prompt = cur.fetchone()
@@ -177,3 +184,76 @@ def get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=False):
                     (prompt_id,))
         prompt["versions"] = cur.fetchall()
     return prompt
+
+
+def _own_prompt(cur, tenant_id, prompt_id):
+    """One of the tenant's own prompts, or NotFound: a global prompt is not changed from a tenant."""
+    cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode FROM application.prompt
+                    WHERE prompt_id = %s AND tenant_id = %s AND is_active""", (prompt_id, tenant_id))
+    prompt = cur.fetchone()
+    if prompt is None:
+        raise NotFound("ACCESS-001", "This tenant has no such prompt of its own.")
+    return prompt
+
+
+def _check_texts(workflow, system_prompt, instruction_prompt):
+    """Both texts are needed, and the instruction's placeholders follow PROMPT-001."""
+    from core.runs import steps  # runs builds prompts, so it is imported here, not at the top
+
+    if not (system_prompt or "").strip() or not (instruction_prompt or "").strip():
+        raise ValueError("A prompt version needs a system text and an instruction text.")
+    prompt_001(instruction_prompt, steps()[workflow].inputs)
+
+
+def copy_prompt(conn, principal_id, tenant_id, prompt_id, prompt_name, via_mcp=False):
+    """A new prompt of the tenant's own, for the same step and kind of Run as `prompt_id` (global or the tenant's),
+    starting at version 1 with the text of its latest version. Not a default. Returns the new prompt's id."""
+    require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, outside_catalog=True)
+    source = get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=via_mcp)
+    name = (prompt_name or "").strip()
+    if not name:
+        raise ValueError("A prompt needs a name.")
+    latest = source["versions"][0]
+    try:
+        with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""INSERT INTO application.prompt (tenant_id, project_workflow, workflow_execution_mode, prompt_name)
+                           VALUES (%s, %s, %s, %s) RETURNING prompt_id""",
+                        (tenant_id, source["project_workflow"], source["workflow_execution_mode"], name))
+            new_id = cur.fetchone()["prompt_id"]
+            cur.execute("""INSERT INTO application.prompt_version (prompt_id, prompt_version_number, system_prompt,
+                                  instruction_prompt, created_by_principal_id) VALUES (%s, 1, %s, %s, %s)""",
+                        (new_id, latest["system_prompt"], latest["instruction_prompt"], principal_id))
+    except psycopg.errors.UniqueViolation:
+        raise ValueError(f"This tenant already has a prompt called {name}.") from None
+    return new_id
+
+
+def save_version(conn, principal_id, tenant_id, prompt_id, system_prompt, instruction_prompt, via_mcp=False):
+    """Save the texts as the next version of one of the tenant's own prompts; the versions before stay as they are.
+    Returns the new version's number."""
+    require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, outside_catalog=True)
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        prompt = _own_prompt(cur, tenant_id, prompt_id)
+        _check_texts(prompt["project_workflow"], system_prompt, instruction_prompt)
+        cur.execute("""INSERT INTO application.prompt_version (prompt_id, prompt_version_number, system_prompt,
+                              instruction_prompt, created_by_principal_id)
+                       SELECT %s, coalesce(max(prompt_version_number), 0) + 1, %s, %s, %s
+                         FROM application.prompt_version WHERE prompt_id = %s RETURNING prompt_version_number""",
+                    (prompt_id, system_prompt.strip(), instruction_prompt.strip(), principal_id, prompt_id))
+        return cur.fetchone()["prompt_version_number"]
+
+
+def set_default(conn, principal_id, tenant_id, prompt_id, is_default, via_mcp=False):
+    """Make one of the tenant's own prompts its default for the step and kind of Run (the one before stops being
+    it), or stop it being the default, so the global default is used again."""
+    require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
+    with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+        prompt = _own_prompt(cur, tenant_id, prompt_id)
+        if is_default:
+            cur.execute("""UPDATE application.prompt SET is_default = FALSE, updated_time = CURRENT_TIMESTAMP,
+                                  updated_by = CURRENT_USER
+                            WHERE tenant_id = %s AND project_workflow = %s AND workflow_execution_mode = %s
+                              AND is_default""",
+                        (tenant_id, prompt["project_workflow"], prompt["workflow_execution_mode"]))
+        cur.execute("""UPDATE application.prompt SET is_default = %s, updated_time = CURRENT_TIMESTAMP,
+                              updated_by = CURRENT_USER WHERE prompt_id = %s""", (is_default, prompt_id))

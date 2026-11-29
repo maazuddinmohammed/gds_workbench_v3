@@ -271,7 +271,8 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
 5. The rest of the Bridge: the other parts' files in the snapshot, the helper script, the Extension Bridge, 4d.
-6. Decide who may save prompt versions and set defaults (5.3, 5.4); then creating a project and the admin page.
+6. The admin page (Tenant Access editing). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
+   (Developers and Tenant Admins); a Tenant Admin sets the default. Who edits global prompts is still open.
    Settings, name and description save through a change set (Nov 29, Maaz); the page edits all of them.
 7. A tool Run stopped part way (rate limit, max turns) can leave an entity with no attributes, and its draft then
    cannot be applied until a person takes those records out. Decide whether the draft should leave out such entities.
