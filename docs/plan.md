@@ -98,6 +98,14 @@ and the locks. The Default record stays in the transformation logic.
 the README. A push reads every `.jsonl` and `.sql` back; GRDM project 1 goes round with no change. Open: who edits
 global prompts; whether Tenant Access adds and removes people.
 
+**Nov 29, driving source and the metadata snapshot (PRs #73 to #82):** `is_driving_source` on Silver and Gold entity
+sources, set by the model step and read by mapping and code (a rule "one per system" is not Proposed yet). Metadata
+change sets use the project engine (`change_sets.KINDS`): the tenant's tables, columns, lineage, and copy, member and
+process groups (`METADATA_PARTS`), with CHANGE-SET-007 and CATALOG-002. The metadata snapshot (`snapshot.create(...,
+kind="metadata")`) pulls the catalog as files per connection and pushes back; GRDM's catalog goes round with no
+change. Every MCP change set and snapshot tool takes `kind` "metadata"; Change Sets and the review page show both
+kinds.
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
@@ -281,8 +289,8 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 3. Try `execute_databricks_sql` on a real workspace, with item 4's connection values.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
-5. The rest of the Bridge: the metadata snapshot, the helper script, the Extension Bridge, 4d. (The project
-   snapshot's files are built, Nov 29.)
+5. The rest of the Bridge: the helper script, the Extension Bridge, 4d. (The project and metadata snapshots are
+   built, Nov 29; their storage links are untried on Azure.)
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. Who edits global prompts is still open.
    Settings, name and description save through a change set (Nov 29, Maaz); the page edits all of them.
