@@ -38,6 +38,7 @@ ACME-Sales/
 ├── README.md                   the rules, for the AI
 ├── _overview.rows              every table and subject area, one line each
 ├── _link-columns.rows          every table's key columns
+├── _codes.rows                the codes the files use (context types, entity types, ...), with what each means
 ├── settings.jsonl              the project's name and description, and its settings
 ├── scope.jsonl                 the tables in scope
 ├── subject-areas.jsonl         subject areas and their tables

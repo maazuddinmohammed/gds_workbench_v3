@@ -58,7 +58,7 @@ plugin/
   `prompts/<step>.md` (the tenant's default, else the global one), with the context files the step reads named at
   the top. The `atlas-steps` skill sends the AI there, so VS Code and the web app follow the same conventions, and a
   tenant's own prompt changes both. The skills hold no modeling rules of their own.
-- **The MCP address** is the App Service's `/mcp` (v2's address, since v3 goes into v2's App Service). `scripts/build.py
+- **The MCP address** is the App Service's `/mcp`: v2's address, where Maaz deploys the v3 MCP server (confirmed Nov 29). `scripts/build.py
   plugin --mcp-url <url>` builds the zip for another server, such as the local one. VS Code signs in with Microsoft
   by itself, as in v2.
 
@@ -124,5 +124,10 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
   GRDM, then scored with `evaluation/guide.md`: as good as the prompt work's web Runs on the same tables or better
   (relationships 85% against 68%, Silver links 100% against 94%). The run found two things a web Run adds by itself,
   now in the files: the code step's starter SQL (`code-starter.txt`) and the validation checks' pass condition.
+- Fresh Claude Code sessions (Sonnet), each with only the plugin and a plain request (Nov 29, afternoon): all nine steps
+  on the ten Holding tables, each applied with a clean check in 1 to 4 minutes, and also explaining the model, adding
+  Context and an Agent note, changing settings, describing a catalog table and registering a new table with its Bronze
+  copy and lineage. What the fields and codes mean comes with each pull too: `_codes.rows` lists the codes the files
+  use from the reference lists, with their descriptions, in both kinds of snapshot.
 - Not tried: Copilot itself using the plugin (it needs a person signed in to Copilot), a Claude Code model run (its
   CLI was not signed in), and everything on Azure (sign-in from the extension, storage links).

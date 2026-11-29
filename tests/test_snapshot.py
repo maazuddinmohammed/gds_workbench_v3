@@ -279,6 +279,8 @@ def test_each_steps_prompt_comes_with_the_snapshot_the_tenants_own_default_first
     assert "`context_records/mapping_requirement.jsonl`" in found["prompts/operational_mapping.md"]
     assert "Fixed conventions" in found["prompts/operational.md"]  # the global starter prompt's system text
     assert '"validation_comparison_operator": "equal"' in found["prompts/operational_validation.md"]
+    codes = found["_codes.rows"].splitlines()  # the entity types a Silver model may use, with what each means
+    assert codes[0] == "list|code|description" and any(r.startswith("operational_entity_type|history|") for r in codes)
 
     global_id = d.conn.execute("SELECT prompt_id FROM application.prompt WHERE project_workflow = 'operational' "
                                "AND tenant_id IS NULL AND is_default").fetchone()[0]

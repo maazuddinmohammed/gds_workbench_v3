@@ -286,17 +286,42 @@ METADATA_FILES = [
                        f"{file_name(g['zone_code'])}.{file_name(g['process_group_name'])}.jsonl")),
 ]
 
+# The reference lists whose codes or names each kind's files use, by the column the files name them by.
+CODE_LISTS = {
+    "project": {"context_type": "context_type_code", "operational_entity_type": "operational_entity_type_code",
+                "agent_provider": "agent_provider_code", "agent_model": "agent_model_name"},
+    "metadata": {"zone": "zone_code", "object_type": "object_type_code", "location_type": "location_type_name",
+                 "process_type": "process_type_name", "data_operation": "data_operation_name",
+                 "file_type": "file_type_name", "chunk_type": "chunk_type_name", "system_notebook": "system_notebook_name"},
+}
+
+
+def _codes(kind):
+    """`_codes.rows`: every code or name the files may use from a reference list, with what it means (Nov 29: so the
+    AI need not guess a code, and a plugin user learns the lists from the server)."""
+    def split(lines, cur, owner_id):
+        rows = []
+        for name, column in CODE_LISTS[kind].items():
+            cur.execute(f"""SELECT '{name}' AS list, {column} AS code, {name}_description AS description
+                              FROM reference.{name} WHERE is_active ORDER BY 2""")
+            rows += cur.fetchall()
+        return {"_codes.rows": blocks.rows(rows, ("list", "code", "description")) + "\n"}
+    return split
+
+
 # Per kind: its files, its overviews, and what the README says to read first.
 KIND_FILES = {
-    "project": (FILES, lambda *found: _overviews(*found) | _prompts(*found) | _starters(*found),
+    "project": (FILES, lambda *found: _overviews(*found) | _prompts(*found) | _starters(*found) | _codes("project")(*found),
                 "`context_records/agent.jsonl`, if there is one (what earlier sessions learned about this project: "
                 "to keep something new for the next session, add a context record there), `_overview.rows` (every "
                 "scope table, then every subject area), `_link-columns.rows` (every table's key columns) and "
                 "`silver/_entities.rows` and `gold/_entities.rows` (every entity). Before you work on a step, read "
-                "its `prompts/<step>.md`: how the step is done, the same prompt the web app's Run uses"),
-    "metadata": (METADATA_FILES, _connections,
+                "its `prompts/<step>.md`: how the step is done, the same prompt the web app's Run uses. `_codes.rows` lists the "
+                "codes the files use and what each means"),
+    "metadata": (METADATA_FILES, lambda *found: _connections(*found) | _codes("metadata")(*found),
                  "`_connections.rows` (the systems and connections that hold your tables) and each connection "
-                 "folder's `_tables.rows` (its tables)"),
+                 "folder's `_tables.rows` (its tables). `_codes.rows` lists the codes and names the files use and what "
+                 "each means"),
 }
 
 README = """# {title}, {word} version {version}
