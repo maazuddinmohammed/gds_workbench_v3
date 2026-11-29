@@ -631,12 +631,17 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   sources as its tables.
 - **A mapping line's Source attributes** (Nov 29, Maaz: "same as prototype") are the model's attribute sources that
   come from the mapping's own tables, shown by the table's alias (`kata.entity_id`); nothing new is stored. Each line
-  has Edit, which opens the mapping editor. The prototype's Default record waits for Maaz's choice: a new stored
-  field, or the default kept in the transformation logic as today.
+  has Edit, which opens the mapping editor. The prototype's Default record is not a field of its own: the default
+  stays in the line's transformation logic, as the AI writes it today (Nov 29, Maaz).
 - **The pages for features not built yet are the prototype's, read only** (Nov 29): Metadata shows the tenant's
   catalog as sheets (`core/metadata.py`), and Tenant Access (Tenant Admins only, `access.list_members`) shows the
-  people, the catalog lock and the project locks. Saving them waits for decisions (who changes roles and switches,
-  which the user load does today; SQL access with ACCESS-010).
+  people, the catalog lock and the project locks.
+- **Decided Nov 29 (Maaz), built one by one:** Tenant Access is edited in the app, as the prototype draws it: a
+  member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
+  the user load still adds the people). Creating a project saves directly, because a new project has no version for
+  a draft to build on. Developers and Tenant Admins save a new prompt version (`CHANGE`); only Tenant Admins set a
+  step's default prompt (`MANAGE_TENANT`). The Settings page also edits the audit columns and the default AI
+  settings, in the same draft.
 - **Project settings save through a change set** (Nov 29, Maaz: "definitely draft", because the version moves
   whether the web app or VS Code changed them). They are the part `project_config`, the first part a draft saves. A
   project has one settings row, so the change set keeps the one record as an object (CHANGE-SET-009) and `core/`
