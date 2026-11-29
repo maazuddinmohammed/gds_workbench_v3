@@ -8,7 +8,7 @@ import pytest
 
 from core.problems import NotFound
 from tests_helpers import apply_scope_draft, check_scope_draft, make_scope_draft
-from core.projects import current_scope, list_projects
+from core.projects import current_scope, list_projects, table_columns
 
 
 def test_projects_of_a_tenant_by_name_without_switched_off_ones(demo):
@@ -76,3 +76,16 @@ def test_a_scope_row_can_be_sent_back_as_a_draft_record_without_problems(cat, or
 
     change_set_id = make_scope_draft(cat.conn, demo.ben, orders, records, "Lock the scope")
     assert check_scope_draft(cat.conn, demo.ben, change_set_id) == []
+
+
+def test_a_scope_table_carries_its_batch_column_and_column_count_and_its_columns_come_in_order(demo_data):
+    d = demo_data
+    d.conn.execute("INSERT INTO project.project_input_scope (project_id, object_id) "
+                   "SELECT %s, object_id FROM core.object WHERE object_name = 'VBAK'", (d.sales,))
+    d.conn.execute("UPDATE core.object SET batch_attribute_name = 'ERDAT' WHERE object_name = 'VBAK'")
+    d.conn.execute("UPDATE core.attribute SET is_active = FALSE WHERE attribute_name = 'WAERK'")
+    vbak = next(t for t in current_scope(d.conn, d.ben, d.sales) if t.object_name == "VBAK")
+    assert (vbak.batch_attribute_name, vbak.column_count) == ("ERDAT", 6)
+    columns = table_columns(d.conn, d.ben, d.sales, "SAP", "vbak")
+    assert [(c["attribute_name"], c["attribute_ordinal_position"]) for c in columns][:3] == [("VBELN", 1), ("AUART", 2), ("ERDAT", 3)]
+    assert len(columns) == 6 and "WAERK" not in [c["attribute_name"] for c in columns]

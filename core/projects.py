@@ -35,6 +35,8 @@ class ScopeTable:
     is_active: bool  # false: taken out of scope (the row is switched off, never deleted, SCOPE-004)
     is_locked: bool  # a person has locked this row against AI and VS Code changes (CHANGE-SET-005)
     table_is_active: bool  # false if the table, or its connection, is switched off in the catalog
+    batch_attribute_name: str | None  # the column that names a row's ingestion batch, if the table has one
+    column_count: int  # the table's active columns in the catalog
 
 
 def list_projects(conn, principal_id, tenant_id, via_mcp=False):
@@ -135,7 +137,9 @@ def current_scope(conn, principal_id, project_id, include_switched_off=False, vi
         cur.execute(
             """SELECT ct.tenant_code, sy.system_code, c.connection_code, o.object_schema, o.object_name,
                       lower(btrim(z.zone_code)) AS zone_code, st.tenant_code AS source_tenant_code,
-                      s.is_active, s.is_locked, o.is_active AND c.is_active AS table_is_active
+                      s.is_active, s.is_locked, o.is_active AND c.is_active AS table_is_active, o.batch_attribute_name,
+                      (SELECT count(*) FROM core.attribute AS a WHERE a.object_id = o.object_id AND a.is_active)
+                          AS column_count
                  FROM project.project_input_scope AS s
                  JOIN core.object AS o ON o.object_id = s.object_id
                  JOIN core.connection AS c ON c.connection_id = o.connection_id
@@ -149,3 +153,24 @@ def current_scope(conn, principal_id, project_id, include_switched_off=False, vi
             {"project_id": project_id, "include_switched_off": include_switched_off, "zone_order": list(ZONE_ORDER)},
         )
         return [ScopeTable(**row) for row in cur.fetchall()]
+
+
+def table_columns(conn, principal_id, project_id, object_schema, object_name, via_mcp=False):
+    """The active catalog columns of one of the project's scope tables, in their order: name, position, data type and
+    nullability. Anyone who can read the project may ask."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT tenant_id FROM project.project WHERE project_id = %s AND is_active", (project_id,))
+        project = cur.fetchone()
+        if project is None:
+            raise NotFound("ACCESS-001", "Project not found.")
+        require(conn, principal_id, project["tenant_id"], READ, project_id=project_id, via_mcp=via_mcp)
+        cur.execute(
+            """SELECT a.attribute_name, a.attribute_ordinal_position, a.attribute_data_type, a.attribute_nullability
+                 FROM project.project_input_scope AS s
+                 JOIN core.object AS o ON o.object_id = s.object_id
+                 JOIN core.attribute AS a ON a.object_id = o.object_id AND a.is_active
+                WHERE s.project_id = %s AND lower(o.object_schema) = lower(%s) AND lower(o.object_name) = lower(%s)
+                ORDER BY a.attribute_ordinal_position, a.attribute_name""",
+            (project_id, object_schema, object_name),
+        )
+        return cur.fetchall()

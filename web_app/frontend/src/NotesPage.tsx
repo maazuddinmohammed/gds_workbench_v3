@@ -6,8 +6,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
+import { useRecords } from "./Records";
 import type { Row } from "./Records";
-import { useRecords } from "./StepPage";
 import { Badge, DetailHeader, whyNoChange } from "./ui";
 
 const TYPES = ["source_information", "enrichment_requirement", "analysis_requirement", "subject_area_requirement",
