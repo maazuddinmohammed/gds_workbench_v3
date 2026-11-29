@@ -1,6 +1,7 @@
 // The prompts a tenant's Runs use, by step, and one prompt's versions and text, as the prototype draws them. A global
-// prompt is read here and copied into the tenant to change it; a tenant's own prompt is edited, and every save makes
-// a new version (Developers and Tenant Admins, with the lock). A Tenant Admin makes it the tenant's default.
+// prompt is copied into the tenant to change it; a tenant's own prompt is edited, and every save makes a new version
+// (Developers and Tenant Admins, with the lock). A Tenant Admin makes it the tenant's default. A Super Admin also
+// edits a global prompt and sets the global default (PROMPT-002).
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -80,8 +81,9 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
   if (!prompt) return null;
   const v = prompt.versions[shown];
   const latest = prompt.versions[0]?.prompt_version_number ?? 0;
-  const why = prompt.is_global ? "A global prompt is for every tenant. Copy it to this tenant to change it." : whyNoChange(ctx);
-  const admin = ctx.tenant.permissions.includes("MANAGE_TENANT");
+  const superAdmin = ctx.user.is_super_admin;
+  const why = prompt.is_global && !superAdmin ? "A global prompt is for every tenant. Copy it to this tenant to change it." : whyNoChange(ctx);
+  const admin = ctx.tenant.permissions.includes("MANAGE_TENANT") && (!prompt.is_global || superAdmin);
   const edited = !!v && (texts.system !== v.system_prompt || texts.instruction !== v.instruction_prompt);
   const save = () => api<{ prompt_version_number: number }>("POST", `${path}/versions`, { system_prompt: texts.system, instruction_prompt: texts.instruction })
     .then((r) => { ctx.tell(`Saved as version ${r.prompt_version_number}. The next Run with this prompt uses it.`); setShown(0); setSeen((n) => n + 1); })
@@ -102,9 +104,10 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
         <div className="prompt-detail-actions">
           {why ? <span className="lock-context">{why.replace(/^ACCESS-00\d: /, "")}</span> : <span className="lock-context is-held">Editing available</span>}
           <RefreshButton onClick={() => setSeen((n) => n + 1)} />
-          {prompt.is_global ? (
+          {prompt.is_global && (
             <button className="button button-secondary button-small" type="button" disabled={!!whyNoChange(ctx)} title={whyNoChange(ctx)} onClick={copy}>Copy to this tenant</button>
-          ) : (
+          )}
+          {(!prompt.is_global || (superAdmin && !prompt.is_default)) && (
             <button className="button button-secondary button-small" type="button" disabled={!admin} title={admin ? undefined : "ACCESS-002: only a Tenant Admin sets the default."}
                     onClick={() => setDefault(!prompt.is_default)}>{prompt.is_default ? "Use the global default" : "Make default"}</button>
           )}
@@ -145,7 +148,7 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
               <section className="prompt-preview-section">
                 <p className="prompt-editor-note">The prompt builder adds the tables and the context for the step. They are not typed here.</p>
               </section>
-              {!prompt.is_global && (
+              {(!prompt.is_global || superAdmin) && (
                 <footer className="prompt-editor-actions">
                   <span>Every save makes a new version. Version {latest} stays as it is.</span>
                   <div>

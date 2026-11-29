@@ -55,9 +55,25 @@ def test_prompt_001_an_unknown_placeholder_is_refused_and_nothing_is_saved(demo,
     assert len(prompts.get_prompt(demo.conn, demo.ben, demo.contoso, copied)["versions"]) == 1
 
 
-def test_a_global_prompt_is_not_changed_from_a_tenant(demo, copied):
-    refused("ACCESS-001", lambda: prompts.save_version(demo.conn, demo.ben, demo.contoso, global_default(demo), "S", "I"),
-            NotFound)
+def test_prompt_002_only_a_super_admin_changes_a_global_prompt(demo, copied):
+    v1 = prompts.get_prompt(demo.conn, demo.ben, demo.contoso, global_default(demo))["versions"][0]
+    refused("PROMPT-002", lambda: prompts.save_version(demo.conn, demo.ben, demo.contoso, global_default(demo), "S",
+                                                         v1["instruction_prompt"]))
+    refused("PROMPT-002", lambda: prompts.set_default(demo.conn, demo.cara, demo.contoso, global_default(demo), True))
+    demo.conn.execute("DELETE FROM security.tenant_lock WHERE tenant_id = %s", (demo.contoso,))  # Ben's lock ends
+    demo.lock(demo.contoso, demo.sam)
+    number = prompts.save_version(demo.conn, demo.sam, demo.contoso, global_default(demo), "Be brief.", v1["instruction_prompt"])
+    assert number == v1["prompt_version_number"] + 1
+
+
+def test_a_super_admin_moves_the_global_default_and_the_old_one_stops_being_it(demo):
+    other = demo.conn.execute("""INSERT INTO application.prompt (project_workflow, workflow_execution_mode, prompt_name)
+                                 VALUES (%s, %s, 'Enrichment, short') RETURNING prompt_id""", (STEP, MODE)).fetchone()[0]
+    old = global_default(demo)
+    prompts.set_default(demo.conn, demo.sam, demo.contoso, other, True)
+    assert global_default(demo) == other and old != other
+    unknown = demo.conn.execute("SELECT max(prompt_id) + 1 FROM application.prompt").fetchone()[0]
+    refused("ACCESS-001", lambda: prompts.set_default(demo.conn, demo.sam, demo.contoso, unknown, True), NotFound)
 
 
 def test_only_a_tenant_admin_sets_the_default_and_runs_then_use_it_until_it_is_taken_back(demo, copied):
