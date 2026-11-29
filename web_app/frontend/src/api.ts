@@ -3,7 +3,8 @@
 //
 // Sign-in: on Databricks, the Databricks Apps proxy adds the signed-in person's email to every request
 // (X-Forwarded-Email). Locally there is no proxy, so the page adds that header itself with the demo user picked in
-// the "Signed in as" picker. Only the local dev build does this (import.meta.env.DEV); the built page never does.
+// the "Signed in as" picker, Sam (Super Admin) until another is picked (Nov 29, Maaz: he tests as a Super Admin, so
+// Tenant Access shows too). Only the local dev build does this (import.meta.env.DEV); the built page never does.
 
 export const DEMO_USERS = [
   { email: "asha@demo.local", label: "Asha (Viewer)" },
@@ -13,10 +14,10 @@ export const DEMO_USERS = [
 ];
 
 export const IS_LOCAL = import.meta.env.DEV;
-const DEMO_USER_KEY = "gds.demoUser";
+const DEMO_USER_KEY = "gds.demoUser.v2"; // a new key, so a browser that saved Ben before starts as Sam
 
 export function demoUser(): string {
-  return localStorage.getItem(DEMO_USER_KEY) ?? DEMO_USERS[1].email;
+  return localStorage.getItem(DEMO_USER_KEY) ?? DEMO_USERS[3].email;
 }
 
 export function setDemoUser(email: string) {
