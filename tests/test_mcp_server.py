@@ -14,6 +14,7 @@ import pytest
 from starlette.testclient import TestClient
 
 import mcp_server.app as mcp_app
+from core import change_sets
 from tests_helpers import apply_scope_draft, check_scope_draft, make_scope_draft
 from core.tenant_lock import take_lock
 
@@ -267,6 +268,16 @@ def test_review_and_apply_a_change_set_through_the_tools(mcp):
     assert (applied["applied"], applied["project_version"]) == (True, 3)
 
 
-def test_metadata_change_sets_are_not_built_yet(mcp):
-    is_error, text = result(mcp.call("get_change_set", {"kind": "metadata", "change_set_id": 1}))
-    assert is_error and "Only kind" in text
+def test_a_metadata_change_set_is_checked_and_applied_through_the_same_tools(mcp):
+    column = {"tenant_code": "ACME", "system_code": "SAP_ERP", "connection_code": "sap_erp", "object_schema": "sap",
+              "object_name": "VBAK", "attribute_name": "VBELN", "attribute_description": "The sales document number."}
+    change_set_id = change_sets.make_draft(mcp.conn, mcp.ben, mcp.acme, {"attribute": [column]}, "Describe VBELN")
+    is_error, answer = result(mcp.call("get_change_set", {"kind": "metadata", "change_set_id": change_set_id}))
+    assert not is_error and (answer["metadata_change_set_id"], answer["counts"]["attribute"]["changed"]) == (change_set_id, 1)
+    is_error, answer = result(mcp.call("validate_change_set", {"kind": "metadata", "change_set_id": change_set_id}))
+    assert (answer["can_apply"], answer["problems"]) == (True, [])
+    version = mcp.conn.execute("SELECT tenant_metadata_version FROM core.tenant WHERE tenant_id = %s", (mcp.acme,)).fetchone()[0]
+    is_error, answer = result(mcp.call("apply_change_set", {"kind": "metadata", "change_set_id": change_set_id}))
+    assert (answer["applied"], answer["tenant_metadata_version"]) == (True, version + 1)
+    is_error, text = result(mcp.call("get_change_set", {"kind": "catalog", "change_set_id": change_set_id}))
+    assert is_error and "project" in text and "metadata" in text

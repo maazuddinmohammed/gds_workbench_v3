@@ -186,6 +186,25 @@ def list_change_sets(conn, principal_id, tenant_id, project_id=None, status=None
         return cur.fetchall()
 
 
+def list_metadata_change_sets(conn, principal_id, tenant_id, status=None, limit=None, via_mcp=False):
+    """The tenant's metadata change sets, newest first, optionally of one status."""
+    require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            f"""SELECT cs.metadata_change_set_id, cs.metadata_change_set_title, cs.metadata_change_set_status,
+                       cs.metadata_change_set_source, cs.base_metadata_version, t.tenant_metadata_version,
+                       c.principal_display_name AS created_by_display_name, cs.created_time,
+                       d.principal_display_name AS decided_by_display_name, cs.decided_time
+                  FROM application.metadata_change_set AS cs JOIN core.tenant AS t USING (tenant_id)
+                  JOIN security.principal AS c ON c.principal_id = cs.created_by_principal_id
+                  LEFT JOIN security.principal AS d ON d.principal_id = cs.decided_by_principal_id
+                 WHERE cs.tenant_id = %(t)s AND (%(s)s::text IS NULL OR cs.metadata_change_set_status = %(s)s)
+                 ORDER BY cs.metadata_change_set_id DESC {'LIMIT %(n)s' if limit else ''}""",
+            {"t": tenant_id, "s": status, "n": limit},
+        )
+        return cur.fetchall()
+
+
 def apply(conn, principal_id, change_set_id, via_mcp=False, kind="project"):
     """Apply: save the whole draft, or nothing. Returns the problems that stopped it; empty means applied.
 
