@@ -10,6 +10,7 @@ main a { cursor: pointer; }
 :is(.table-scroll, .ledger-grid) > table > tbody > tr > td { white-space: normal; overflow-wrap: break-word; }
 .workflow-table-scroll.ledger-grid > table > * > tr > :is(th, td) { width: auto; }
 .scope-ledger .scope-object-name strong { max-width: none; overflow-wrap: break-word; }
+.profile-evidence-name { overflow-wrap: normal; word-break: normal; }
 .atlas-changesets .projects-table-scroll :is(th, td):first-child { width: auto; }
 /* Every table heading: each word starts with a capital (Nov 29, Maaz: "Customer Name", not "CustomerName"). Important,
    because v2.css sets the headings' case in many page rules. */
