@@ -86,6 +86,9 @@ const PART_WORDS: Record<string, string> = {
   project: "Project", project_input_scope: "Scope tables", project_config: "Project settings", context_group: "Context groups", context_record: "Context",
   object_enrichment: "Table enrichment", attribute_enrichment: "Column enrichment", attribute_profile: "Column profiles",
   analysis_result: "Relationships", subject_area: "Subject areas", subject_area_table: "Tables of subject areas",
+  object: "Tables", attribute: "Columns", ingestion_object_mapping: "Table lineage", ingestion_attribute_mapping: "Column lineage",
+  copy_group: "Copy groups", copy: "Copies", member_group: "Member groups", member: "Members", process_group: "Process groups",
+  process: "Processes",
 };
 const MODEL_WORDS: Record<string, string> = {
   entity: "entities", attribute: "attributes", entity_source: "entity sources", attribute_source: "attribute sources", link: "links",
