@@ -51,12 +51,17 @@ export function Topbar({ ctx, menuOpen, onMenu }: { ctx: Ctx; menuOpen: boolean;
 }
 
 const NAV = [
+  ["home", "Home", "Home", "home"],
   ["projects", "Projects", "Projects", "projects"],
   ["change-sets", "Change Sets", "Changes", "changes"],
   ["prompts", "Prompts", "Prompts", "prompts"],
 ] as const;
 
 export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: string; collapsed: boolean; onToggle: () => void }) {
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    api<unknown[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/change-sets?status=draft`).then((l) => setWaiting(l.length)).catch(ctx.showError);
+  }, [ctx.tenant.tenant_id, page, ctx.project?.project_version]);
   return (
     <aside className="sidebar" aria-label="Workspace navigation" data-collapsed={collapsed}>
       <div className="sidebar-header">
@@ -71,6 +76,7 @@ export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: st
              className={`nav-item${page === key || page === key.replace(/s$/, "") ? " is-active active" : ""}`}>
             <Icon name={icon} />
             <span className="nav-item-label">{label}</span>
+            {key === "change-sets" && waiting > 0 && <span className="atlas-nav-count" title={`${waiting} drafts waiting for review`}>{waiting}</span>}
           </a>
         ))}
       </nav>
@@ -195,6 +201,18 @@ function LockControl({ ctx, onClick }: { ctx: Ctx; onClick: () => void }) {
 
 // The tenant lock panel: take it, start your time over, release your own, or end someone else's (ACCESS-003).
 export function LockDialog({ ctx, onLock, onClose }: { ctx: Ctx; onLock: (lock: Lock | null) => void; onClose: () => void }) {
+  return (
+    <div className="dialog-scrim" role="presentation" onClick={onClose}>
+      <div className="tenant-lock-dialog" role="dialog" aria-modal="true" aria-label="Manage Tenant Lock" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" type="button" aria-label="Close Tenant Lock" onClick={onClose}>×</button>
+        <LockFocus ctx={ctx} onLock={onLock} />
+      </div>
+    </div>
+  );
+}
+
+/** The tenant lock: who holds it, until when and why, and the actions this person may take. Home shows it too. */
+export function LockFocus({ ctx, onLock }: { ctx: Ctx; onLock: (lock: Lock | null) => void }) {
   const [confirm, setConfirm] = useState(false);
   const lock = ctx.lock;
   const mine = lock?.locked_by_principal_id === ctx.user.principal_id;
@@ -266,9 +284,6 @@ export function LockDialog({ ctx, onLock, onClose }: { ctx: Ctx; onLock: (lock: 
   }
 
   return (
-    <div className="dialog-scrim" role="presentation" onClick={onClose}>
-      <div className="tenant-lock-dialog" role="dialog" aria-modal="true" aria-label="Manage Tenant Lock" onClick={(e) => e.stopPropagation()}>
-        <button className="panel-close" type="button" aria-label="Close Tenant Lock" onClick={onClose}>×</button>
         <section className="tenant-lock-focus" aria-labelledby="tenant-lock-heading">
           <header className="lock-heading">
             <div>
@@ -297,8 +312,6 @@ export function LockDialog({ ctx, onLock, onClose }: { ctx: Ctx; onLock: (lock: 
           </div>
           <div className="lock-actions">{actions}</div>
         </section>
-      </div>
-    </div>
   );
 }
 

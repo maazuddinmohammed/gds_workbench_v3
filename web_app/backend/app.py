@@ -113,6 +113,11 @@ def tables(
     )
 
 
+@app.get("/api/tenants/{tenant_id}/systems")
+def systems(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
+    return catalog.list_systems(conn, user.principal_id, tenant_id)
+
+
 @app.get("/api/tenants/{tenant_id}/projects")
 def tenant_projects(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return projects.list_projects(conn, user.principal_id, tenant_id)

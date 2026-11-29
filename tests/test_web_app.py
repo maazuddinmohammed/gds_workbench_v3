@@ -56,6 +56,7 @@ ROUTES = [
     ("GET", "/api/me", None, "me"),
     ("GET", "/api/tenants/{tenant_id}/tables", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/projects", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/systems", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/lock", None, "read"),
     ("POST", "/api/tenants/{tenant_id}/lock", {}, "change"),
     ("DELETE", "/api/tenants/{tenant_id}/lock", None, "change"),

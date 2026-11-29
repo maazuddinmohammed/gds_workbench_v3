@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
 import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
+import { HomePage } from "./HomePage";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
 import { ReviewPage } from "./Review";
 import { NotesPage } from "./NotesPage";
@@ -21,6 +22,7 @@ export type Ctx = {
   projectId: number | null;
   inProject: boolean;
   lock: Lock | null;
+  setLock: (lock: Lock | null) => void; // after a lock action, so every page sees it
   canChange: boolean;
   go: (hash: string) => void;
   refresh: () => void; // read the project again, after an Apply
@@ -28,9 +30,9 @@ export type Ctx = {
 };
 
 function useHash() {
-  const [hash, setHash] = useState(window.location.hash || "#/overview");
+  const [hash, setHash] = useState(window.location.hash || "#/home");
   useEffect(() => {
-    const changed = () => setHash(window.location.hash || "#/overview");
+    const changed = () => setHash(window.location.hash || "#/home");
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
   }, []);
@@ -90,8 +92,8 @@ export function App() {
   const tenant = tenants.find((t) => t.tenant_id === tenantId);
   if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
   if (page === "entry")
-    return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/projects"; }} />;
-  const inProject = !["projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
+    return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
+  const inProject = !["home", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
   const ctx: Ctx = {
     user,
     tenant,
@@ -99,6 +101,7 @@ export function App() {
     projectId,
     inProject,
     lock,
+    setLock,
     canChange: tenant.permissions.includes("CHANGE"),
     go: (hash) => (window.location.hash = hash),
     refresh: () => setSaved((n) => n + 1),
@@ -107,6 +110,7 @@ export function App() {
   const current = page === "step" ? `step/${args[0]}` : page;
   const pages = (
     <>
+      {page === "home" && <HomePage ctx={ctx} projects={projects} />}
       {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}
