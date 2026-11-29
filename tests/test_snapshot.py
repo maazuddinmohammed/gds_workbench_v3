@@ -55,7 +55,9 @@ def test_a_push_loads_every_line_into_one_change_set_that_reviews_like_any_other
     assert snapshot.next_upload(d.conn, d.ben, change_set_id) == 1
     summary = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
     assert summary["project_change_set_status"] == "draft"
-    assert summary["counts"] == {"project_input_scope": {"added": 1, "changed": 0, "switched_off": 0, "unchanged": 1}}
+    same = {"added": 0, "changed": 0, "switched_off": 0, "unchanged": 1}
+    assert summary["counts"] == {"project": same, "project_config": same,
+                                 "project_input_scope": {"added": 1, "changed": 0, "switched_off": 0, "unchanged": 1}}
     assert snapshot.next_upload(d.conn, d.ben, change_set_id) == 2
     assert change_sets.apply(d.conn, d.ben, change_set_id) == []
 
@@ -75,4 +77,28 @@ def test_a_line_that_is_not_json_stops_the_load_and_names_the_line(d):
     found["scope.jsonl"] += "{not json\n"
     change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Broken")
     with pytest.raises(ValueError, match="scope.jsonl line 2"):
+        snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
+
+
+def test_settings_jsonl_holds_the_project_and_its_settings_each_line_naming_its_part(d):
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    lines = [json.loads(line) for line in found["settings.jsonl"].splitlines()]
+    assert [(line["part"], line.get("project_name")) for line in lines] == [("project", "Sales"), ("project_config", None)]
+    assert "`project_config` (" in found["README.md"]
+    lines[1]["sample_size"] = 7
+    found["settings.jsonl"] = "".join(json.dumps(line) + "\n" for line in lines)
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Seven samples")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
+    assert counts["project_config"]["changed"] == 1 and counts["project"]["unchanged"] == 1
+    assert change_sets.apply(d.conn, d.ben, change_set_id) == []
+    assert change_sets.read_records(d.conn, d.ben, d.sales, "project_config")[0]["sample_size"] == 7
+
+
+def test_a_line_of_a_file_of_several_parts_must_name_one_of_them(d):
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    found["settings.jsonl"] += json.dumps({"part": "project_input_scope"}) + "\n"
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Wrong part")
+    with pytest.raises(ValueError, match="settings.jsonl line 3"):
         snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
