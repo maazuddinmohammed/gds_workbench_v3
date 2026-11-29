@@ -1,0 +1,2 @@
+# startup.sh runs on App Service (Linux): keep LF line endings, also in a clone on Windows.
+*.sh text eol=lf

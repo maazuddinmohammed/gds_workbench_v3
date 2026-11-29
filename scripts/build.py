@@ -81,9 +81,10 @@ def build_web(dist=DIST):
     A folder, not a zip: the Databricks App takes a folder uploaded to the workspace (docs/design.md).
     """
     frontend = ROOT / "web_app" / "frontend"
+    npm = shutil.which("npm")  # the full path, so Windows finds npm.cmd too
     if not (frontend / "node_modules").exists():
-        subprocess.run(["npm", "ci"], cwd=frontend, check=True)
-    subprocess.run(["npm", "run", "build"], cwd=frontend, check=True, capture_output=True)
+        subprocess.run([npm, "ci"], cwd=frontend, check=True)
+    subprocess.run([npm, "run", "build"], cwd=frontend, check=True, capture_output=True)
     target = dist / "web"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
