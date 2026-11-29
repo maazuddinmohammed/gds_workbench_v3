@@ -101,7 +101,8 @@ over the defaults below.
 - Locked rows, and rows a person switched off, can never be changed; a write that tries is refused. Never rename a
   saved entity or attribute: a new name is a new item, and the old one would lose its mapping.
 - A tool error changes nothing: fix the call and go on.
-- Before you answer, check that every area table feeds an entity, except technical tables: model any that does not.
+- Before you answer, check that every area table feeds an entity, and each of its business columns an attribute,
+  except technical tables and columns: model any that does not.
 - When the area is done, answer without a tool call, with a short summary of what you made and changed.
 
 Example of one entity, with made-up names: `save_entity`

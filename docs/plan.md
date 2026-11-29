@@ -48,9 +48,9 @@ Not tried yet: anything on Azure or Databricks (the deploy, storage links, Found
 10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
    relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
    Real samples, or none, give a truer test.
-11. For Maaz to decide: an earlier area made User as a parent with only its keys, and User's own area then added
-   only 21 of its 97 columns, so Silver columns are 89%. Widening the Silver prompt's check (Nov 29: "every area
-   table feeds an entity") to "and each of its business columns feeds an attribute" may fix it.
+11. Not tried yet (Nov 29, Maaz: add it, no rerun): the Silver prompt's check now also asks that each business
+   column of an area table feeds an attribute. On the last Luna run, User, made as a keys-only parent by an earlier
+   area, got only 21 of its 97 columns from its own area (Silver columns 89%).
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 
