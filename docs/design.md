@@ -69,11 +69,11 @@ The full design page from the planning thread has more detail; this file is the 
 
 ## Operations and MCP tools (Nov 21, Maaz)
 
-- The full list of operations, 37 web routes and 20 MCP tools in six groups, was agreed on Nov 28 (Maaz):
-  `design/operations/README.md`. Creating a project is web only and saved directly. The web review page also lists a
+- The full list of operations, 37 web routes and 20 MCP tools in six groups, was agreed on Nov 28 (Maaz). Creating a project is web only and saved directly. The web review page also lists a
   change set's changes, through the same `core/` function as `list_change_set_changes`.
 
-The operations and the exact input and output of every MCP tool are in `design/operations/`. What was decided:
+The operations tables (`design/operations/`, Nov 21 to 28) were removed on Nov 29 (Maaz): the code and each MCP
+tool's own description say the same. What was decided:
 
 - **20 MCP tools in three groups**: 7 for tenants, projects and the tenant lock, 10 for snapshots and change sets, 3 for
   Databricks. v2 had about 45.
@@ -185,8 +185,8 @@ The operations and the exact input and output of every MCP tool are in `design/o
   page sends `X-Forwarded-Email` itself only in the local dev build, from the "Signed in as" picker; the built page
   never does. The layout for many pages gets its own design step before the second page.
 
-- How we plan and build (Nov 21, Maaz): each workflow gets an Operations table in its own file under
-  `design/operations/` before it is built, reviewed by Maaz; then it is built vertically (rules, `core/`, web route and
+- How we plan and build (Nov 21, Maaz): each workflow gets an Operations table before it is built, reviewed by
+  Maaz; then it is built vertically (rules, `core/`, web route and
   MCP tool together). Shared code is pulled out when a pattern repeats, not designed ahead.
 
 ## Local testing
@@ -632,7 +632,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   the fields that appear (`FIELDS` in `core/prompts.py`), so the prompt texts stay short.
 - **A Run fails** when no item was answered. A Run whose answers change nothing completes with no draft.
 - **Tests use real answers** saved from a model on the demo data (`tests/answers/`), as decided on Nov 28.
-- Added route: `GET /api/projects/{p}/runs`, the latest Runs of a project (`design/operations/runs.md`).
+- Added route: `GET /api/projects/{p}/runs`, the latest Runs of a project.
 
 ## Web app layout (Nov 28; decided by Claude overnight, for Maaz to check)
 

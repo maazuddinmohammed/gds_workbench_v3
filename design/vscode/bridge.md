@@ -1,7 +1,7 @@
 # Bridge: the snapshot folder
 
 What the AI in VS Code pulls, reads, edits and pushes: one folder of files for a project, or for a tenant's metadata.
-How pull and push move the files is in `docs/design.md` ("Bridge") and `design/operations/change-sets.md`.
+How pull and push move the files is in `docs/design.md` ("Bridge").
 
 ## Flow
 

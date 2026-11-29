@@ -1,5 +1,5 @@
 """Snapshots and pushes: the files the Bridge moves between VS Code and the server, for a project or for a tenant's
-catalog (design/operations/change-sets.md, design/vscode/bridge.md).
+catalog (design/vscode/bridge.md).
 
 A snapshot is a zip: `gds.json` (the kind, tenant, project, version and snapshot id, sent back with a push),
 `README.md` (the rules and the shape of each file, for the AI), `.rows` files to read (facts the AI cannot change, in

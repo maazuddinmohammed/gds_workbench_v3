@@ -13,7 +13,7 @@ changes then roll that transaction back; Apply keeps it when no problem blocks i
 draft, and Apply can never save something the review did not show.
 
 Nothing is ever deleted: a record with `"is_active": false` switches its row off. A record that leaves a field out
-keeps the saved value. Problems are never stored; they are worked out fresh each time (design/operations/change-sets.md).
+keeps the saved value. Problems are never stored; they are worked out fresh each time.
 """
 
 from dataclasses import dataclass

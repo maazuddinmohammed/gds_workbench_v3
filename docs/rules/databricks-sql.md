@@ -1,7 +1,6 @@
 # Rules: Databricks SQL
 
-The rules for `execute_databricks_sql`, the MCP tool that runs a person's own read-only SQL on Databricks
-([design/operations/databricks.md](../../design/operations/databricks.md), X3). The tool also needs SQL access in the
+The rules for `execute_databricks_sql`, the MCP tool that runs a person's own read-only SQL on Databricks. The tool also needs SQL access in the
 tenant ([ACCESS-010](access.md)). Rules 001 to 003 are checked with `sqlglot` before anything is sent to Databricks.
 How rules are written: [rules.md](../rules.md).
 

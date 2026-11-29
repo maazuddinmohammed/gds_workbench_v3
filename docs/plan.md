@@ -126,12 +126,11 @@ uv run scripts/db_install.py                                                    
     - [x] 4a4c add and remove, review the draft, Apply or Reject
   - [x] 4b MCP server with one tool (4b1 find a user by object ID, 4b2 server and tool, 4b3 run locally)
   - [x] 4c Bridge: pull, check, push for scope, through the MCP tools and Azure storage, with the helper script
-    (Terminal Bridge) first; the Extension Bridge after. Design decided Nov 21 (`design.md`, "Bridge"); the tools
-    are in `design/operations/` and the five small steps are listed under "Next".
+    (Terminal Bridge) first; the Extension Bridge after. Design decided Nov 21 (`design.md`, "Bridge").
   - [x] 4d Local Workbench: one HTML page, view only, showing the pulled project and the problems from the last load
 - [ ] **5. Build and deploy by hand**: `scripts/build.py web|mcp|plugin|bridge` writes zips to `dist/`;
   `scripts/db_install.py` sets up Azure Postgres. Maaz uploads them and checks the web app's `/health` and the MCP server's `/health/live` and `/health/ready`.
-- [x] **Operations tables (4-ops)** (Nov 21, Maaz) (`design/operations/`): what each operation does, who calls it
+- [x] **Operations tables (4-ops)** (Nov 21, Maaz; removed Nov 29 once built): what each operation does, who calls it
   (web, MCP), its `core/` function, permission and rules, and the full list of 20 MCP tools with their exact input
   and output, gone over with Maaz. Each web page and workflow step that is not built yet gets its own operations
   file, with its web routes, before it is built.

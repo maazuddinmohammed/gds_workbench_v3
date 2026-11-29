@@ -136,7 +136,7 @@ ROW_COUNTS = {
 def get_project_detail(conn, principal_id, project_id, via_mcp=False):
     """One project: its version, whether it is locked, its settings and how many active rows each part has.
 
-    Left out: the default AI settings, which only Runs in the web app use (design/operations/shared.md).
+    Left out: the default AI settings, which only Runs in the web app use.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
