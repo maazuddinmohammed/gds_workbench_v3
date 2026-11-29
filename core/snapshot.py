@@ -2,10 +2,11 @@
 (design/operations/change-sets.md, design/vscode/bridge.md). Step 4c builds the scope part first.
 
 A snapshot is a zip: `gds.json` (the kind, tenant, project, version and snapshot id, sent back with a push),
-`README.md` (the rules and the shape of each file, for the AI) and one `.jsonl` file per part, one record per line,
-switched-off rows included. So far that is `scope.jsonl`. A push sends a zip of the same shape back; loading it
-replaces the change set's records with every line it holds. A missing line, field or file changes nothing, and a
-push never deletes: `"is_active": false` switches a row off.
+`README.md` (the rules and the shape of each file, for the AI) and `.jsonl` files, one record per line, switched-off
+rows included. A file holds one part, or several: then each line names its part in `"part"` (design/vscode/bridge.md).
+So far: `settings.jsonl` and `scope.jsonl`; the other files come file by file. A push sends a zip of the same shape
+back; loading it replaces the change set's records with every line it holds. A missing line, field or file changes
+nothing, and a push never deletes: `"is_active": false` switches a row off.
 """
 
 import io
@@ -19,7 +20,8 @@ from core.access import CHANGE, READ, require
 from core.parts import PARTS
 from core.problems import NotFound, Refused
 
-FILES = {"scope.jsonl": "project_input_scope"}  # file -> part; more parts come file by file
+# Each file and the parts its lines hold, in order. A file of one part has lines without "part".
+FILES = {"settings.jsonl": ("project", "project_config"), "scope.jsonl": ("project_input_scope",)}
 
 README = """# {project_name} ({tenant_code}), version {project_version}
 
@@ -45,12 +47,19 @@ def create(conn, principal_id, project_id, via_mcp=False):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("gds.json", json.dumps(meta, indent=1))
-        files = "\n".join(f"- `{name}`: {', '.join(PARTS[part].fields)}" for name, part in FILES.items())
-        z.writestr("README.md", README.format(files=files, **meta))
-        for name, part in FILES.items():
-            records = change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)
-            z.writestr(name, "".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in records))
+        z.writestr("README.md", README.format(files="\n".join(_shape(name, parts) for name, parts in FILES.items()), **meta))
+        for name, parts in FILES.items():
+            lines = [({"part": part} if len(parts) > 1 else {}) | record for part in parts
+                     for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
+            z.writestr(name, "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in lines))
     return snapshot_id, project["project_version"], buffer.getvalue()
+
+
+def _shape(name, parts):
+    """The README line for one file: its parts and their fields."""
+    if len(parts) == 1:
+        return f"- `{name}`: {', '.join(PARTS[parts[0]].fields)}"
+    return f"- `{name}`, each line with its \"part\": " + "; ".join(f"`{p}` ({', '.join(PARTS[p].fields)})" for p in parts)
 
 
 def start(conn, principal_id, project_id, title, via_mcp=False):
@@ -94,7 +103,7 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
             raise Refused("CHANGE-SET-002", f"These files were taken at version {meta.get('project_version')}, but the "
                                             f"project is now at {row['project_version']}. Pull again and redo the "
                                             "changes on top.")
-        for name, part in FILES.items():
+        for name, parts in FILES.items():
             if name not in z.namelist():
                 continue
             for line_number, line in enumerate(z.read(name).decode("utf-8").splitlines(), 1):
@@ -106,6 +115,9 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                     raise ValueError(f"{name} line {line_number} is not JSON: {error}") from None
                 if not isinstance(record, dict):
                     raise ValueError(f"{name} line {line_number} is not one record")
+                part = record.pop("part", None) if len(parts) > 1 else parts[0]
+                if part not in parts:
+                    raise ValueError(f"{name} line {line_number}: \"part\" is one of {', '.join(parts)}")
                 documents.setdefault(part, []).append(record)
     if documents:
         change_sets.well_formed(documents)

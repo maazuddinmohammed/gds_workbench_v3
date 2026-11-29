@@ -37,7 +37,7 @@ ACME-Sales/
 ├── README.md                   the rules, for the AI
 ├── _overview.rows              every table and subject area, one line each
 ├── _link-columns.rows          every table's key columns
-├── settings.jsonl              project settings
+├── settings.jsonl              the project's name and description, and its settings
 ├── scope.jsonl                 the tables in scope
 ├── subject-areas.jsonl         subject areas and their tables
 ├── relationships.jsonl         relationships between tables, one file for the project
@@ -125,3 +125,5 @@ linked to its file and line, as the files are on disk.
 - The exact fields of each overview, and the README text (written by the server from the part definitions in `core/`).
 - How the Local Workbench reaches the folder.
 - Step 4c builds the scope part first: `gds.json`, `README.md`, `scope.jsonl` and the metadata snapshot.
+- Built so far (Nov 29): `settings.jsonl` (parts `project` and `project_config`) and `scope.jsonl`. A file of several
+  parts names each line's part in `"part"`; a file of one part does not.
