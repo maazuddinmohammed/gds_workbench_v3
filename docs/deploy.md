@@ -53,13 +53,10 @@ Some files only, for example new starter prompts after a prompt change: `uv run 
 name the files, `uv run scripts/db_install.py 02_agent_provider_model.sql`. Seed files and prompts are safe to run
 again; install files are not (they make tables).
 
-The seed lists five AI models. On Databricks only the two Foundry OpenAI models can be called, `gpt-6.1-sol` and
-`gpt-6-luna` (v2's deployment names). To keep the others out of the Run dialog:
-
-```sql
-UPDATE reference.agent_model SET is_active = false, updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
- WHERE agent_provider_id <> (SELECT agent_provider_id FROM reference.agent_provider WHERE agent_provider_code = 'foundry_openai');
-```
+The seed lists five AI models. A deployment calls only the two Foundry OpenAI models, `gpt-6.2-sol` and
+`gpt-6-luna`, which must be the Foundry deployment names exactly. A full install switches off the other three (Claude
+on Foundry and the two OpenAI API models, which are for testing on your computer), so the Run dialog shows only Sol
+and Luna.
 
 ## 2. MCP server (App Service)
 
@@ -68,7 +65,6 @@ What to change:
 | Where | Change |
 |---|---|
 | The Key Vault secret behind `GDS_DATABASE_DSN` (or the setting itself, if it holds the DSN) | `dbname=` the new database. The rest stays, login `gds_mcp_runtime` |
-| Storage account, **Lifecycle management** | Add the prefixes `pull/` and `push/` to the rule that deletes old snapshots. v2's rule covers `metadata/` and `project/`, which v3 does not use |
 
 Everything else stays as v2 set it: Startup Command `startup.sh`, Python 3.14, `SCM_DO_BUILD_DURING_DEPLOYMENT=1`,
 App Service sign-in and its excluded paths, the identity and its storage roles. The settings v3 reads are v2's, with
@@ -161,4 +157,13 @@ not touched.
   Key Vault, its value is the name of a setting that holds the secret: add a setting of that name on App Service (a
   Key Vault reference) and, for the web app, an `env` line in `web_app/app.yaml`.
 - Storage links from Azure, Foundry from the Databricks App, sign-in from the extension and from Copilot.
+- Foundry: v3 has only called the OpenAI API. Microsoft's documentation says Foundry supports what it uses (the
+  Responses API for both models, a strict JSON schema, chaining calls with `previous_response_id`), but v2 sent
+  `store=false`. If the Silver or Gold model Run fails on its second call, stored responses are off on the Foundry
+  resource, and the tool loop must carry its own history instead.
 - Windows.
+
+## Later
+
+- Storage cleanup, with the extracts (Nov 29, Maaz): v3 saves pulls and pushes under `pull/` and `push/`, which v2's
+  rule that deletes old snapshots does not cover (it covers `metadata/` and `project/`). Add the two prefixes then.

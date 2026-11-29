@@ -69,8 +69,12 @@ def test_db_install_fills_an_empty_database_refuses_a_second_time_and_runs_chose
         with psycopg.connect(dsn) as conn:
             zones = {row[0] for row in conn.execute("SELECT lower(btrim(zone_code)) FROM reference.zone")}
             users = conn.execute("SELECT count(*) FROM security.principal").fetchone()[0]
+            providers = {row[0] for row in conn.execute("""SELECT p.agent_provider_code FROM reference.agent_model AS m
+                                                         JOIN reference.agent_provider AS p USING (agent_provider_id)
+                                                        WHERE m.is_active""")}
         assert zones == {"source", "bronze", "silver", "gold"}  # seed ran
         assert users == 0  # no demo data
+        assert providers == {"foundry_openai"}  # the test models are switched off
 
         with pytest.raises(psycopg.errors.RaiseException, match="Not a clean database"):
             db_install.main([])
