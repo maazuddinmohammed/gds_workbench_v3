@@ -122,7 +122,6 @@ linked to its file and line, as the files are on disk.
 
 ## Decided when we build it
 
-- The exact fields of each overview, and the README text (written by the server from the part definitions in `core/`).
 - How the Local Workbench reaches the folder.
 - Step 4c builds the scope part first: `gds.json`, `README.md`, `scope.jsonl` and the metadata snapshot.
 - Built so far (Nov 29): `settings.jsonl` (parts `project` and `project_config`), `scope.jsonl`,
@@ -136,5 +135,10 @@ linked to its file and line, as the files are on disk.
   `.jsonl` starts with a line naming the entity; a `.sql` takes its entity from the folder's files and its file name
   from its own. Which systems a code file covers is not in the folder: a Run sets it. On a push the lines after a
   file's first line take its names, and an empty line (every value null) is skipped. GRDM project 1 pulled and
-  pushed back unchanged: 879 files, 30 parts, no change. A file of several parts names each line's
+  pushed back unchanged: 879 files, 30 parts, no change.
+- The overviews (Nov 29): `_overview.rows` is every active scope table (schema, name, system, rows, columns,
+  definition, subject areas) and then, after a blank line, every subject area (name, definition, table count);
+  `_link-columns.rows` is every column marked natural key, surrogate key or foreign key candidate; each model's
+  `_entities.rows` is every active entity (schema, name, type, load order, attribute count, definition). The README
+  says to read them first, and lists every `.jsonl` file with its parts and fields from `core/parts.py`. A file of several parts names each line's
   part in `"part"`; a file of one part does not. A push stops at a `.jsonl` file the server does not read.
