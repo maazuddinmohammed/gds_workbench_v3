@@ -345,10 +345,15 @@ export function UserMenu({ ctx }: { ctx: Ctx }) {
   );
 }
 
-// Choose a Tenant: the tenants you can open and your role in each. Data lake tenants are left off (Nov 21, Maaz).
+// Choose a Tenant: the tenants you can open and your role in each, with v2's search by name or code, in a box that
+// scrolls when there are many (Nov 29, Maaz). Data lake tenants are left off (Nov 21, Maaz).
 export function EntryPage({ user, tenants, current, onEnter }: { user: User; tenants: Tenant[]; current: number | null; onEnter: (id: number) => void }) {
-  const list = tenants.filter((t) => !t.is_data_lake);
-  const [pick, setPick] = useState(list.find((t) => t.tenant_id === current) ?? list[0]);
+  const all = tenants.filter((t) => !t.is_data_lake);
+  const [search, setSearch] = useState("");
+  const [picked, setPick] = useState(all.find((t) => t.tenant_id === current) ?? all[0]);
+  const term = search.trim().toLowerCase();
+  const list = all.filter((t) => `${t.tenant_name} ${t.tenant_code}`.toLowerCase().includes(term));
+  const pick = list.includes(picked) ? picked : list[0];
   return (
     <div className="entry-shell">
       <header className="entry-topbar">
@@ -366,7 +371,16 @@ export function EntryPage({ user, tenants, current, onEnter }: { user: User; ten
           <p className="eyebrow">Available workspaces</p>
           <h1>Choose a Tenant</h1>
         </section>
-        <section className="tenant-grid" aria-label="Available Tenants">
+        <div className="tenant-search-row">
+          <label className="search-field">
+            <Icon name="search" />
+            <input type="search" aria-label="Search Tenants" placeholder="Search Tenants by name or code" value={search}
+                   autoComplete="off" onChange={(e) => setSearch(e.target.value)} />
+          </label>
+          <span className="result-count">{list.length} available</span>
+        </div>
+        {list.length === 0 ? <div className="empty-state">No Tenants match this search.</div> : (
+        <section className="tenant-grid tenant-grid-box" aria-label="Available Tenants">
           {list.map((t) => (
             <button key={t.tenant_id} className="tenant-card" type="button" aria-pressed={t === pick} onClick={() => setPick(t)}>
               <span className="tenant-code-mark">{t.tenant_code.slice(0, 2)}</span>
@@ -379,6 +393,7 @@ export function EntryPage({ user, tenants, current, onEnter }: { user: User; ten
             </button>
           ))}
         </section>
+        )}
         {pick && (
           <footer className="tenant-entry-footer">
             <div><strong>{pick.tenant_name}</strong><span>{roleName(user, pick)}</span></div>
