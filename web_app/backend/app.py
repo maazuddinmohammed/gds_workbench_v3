@@ -191,7 +191,7 @@ def table_columns(project_id: int, object_schema: str, object_name: str, user=De
 @app.get("/api/projects/{project_id}/records/{part}")
 def records(project_id: int, part: str, user=Depends(signed_in), conn=Depends(database)):
     """The project's saved rows of one part (core/parts.py), as records."""
-    return change_sets.read_records(conn, user.principal_id, project_id, part)
+    return change_sets.read_records(conn, user.principal_id, project_id, part, with_times=True)
 
 
 # --- Change sets (design/operations/change-sets.md). Only project change sets are built so far. -------------------

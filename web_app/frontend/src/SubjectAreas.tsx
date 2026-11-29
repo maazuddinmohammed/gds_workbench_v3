@@ -14,7 +14,7 @@ import {
   lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { whyNoChange } from "./ui";
+import { latest, whyNoChange } from "./ui";
 
 const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
 const Built = ({ built }: { built: boolean }) => (
@@ -86,10 +86,10 @@ export function SubjectAreasView({ ctx, detail, version, bar }: ViewProps) {
       <SelectionBar ctx={ctx} part="subject_area" rows={areas.filter((a) => picked.has(name(a)))} title="subject areas" />
       <section className="workflow-surface">
         {tab === "areas" ? (
-          <Ledger cols={7} scroll="workflow-table-scroll table-scroll ledger-grid subject-area-ledger" empty="No subject areas yet. Run Subject Areas to group the tables."
+          <Ledger cols={8} scroll="workflow-table-scroll table-scroll ledger-grid subject-area-ledger" empty="No subject areas yet. Run Subject Areas to group the tables."
                   head={<>
                     <th><CheckAll keys={list.map(name)} picked={picked} onSet={setPicked} /></th>
-                    <th>Subject area</th><th className="is-numeric">Tables</th><th className="is-numeric">Columns</th><th>Status</th><th>Lock</th>
+                    <th>Subject area</th><th className="is-numeric">Tables</th><th className="is-numeric">Columns</th><th>Status</th><th>Lock</th><th>Updated</th>
                     <th><span className="sr-only">Actions</span></th>
                   </>}>
             {list.map((a) => (
@@ -105,6 +105,7 @@ export function SubjectAreasView({ ctx, detail, version, bar }: ViewProps) {
                 <td className="is-numeric">{tablesOf(a.subject_area_name).reduce((n, t) => n + (cols.get(tableKey(t)) ?? 0), 0)}</td>
                 <td><ActiveBadge active={a.is_active} /></td>
                 <td>{lockWord(a.is_locked)}</td>
+                <td>{latest([a, ...tablesOf(a.subject_area_name)])}</td>
                 <td><QuickButton open={quick === name(a)} label={name(a)} onClick={() => setQuick(quick === name(a) ? null : name(a))} /></td>
               </tr>
             ))}
@@ -160,6 +161,7 @@ function AreaPage({ ctx, area: a, data }: { ctx: Ctx; area: Row; data: ReturnTyp
           <div className="is-definition"><dt>Description</dt><dd>{String(a.subject_area_definition ?? "—")}</dd></div>
           <div><dt>Silver model</dt><dd><Built built={built.silver.length > 0} /></dd></div>
           <div><dt>Gold model</dt><dd><Built built={built.gold.length > 0} /></dd></div>
+          <div><dt>Updated</dt><dd>{latest([a, ...tables])}</dd></div>
         </dl>
       </section>
       <section className="detail-section">

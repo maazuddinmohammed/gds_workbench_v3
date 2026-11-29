@@ -12,7 +12,7 @@ import {
   LockBadge, lockWord, makeDraft, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { whyNoChange } from "./ui";
+import { latest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const LAYER = { operational: { name: "Silver", page: "silver", key: "Silver key" }, dimensional: { name: "Gold", page: "gold", key: "Gold key" } };
@@ -129,10 +129,10 @@ export function modelView(m: M) {
             </Ledger>
           )}
           {tab === "entities" && (
-            <Ledger cols={7} cls="modeled-entity-ledger" label={`${L.name} entities`} empty={`No ${L.name} entities yet. Run the ${L.name} model for a subject area.`}
+            <Ledger cols={8} cls="modeled-entity-ledger" label={`${L.name} entities`} empty={`No ${L.name} entities yet. Run the ${L.name} model for a subject area.`}
                     head={<>
                       <th><CheckAll keys={list.map((e) => name(e))} picked={picked} onSet={setPicked} /></th>
-                      <th>Schema</th><th>Entity name</th><th>Load order</th><th>Status</th><th>Lock</th><th />
+                      <th>Schema</th><th>Entity name</th><th>Load order</th><th>Status</th><th>Lock</th><th>Updated</th><th />
                     </>}>
               {list.map((e) => (
                 <tr key={name(e)}>
@@ -142,6 +142,7 @@ export function modelView(m: M) {
                   <td>{String(e[`${m}_entity_dependency_order`] ?? "—")}</td>
                   <td>{onOff(e.is_active)}</td>
                   <td>{lockWord(e.is_locked)}</td>
+                  <td>{latest([e, ...attrsOf(e)])}</td>
                   <td><QuickButton open={quick === name(e)} label={String(e[`${m}_entity_name`])} onClick={() => setQuick(quick === name(e) ? null : name(e))} /></td>
                 </tr>
               ))}
@@ -207,6 +208,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
           <div><dt>Type</dt><dd>{typeOf(m, e)}</dd></div>
           <div><dt>Natural key</dt><dd>{attrs.filter((a) => a.is_natural_key).map((a) => String(a[`${m}_attribute_name`])).join(", ") || "—"}</dd></div>
           <div><dt>Load order</dt><dd>{String(e[`${m}_entity_dependency_order`] ?? "—")}</dd></div>
+          <div><dt>Updated</dt><dd>{latest([e, ...attrs])}</dd></div>
           <div><dt>Subject areas</dt><dd><ul className="entity-subject-areas">
             {areasOf(e).map((a) => <li key={a}><a href={`#/step/subject-areas/${encodeURIComponent(a)}`} className="subject-area-tag">{a}</a></li>)}
           </ul></dd></div>

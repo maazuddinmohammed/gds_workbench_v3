@@ -7,7 +7,7 @@ import { api } from "./api";
 import type { ChangeSetRow } from "./api";
 import { Icon } from "./icons";
 
-export type BadgeKind = "success" | "warning" | "danger" | "neutral";
+export type BadgeKind = "success" | "warning" | "danger" | "neutral" | "stale";
 
 export const Badge = ({ kind, children }: { kind: BadgeKind; children: React.ReactNode }) => (
   <span className={`status-badge is-${kind}`}>{children}</span>
@@ -23,6 +23,11 @@ export function whyNoChange(ctx: Ctx) {
 }
 
 export const num = (n: number) => n.toLocaleString("en-US");
+
+/** The newest last change among records read with their times (ISO text, so they sort), or "". */
+export const newest = (rows: { updated_time?: unknown }[]) => rows.map((r) => String(r.updated_time ?? "")).sort().at(-1) ?? "";
+/** The same, written as a time, or "—". */
+export const latest = (rows: { updated_time?: unknown }[]) => when(newest(rows) || null) || "—";
 
 export const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";

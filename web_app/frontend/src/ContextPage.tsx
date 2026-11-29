@@ -10,7 +10,7 @@ import {
   ActiveBadge, Check, CheckAll, Commandbar, EditDialog, Facts, FilterClear, FilterInput, FilterSelect, FilterToggle, firstOf,
   Ledger, LockNote, lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
-import { RefreshButton, whyNoChange } from "./ui";
+import { latest, RefreshButton, whyNoChange } from "./ui";
 
 const TYPES = ["source_information", "enrichment_requirement", "analysis_requirement", "subject_area_requirement",
   "operational_model_requirement", "dimensional_model_requirement", "kpi_requirement", "reporting_requirement",
@@ -70,8 +70,8 @@ function ContextGroups({ ctx, groups, notesOf, systems, onRefresh }: {
           <FilterClear onClear={() => setF({ name: "", type: "", system: "", status: "" })} />
         </form>
       </div>
-      <Ledger cols={7} label="Context groups" empty="No context yet. Create a group to start."
-              head={<><th>Context group</th><th>Context type</th><th>Source system</th><th>Context</th><th>Locked</th><th>Status</th><th>Actions</th></>}>
+      <Ledger cols={8} label="Context groups" empty="No context yet. Create a group to start."
+              head={<><th>Context group</th><th>Context type</th><th>Source system</th><th>Context</th><th>Locked</th><th>Status</th><th>Updated</th><th>Actions</th></>}>
         {list.map((x) => {
           const name = String(x.context_group_name), notes = notesOf(name);
           return (
@@ -82,6 +82,7 @@ function ContextGroups({ ctx, groups, notesOf, systems, onRefresh }: {
               <td>{notes.length}</td>
               <td>{notes.filter((n) => n.is_locked).length}</td>
               <td><ActiveBadge active={x.is_active} /></td>
+              <td>{latest([x, ...notes])}</td>
               <td><QuickButton open={quick === name} label={name} onClick={() => setQuick(quick === name ? null : name)} /></td>
             </tr>
           );
@@ -146,10 +147,10 @@ function ContextGroup({ ctx, group: g, notes, systems }: { ctx: Ctx; group: Row;
             <FilterClear onClear={() => setF({ text: "", status: "", lock: "" })} />
           </form>
         </div>
-        <Ledger cols={7} cls="context-records-table" label="Context" empty="No context in this group yet."
+        <Ledger cols={8} cls="context-records-table" label="Context" empty="No context in this group yet."
                 head={<>
                   <th><CheckAll keys={list.map(key)} picked={picked} onSet={setPicked} /></th>
-                  <th>Number</th><th>Context</th><th>Source reference</th><th>Status</th><th>Lock</th><th>Actions</th>
+                  <th>Number</th><th>Context</th><th>Source reference</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
                 </>}>
           {list.map((n) => (
             <tr key={key(n)}>
@@ -159,6 +160,7 @@ function ContextGroup({ ctx, group: g, notes, systems }: { ctx: Ctx; group: Row;
               <td className="context-source-reference">{String(n.context_record_source_reference ?? "")}</td>
               <td>{onOff(n.is_active)}</td>
               <td>{lockWord(n.is_locked)}</td>
+              <td>{latest([n])}</td>
               <td><button className="text-action" type="button" disabled={!!(n.is_locked || why)} onClick={() => setEditing(n)}>Edit</button></td>
             </tr>
           ))}

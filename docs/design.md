@@ -622,6 +622,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   chosen, because the backend takes a list and GRDM has about 90 entities. The page's own checkboxes are for the bulk
   bar only. **Profiling** is the prototype's results ledger and a table's column profiles with its sample values; the
   prototype's Environment and Last profiled columns are left out, because a profile does not store them yet.
+- **Updated, Written and Stale** (Nov 29): records read for a page carry their row's last change
+  (`read_records(with_times=True)`, used by the web app only); a draft never saves it (`well_formed` drops
+  `updated_time`). A code file or validation group is Stale when its entity's mapping changed after it.
+  **Add mapping** starts a new mapping by hand: the entity, the source system, then the editor with the model's
+  sources as its tables.
 - **The pages for features not built yet are the prototype's, read only** (Nov 29): Settings (on the ribbon) shows
   the project's settings, Metadata shows the tenant's catalog as sheets (`core/metadata.py`), and Tenant Access
   (Tenant Admins only, `access.list_members`) shows the people, the catalog lock and the project locks. Saving them

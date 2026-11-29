@@ -9,7 +9,9 @@ import type { Row } from "./Records";
 import { LayerSwitch } from "./Mapping";
 import { EditDialog, Facts, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, QuickButton, QuickView, QvFacts, Tabs } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, whyNoChange } from "./ui";
+import { Badge, latest, newest, whyNoChange } from "./ui";
+
+const State = ({ stale }: { stale: boolean }) => <Badge kind={stale ? "stale" : "success"}>{stale ? "Stale" : "Current"}</Badge>;
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -21,6 +23,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text);
 export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: ViewProps) {
   const entities = useRecords(ctx, `${m}_entity`, version);
   const mappings = useRecords(ctx, `${m}_object_mapping`, version).filter((x) => x.is_active);
+  const lines = useRecords(ctx, `${m}_attribute_mapping`, version);
   const files = useRecords(ctx, `${m}_code`, version).filter((f) => f.is_active);
   const fileSystems = useRecords(ctx, `${m}_code_system`, version).filter((s) => s.is_active);
   const [tab, setTab] = useState<"entities" | "files">("entities");
@@ -30,9 +33,11 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
   const mapsOf = (key: string) => mappings.filter((x) => ent(m, x) === key);
   const filesOf = (key: string) => files.filter((x) => ent(m, x) === key);
   const systemsOf = (file: Row) => fileSystems.filter((s) => fileKey(m, s) === fileKey(m, file)).map((s) => String(s.system_code));
+  // Stale: the entity's mapping changed after the file was written.
+  const stale = (file: Row) => newest([...mapsOf(ent(m, file)), ...lines.filter((l) => ent(m, l) === ent(m, file))]) > newest([file]);
   if (detail) {
     const file = files.find((x) => fileKey(m, x) === detail);
-    return file ? <CodeFile ctx={ctx} m={m} file={file} systems={systemsOf(file)} mappings={mapsOf(ent(m, file))} entities={entities} bar={bar} /> : null;
+    return file ? <CodeFile ctx={ctx} m={m} file={file} systems={systemsOf(file)} mappings={mapsOf(ent(m, file))} entities={entities} bar={bar} stale={stale(file)} /> : null;
   }
   const order = new Map(entities.map((e) => [ent(m, e), Number(e[`${m}_entity_dependency_order`] ?? 1e9)]));
   const targets = [...new Set(mappings.map((x) => ent(m, x)))].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0) || a.localeCompare(b))
@@ -86,7 +91,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
                   <td><strong>{name}</strong></td>
                   <td><span className="code-source-systems"><span className="chip-list">{mapsOf(k).map((x) => <span key={String(x.system_code)}>{String(x.system_code)}</span>)}</span></span></td>
                   <td><span className="code-mapping-count"><strong>{mapsOf(k).length}</strong><span>{mapsOf(k).length === 1 ? "mapping" : "mappings"}</span></span></td>
-                  <td>{fs.length ? <span className="code-artifact-cell"><Badge kind="success">Written</Badge><small>{fs.length} {fs.length === 1 ? "file" : "files"}</small></span> : <Badge kind="neutral">No file</Badge>}</td>
+                  <td>{fs.length ? <span className="code-artifact-cell"><State stale={fs.some(stale)} /><small>{fs.length} {fs.length === 1 ? "file" : "files"} · {latest(fs)}</small></span> : <Badge kind="neutral">No file</Badge>}</td>
                   <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}>{String(x[`${m}_file_name`])}</a>)
                     : <span className="unavailable-action">Not written yet</span>}</td>
                   <td>
@@ -100,13 +105,14 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
             })}
           </Ledger>
         ) : (
-          <Ledger cols={5} scroll="workflow-table-scroll code-generation-table-scroll ledger-grid" empty="No SQL file yet."
-                  head={<><th>File</th><th>Source systems</th><th>State</th><th>Size</th><th>Actions</th></>}>
+          <Ledger cols={6} scroll="workflow-table-scroll code-generation-table-scroll ledger-grid" empty="No SQL file yet."
+                  head={<><th>File</th><th>Source systems</th><th>State</th><th>Written</th><th>Size</th><th>Actions</th></>}>
             {files.map((x) => (
               <tr key={fileKey(m, x)}>
                 <td><a className="text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}><strong>{String(x[`${m}_file_name`])}</strong></a></td>
                 <td>{systemsOf(x).join(", ")}</td>
-                <td><Badge kind="success">Written</Badge></td>
+                <td><State stale={stale(x)} /></td>
+                <td>{latest([x])}</td>
                 <td>{String(x[`${m}_code_text`] ?? "").length} bytes</td>
                 <td><QuickButton open={quick === fileKey(m, x)} label={String(x[`${m}_file_name`])} onClick={() => setQuick(quick === fileKey(m, x) ? null : fileKey(m, x))} /></td>
               </tr>
@@ -116,7 +122,8 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
       </section>
       {q && (
         <QuickView title={String(q[`${m}_file_name`])} sub={ent(m, q)} href={`#/step/code/${encodeURIComponent(fileKey(m, q))}`} onClose={() => setQuick(null)}>
-          <QvFacts pairs={[["Source systems", systemsOf(q).join(", ")], ["Mappings", mapsOf(ent(m, q)).length], ["Size", `${String(q[`${m}_code_text`] ?? "").length} bytes`]]} />
+          <QvFacts pairs={[["Source systems", systemsOf(q).join(", ")], ["Mappings", mapsOf(ent(m, q)).length], ["Written", latest([q])],
+            ["Size", `${String(q[`${m}_code_text`] ?? "").length} bytes`]]} />
           <section><h3>SQL<span>first lines</span></h3><pre className="atlas-quick-code">{String(q[`${m}_code_text`] ?? "").split("\n").slice(0, 6).join("\n")}</pre></section>
         </QuickView>
       )}
@@ -124,7 +131,9 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
   );
 }
 
-function CodeFile({ ctx, m, file, systems, mappings, entities, bar }: { ctx: Ctx; m: M; file: Row; systems: string[]; mappings: Row[]; entities: Row[]; bar: ViewProps["bar"] }) {
+function CodeFile({ ctx, m, file, systems, mappings, entities, bar, stale }: {
+  ctx: Ctx; m: M; file: Row; systems: string[]; mappings: Row[]; entities: Row[]; bar: ViewProps["bar"]; stale: boolean;
+}) {
   const [editing, setEditing] = useState(false);
   const sql = String(file[`${m}_code_text`] ?? "");
   const why = file.is_locked ? "This file is locked. Unlock it first." : whyNoChange(ctx);
@@ -138,7 +147,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar }: { ctx: Ctx
             <h1>{String(file[`${m}_file_name`])}</h1>
           </div>
           <div className="code-generation-detail-actions">
-            <div className="detail-badge-stack"><Badge kind="success">Written</Badge></div>
+            <div className="detail-badge-stack"><State stale={stale} /></div>
             <div>
               <button className="button button-secondary button-small" type="button" onClick={() => copy(sql)}>Copy SQL</button>
               <button className="button button-secondary button-small" type="button" disabled={!!why} title={why} onClick={() => setEditing(true)}>Edit SQL</button>
@@ -146,6 +155,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar }: { ctx: Ctx
             </div>
           </div>
         </header>
+        {stale && <div className="code-mapping-warning"><strong>Stale:</strong> the mapping of {ent(m, file)} changed after this file was written. Run again to bring the SQL in line.</div>}
         <section className="workspace-sql generated-sql-section atlas-sql">
           <header><h2>Stored SQL</h2><span>{sql.length} bytes · gives the final data frame</span></header>
           <pre><code>{sql}</code></pre>
@@ -153,7 +163,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar }: { ctx: Ctx
         <details className="workspace-detail-disclosure" open>
           <summary><h2>SQL details</h2></summary>
           <Facts pairs={[["Schema", String(file[`${m}_entity_schema_name`])], ["Entity", String(file[`${m}_entity_name`])], ["Source systems", systems.join(", ")],
-            ["Layer", NAME[m]], ["Placeholders", ":batch_id is replaced by the orchestrator"]]} />
+            ["Layer", NAME[m]], ["Written", latest([file])], ["Placeholders", ":batch_id is replaced by the orchestrator"]]} />
         </details>
         <details className="workspace-detail-disclosure">
           <summary><h2>Mappings it was written from</h2><span>{mappings.length}</span></summary>

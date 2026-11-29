@@ -520,5 +520,18 @@ def test_a_note_and_its_new_group_in_one_draft(p):
     assert [r["context_record_text"] for r in read_records(p.conn, p.ben, p.project, "context_record")] == [
         "VBAK holds sales order headers."]
     assert get_project_detail(p.conn, p.ben, p.project)["row_counts"]["context_record"] == 1
+
+
+def test_a_record_read_with_its_last_change_goes_back_into_a_draft_without_it(p):
+    documents = {"context_group": [{"context_group_name": "ERP facts", "context_type_code": "source_information"}]}
+    assert apply(p, make_draft(p.conn, p.ben, p.project, documents, "A group")) == []
+    [group] = read_records(p.conn, p.ben, p.project, "context_group", with_times=True)
+    assert group["updated_time"] is not None
+    assert "updated_time" not in read_records(p.conn, p.ben, p.project, "context_group")[0]
+    draft = make_draft(p.conn, p.ben, p.project, {"context_group": [group | {"is_active": False}]}, "Switch it off")
+    saved = p.conn.execute("SELECT context_group_document FROM application.project_change_set "
+                           "WHERE project_change_set_id = %s", (draft,)).fetchone()[0]
+    assert "updated_time" not in saved[0] and saved[0]["is_active"] is False
+    assert check(p, draft) == []
     unknown = {"context_group": [{"context_group_name": "X", "context_type_code": "no_such_type"}]}
     assert check(p, make_draft(p.conn, p.ben, p.project, unknown, "Bad type")) == [("CHANGE-SET-003", 0)]
