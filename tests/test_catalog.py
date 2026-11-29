@@ -63,6 +63,11 @@ def test_search_finds_a_schema_name_or_system_ignoring_case(cat):
     assert ids(list_tables(cat.conn, cat.eve, cat.erp, search="erp_db")) == [cat.erp_source]
 
 
+def test_system_filter(cat):
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, system_code="erp_db")) == [cat.erp_source]
+    assert cat.erp_source not in ids(list_tables(cat.conn, cat.eve, cat.erp, system_code="GDS_US"))
+
+
 def test_unknown_zone_is_refused(cat):
     with pytest.raises(ValueError, match="platinum"):
         list_tables(cat.conn, cat.eve, cat.erp, zones=["platinum"])

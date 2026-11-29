@@ -608,9 +608,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   draft when one waits). For it the project detail also counts Notes, column profiles, code files and validation
   checks (`ROW_COUNTS` in `core/projects.py`).
 - **Scope** is the prototype's: In scope and Inactive tabs, pick rows to lock, unlock, deactivate or activate them,
-  and Add Tables (Source or Bronze, a search on schema, table or system, 50 a page, picks kept across pages). Each
-  makes a draft that opens on the review page; the old list of changes not saved yet (with Undo) is gone. Left out for
-  now: the prototype's Tenant and System pickers in Add Tables (the search covers the system) and the quick view.
+  and Add Tables (Source or Bronze, the prototype's Tenant and System pickers, a search on schema, table or system,
+  50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
+  Source, the data lake for Bronze); the System picker lists the tenant's systems for that zone (`GET
+  /api/tenants/{t}/systems`). Each makes a draft that opens on the review page; the old list of changes not saved yet
+  (with Undo) is gone. Left out for now: the quick view.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
   shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
@@ -642,8 +644,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
   refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
   Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft
-  already waits. **Activity** is the side panel of the step's Runs, newest first, with each Run's overview, log, AI
-  usage and draft; it opens on a Run just started and follows it until it ends. A Run's own page shows the same
+  already waits. **Activity** is the side panel of the step's Runs, newest first, with the prototype's Run state
+  filter and each Run's overview, log, AI usage and draft; it opens on a Run just started and follows it until it ends. A Run's own page shows the same
   detail. Detail pages have a Back link. Still to come: each list's own columns and filters as the prototype draws
   them, quick views, and editing by hand.
 - **Pages are picked by the address after `#`**, such as `#/step/enrichment` or `#/change-set/12`, so the back button
