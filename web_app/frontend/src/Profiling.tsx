@@ -38,7 +38,7 @@ export function ProfilingView(props: ViewProps) {
       <section className="workflow-surface">
         <div className="workflow-filter-panel" hidden={!filters}>
           <form className="workflow-filterbar profiling-filterbar" onSubmit={(e) => e.preventDefault()}>
-            <FilterSelect label="Source tenant" value={f.source} options={opts(scope.map((t) => t.source_tenant_code))} onChange={(source) => setF({ ...f, source })} />
+            <FilterSelect label="Tenant" value={f.source} options={opts(scope.map((t) => t.source_tenant_code))} onChange={(source) => setF({ ...f, source })} />
             <FilterSelect label="System" value={f.system} options={opts(scope.map((t) => t.system_code))} onChange={(system) => setF({ ...f, system })} />
             <FilterInput label="Schema" value={f.schema} onChange={(schema) => setF({ ...f, schema })} />
             <FilterInput label="Table name" value={f.name} onChange={(name) => setF({ ...f, name })} />
@@ -46,7 +46,7 @@ export function ProfilingView(props: ViewProps) {
           </form>
         </div>
         <Ledger cols={8} label="Profiling results" empty="No tables in scope yet."
-                head={<><th>Source tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Profiles</th><th>Rows</th><th>Last profiled</th><th>Actions</th></>}>
+                head={<><th>Tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Profiles</th><th>Rows</th><th>Last profiled</th><th>Actions</th></>}>
           {list.map((t) => {
             const mine = of(t);
             return (

@@ -1,6 +1,6 @@
 // The Metadata page, as the prototype draws it (v2's Metadata page): the tenant's catalog, read only, in four groups
 // (Reference, Foundational, Tables, Operational), each a row of sheets; a table opens in place with its columns.
-// Column headings are the catalog's own column names, written as v2's sheets write them (TenantCode).
+// Column headings are the catalog's own column names, written as words (Tenant Code), like every table's headings.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -9,7 +9,7 @@ import type { Row } from "./Records";
 import { brk, RefreshButton } from "./ui";
 
 const GROUP_LABEL: Record<string, string> = { reference: "Reference", foundational: "Foundational", tables: "Tables", operational: "Operational" };
-const pascal = (k: string) => k.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+const words = (k: string) => k.replaceAll("_", " ");
 const cell = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 const PAGE = 15;
 
@@ -23,7 +23,7 @@ function Sheet({ rows, onOpen }: { rows: Row[]; onOpen?: (r: Row) => void }) {
     <>
       <div className="table-scroll physical-catalog-scroll ledger-grid">
         <table>
-          <thead><tr>{cols.map((c) => <th key={c} scope="col">{pascal(c)}</th>)}{onOpen && <th>Actions</th>}</tr></thead>
+          <thead><tr>{cols.map((c) => <th key={c} scope="col">{words(c)}</th>)}{onOpen && <th>Actions</th>}</tr></thead>
           <tbody>
             {shown.map((r, i) => (
               <tr key={i}>

@@ -86,7 +86,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
                     <input className="project-review-checkbox" type="checkbox" aria-label="Select all" checked={all}
                            onChange={() => setPicked(all ? new Set() : new Set(list.map(rowKey)))} />
                   </th>
-                  <th>Source tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Zone</th><th>Lock</th>
+                  <th>Tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Zone</th><th>Lock</th>
                 </tr>
               </thead>
               <tbody>
