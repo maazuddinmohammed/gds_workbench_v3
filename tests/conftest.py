@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
-os.environ["GDS_LOCAL_DB"] = "gds_test"
+os.environ["GDS_LOCAL_DB"] = os.environ.get("GDS_TEST_DB", "gds_test")  # another name lets two copies test at once
 _spec = importlib.util.spec_from_file_location("local_db", ROOT / "scripts" / "local_db.py")
 local_db = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(local_db)

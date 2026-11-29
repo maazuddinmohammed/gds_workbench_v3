@@ -10,7 +10,8 @@ server on 127.0.0.1:8001. All three restart or refresh by themselves when you ch
 The first run installs the page's packages (npm ci).
 
 The MCP server runs on http://127.0.0.1:8001/mcp (health: /health/live and /health/ready), signed in as one demo user for every call
-(GDS_LOCAL_PRINCIPAL_OBJECT_ID, the made-up IDs in database/demo/01_access.sql).
+(GDS_LOCAL_PRINCIPAL_OBJECT_ID, the made-up IDs in database/demo/01_access.sql). Its pull and push links point at
+files in `.local_storage/`, which stands in for Azure storage.
 
 All listen on 127.0.0.1 only, never on the network: locally anyone who can reach them can claim to be any user, so
 nobody else may reach them.
@@ -69,6 +70,7 @@ def main():
         GDS_DATABASE_DSN=dsn,
         GDS_MCP_PUBLIC_URL="http://127.0.0.1:8001/mcp",
         GDS_LOCAL_PRINCIPAL_OBJECT_ID=f"00000000-0000-4000-8000-00000000000{MCP_USERS[args.mcp_user]}",
+        GDS_LOCAL_STORAGE_FOLDER=str(local_db.ROOT / ".local_storage"),
     )
     backend = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "web_app.backend.app:app", "--host", "127.0.0.1", "--port", "8000",

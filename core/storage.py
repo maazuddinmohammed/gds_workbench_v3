@@ -7,7 +7,11 @@ The app passes `where`: {"account_url": "https://<account>.blob.core.windows.net
 GDS_METADATA_SNAPSHOT_STORAGE_ACCOUNT_URL, GDS_METADATA_SNAPSHOT_STORAGE_CONTAINER and
 GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID (core/ never reads settings).
 
-Not tried against Azure yet (Nov 28): there is no storage account locally.
+Locally there is no storage account, so `where` is {"folder": "..."}: a folder on this computer stands in for the
+container, and a link is a file:// address of the file in it, which the helper script reads and writes as it would
+an Azure link (Nov 29, Maaz: a local folder until Azure storage is set up).
+
+Not tried against Azure yet (Nov 28).
 """
 
 import base64
@@ -17,6 +21,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 VERSION = "2022-11-02"
 LINK_MINUTES = 15
@@ -32,13 +37,24 @@ def _call(where, method, path, data=None, query=""):
         return response.read()
 
 
+def _file(where, name):
+    path = Path(where["folder"], name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def put(where, name, data):
     """Write a blob with the server's own identity."""
+    if "folder" in where:
+        _file(where, name).write_bytes(data)
+        return
     _call(where, "PUT", f"{where['container']}/{name}", data)
 
 
 def get(where, name):
     """Read a blob with the server's own identity."""
+    if "folder" in where:
+        return _file(where, name).read_bytes()
     return _call(where, "GET", f"{where['container']}/{name}")
 
 
@@ -46,6 +62,8 @@ def link(where, name, write=False):
     """A short-lived link to one blob, signed with a user delegation key: read for a pull, create and write for a
     push. Returns (link, its end time)."""
     now = datetime.now(timezone.utc).replace(microsecond=0)
+    if "folder" in where:
+        return _file(where, name).resolve().as_uri(), now + timedelta(minutes=LINK_MINUTES)
     start, expiry = now - timedelta(minutes=5), now + timedelta(minutes=LINK_MINUTES)
     iso = lambda moment: moment.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     body = f"<?xml version=\"1.0\" encoding=\"utf-8\"?><KeyInfo><Start>{iso(start)}</Start><Expiry>{iso(expiry)}</Expiry></KeyInfo>"
