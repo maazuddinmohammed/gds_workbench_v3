@@ -118,6 +118,11 @@ Claude Code model run and everything on Azure are not tried.
 Nov 29, afternoon: every step was run through the plugin on a ten-table GRDM project (scope to validation checks)
 and scored with the KPI guide, as good as the prompt work on the same tables or better; the code starter and the
 validation pass condition are now in the snapshot. A fresh agent run needs the `claude` CLI signed in on the Mac.
+Nov 29, afternoon: the KPI extraction was checked by hand against v2's code and the snapshots. Four small extraction
+fixes moved the scores by a few points at most. Link recall now counts each link by the column it joins on, not by
+pair of tables (Maaz), which had flattered the prompt work. Rescored, the prompt work's Silver links are 71% (was 81%),
+Gold links 67% (was 78%) and relationships 64% (was 60%); the ten-table plugin run has Silver links 96% and Gold links
+88%. Rescored run folders end in `-recheck`.
 
 **Nov 29, overnight: the eight AI steps' prompts rewritten and scored (Claude; decisions for Maaz to check are in
 `design.md`, "Prompts", and in the design files of each step):** a prompt is now sent as it is written: its system
