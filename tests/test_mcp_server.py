@@ -9,6 +9,10 @@ connection is the test's own, rolled back at the end.
 
 import base64
 import json
+import zipfile
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 import pytest
 from starlette.testclient import TestClient
@@ -294,3 +298,26 @@ def test_execute_databricks_sql_needs_sql_access_then_checks_the_sql_before_data
     assert is_error and "DATABRICKS-SQL-001: DROP is not a read" in text
     is_error, text = result(mcp.call("execute_databricks_sql", sql))  # the demo data lake has no Databricks values
     assert is_error and "DATABRICKS-SQL-004:" in text and text.endswith("for dev.")
+
+
+def test_a_pull_and_a_push_go_through_the_local_storage_folder(mcp, monkeypatch, tmp_path):
+    """Locally a folder stands in for Azure storage: the pull link is the snapshot's file, and the zip written at the
+    upload link is the one the load reads."""
+    monkeypatch.setenv("GDS_LOCAL_STORAGE_FOLDER", str(tmp_path))
+    at = lambda link: Path(url2pathname(urlparse(link).path))  # noqa: E731
+    sales = {"kind": "project", "tenant_code": "ACME", "project_name": "Sales"}
+    is_error, pulled = result(mcp.call("create_snapshot", sales))
+    with zipfile.ZipFile(at(pulled["download_link"])) as z:
+        files = {name: z.read(name) for name in z.namelist()}
+    assert json.loads(files["gds.json"])["project_version"] == pulled["project_version"]
+
+    is_error, started = result(mcp.call("start_change_set", sales | {"title": "Lock VBAK"}))
+    scope = [json.loads(line) for line in files["scope.jsonl"].decode().splitlines()]
+    files["scope.jsonl"] = "".join(json.dumps(line | {"is_locked": True}) + "\n" for line in scope).encode()
+    with zipfile.ZipFile(at(started["upload_link"]), "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    is_error, loaded = result(mcp.call("load_upload_into_change_set", {
+        "kind": "project", "change_set_id": started["project_change_set_id"], "upload_number": 1}))
+    assert not is_error, loaded
+    assert loaded["counts"]["project_input_scope"]["changed"] == 1

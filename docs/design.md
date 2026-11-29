@@ -36,6 +36,9 @@ The full design page from the planning thread has more detail; this file is the 
   enrichment and mapping; switched-off rows stay in the snapshot so the AI can bring one back. A missing line never
   removes anything. In metadata, copy, member and process groups go under `operational/`. Inside a project a table is
   named by schema and name; no two scope tables share them (SCOPE-005, Approved Nov 28).
+- **Locally a folder stands in for Azure storage** (Nov 29, Maaz, until the storage account is set up): the MCP
+  server's `GDS_LOCAL_STORAGE_FOLDER` (`run_local.py` sets `.local_storage/`), and the links are `file://` addresses of
+  the files in it. Production keeps Azure, so nothing changes for it.
 - **Check runs on the server** (rules exist once, in `core/`). The laptop runs no rules for now; a local check can
   come later if real use asks for it.
 - The **Local Workbench** stays, lean: one HTML page that reads the project folder, the same with either bridge. It

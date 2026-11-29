@@ -15,6 +15,7 @@ Settings (v2's names, kept so the App Service settings on the portal stay as the
   it is the address VS Code signs in for.
 - GDS_ENTRA_TENANT_ID: the Microsoft tenant people sign in with; a sign-in from any other tenant is refused.
 - GDS_LOCAL_PRINCIPAL_OBJECT_ID: local only, the user you are.
+- GDS_LOCAL_STORAGE_FOLDER: local only, the folder that stands in for Azure storage (pull and push links).
 v2's other GDS_* settings may stay on the portal; they are not used yet and not refused.
 """
 
@@ -433,7 +434,11 @@ def reject_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
 
 
 def where():
-    """Azure storage, as v2 set it up: the account, the container, and the managed identity's token."""
+    """Azure storage, as v2 set it up: the account, the container, and the managed identity's token. Locally, the
+    folder GDS_LOCAL_STORAGE_FOLDER stands in for it."""
+    if is_local():
+        return {"folder": setting("GDS_LOCAL_STORAGE_FOLDER")}
+
     def token():
         query = urllib.parse.urlencode({"resource": "https://storage.azure.com/", "api-version": "2019-08-01",
                                         "client_id": setting("GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID")})
