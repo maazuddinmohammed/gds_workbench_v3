@@ -131,7 +131,9 @@ def save_entity(ctx, args):
         if key not in ctx["source_names"]:
             raise ToolError(f"No {'scope table' if model is SILVER else 'Silver entity'} {'.'.join(key)}")
         sources[key] = {f: ctx["source_names"][key][i] for i, f in enumerate(model.source_fields)} | {
-            f"{m}_entity_source_note": s[f"{m}_entity_source_note"], "is_active": True}
+            f"{m}_entity_source_note": s[f"{m}_entity_source_note"],
+            "is_driving_source": s.get("is_driving_source", False),  # False in answers recorded before the flag
+            "is_active": True}
     e = ledger.get(schema, name)
     if e is not None:
         _may_change(e, None, m)
@@ -312,7 +314,7 @@ def tool_definitions(model):
         return {"type": "function", "name": name, "description": description, "strict": True, "parameters": obj(props)}
 
     ent = {f"{m}_entity_schema_name": s, f"{m}_entity_name": s}
-    entity_source = obj({**{f: s for f in model.source_fields}, f"{m}_entity_source_note": n})
+    entity_source = obj({**{f: s for f in model.source_fields}, f"{m}_entity_source_note": n, "is_driving_source": b})
     column_source = obj({**{f: s for f in model.column_fields}, f"{m}_attribute_source_note": n})
     type_prop = ({"type": "string", "description": "one of the entity type codes"} if model is SILVER
                  else {"type": "string", "enum": ["fact", "dimension"]})
@@ -615,7 +617,7 @@ def to_documents(ledger):
         if changed:
             docs[f"{m}_entity"].append(ent | changed)
         docs[f"{m}_entity_source"] += _list_changes(e["sources"], (before or {}).get("sources", {}), ent,
-                                                    model.source_fields, f"{m}_entity_source_note")
+                                                    model.source_fields, (f"{m}_entity_source_note", "is_driving_source"))
         position = max([a.get(f"{m}_attribute_ordinal_position") or 0 for a in e["attributes"].values()] + [0])
         for akey, a in e["attributes"].items():
             if a["ledger_status"] == "unchanged":
@@ -631,7 +633,7 @@ def to_documents(ledger):
             if changed:
                 docs[f"{m}_attribute"].append(attr | changed)
             docs[f"{m}_attribute_source"] += _list_changes(a["sources"], (old or {}).get("sources", {}), attr,
-                                                           model.column_fields, f"{m}_attribute_source_note")
+                                                           model.column_fields, (f"{m}_attribute_source_note",))
             link, old_link = a["link_to"], (old or {}).get("link_to")
             if link and (old_link is None or _link_target(m, old_link) != _link_target(m, link)
                          or old_link.get("is_active") != link.get("is_active", True)):
@@ -640,12 +642,12 @@ def to_documents(ledger):
     return {part: records for part, records in docs.items() if records}
 
 
-def _list_changes(now, before, owner, name_fields, note):
+def _list_changes(now, before, owner, name_fields, fields):
     out = []
     for key, s in now.items():
         old = before.get(key)
-        if old is None or old.get(note) != s.get(note) or not old.get("is_active", True):
-            out.append(owner | {f: s[f] for f in name_fields} | {note: s.get(note), "is_active": True})
+        if old is None or any(old.get(f) != s.get(f) for f in fields) or not old.get("is_active", True):
+            out.append(owner | {f: s[f] for f in name_fields} | {f: s.get(f) for f in fields} | {"is_active": True})
     for key, s in before.items():
         if key not in now and s.get("is_active", True) and not s.get("is_locked"):
             out.append(owner | {f: s[f] for f in name_fields} | {"is_active": False})

@@ -42,6 +42,8 @@ How to model:
   its surrogate key and natural key, from the related table, and link to it. Its own area fills it in later.
 - Each source and attribute source gets a note for the mapping: how, not why ("Only rows where is_deleted is
   false.", "As is.", "Cast to DATE.").
+- Mark the driving source (`is_driving_source`): the table the entity takes its rows from, one for each source
+  system. Its other sources are joined to it.
 - Follow the Notes.
 
 How to use the tools:
@@ -61,7 +63,7 @@ How to use the tools:
 - When the area is done, answer without a tool call, with a short summary of what you made and changed.
 
 Example of one entity, with made-up names: save_entity
-{"operational_entity_schema_name": "silver_crm", "operational_entity_name": "Contact", "operational_entity_type_code": "core", "operational_entity_definition": "A person at a customer company.", "operational_entity_grain": "One row per contact per system.", "is_merged": false, "sources": [{"object_schema": "crm", "object_name": "contact", "operational_entity_source_note": "All rows."}]}
+{"operational_entity_schema_name": "silver_crm", "operational_entity_name": "Contact", "operational_entity_type_code": "core", "operational_entity_definition": "A person at a customer company.", "operational_entity_grain": "One row per contact per system.", "is_merged": false, "sources": [{"object_schema": "crm", "object_name": "contact", "operational_entity_source_note": "All rows.", "is_driving_source": true}]}
 then save_attributes with ContactID (surrogate key, no sources), SourceContactID (natural key, from contact.id,
 "As is."), CustomerID (`BIGINT`, link_to Customer, from contact.account_ref, "Look up Customer by its account
 code.") and the business attributes.

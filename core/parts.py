@@ -330,9 +330,9 @@ def _model_parts(model):
         Part(
             f"{m}_entity_source", f"workflow.{m}_entity_source", f"{m}_entity_source_id",
             key={**ent_key, **source_key},
-            values=(f"{m}_entity_source_note",) + LOCK,
+            values=(f"{m}_entity_source_note", "is_driving_source") + LOCK,
             read=f"""SELECT s.{m}_entity_source_id AS id, {ent_names}, {source_read}, s.{m}_entity_source_note,
-                            s.is_locked, s.is_active
+                            s.is_driving_source, s.is_locked, s.is_active
                        FROM workflow.{m}_entity_source AS s JOIN workflow.{m}_entity AS e USING ({m}_entity_id)
                        {source_join}
                       WHERE e.project_id = %(project_id)s ORDER BY {ent_order}""",
