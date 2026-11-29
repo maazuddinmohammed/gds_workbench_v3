@@ -2,29 +2,40 @@
 (design/operations/change-sets.md, design/vscode/bridge.md). Step 4c builds the scope part first.
 
 A snapshot is a zip: `gds.json` (the kind, tenant, project, version and snapshot id, sent back with a push),
-`README.md` (the rules and the shape of each file, for the AI) and `.jsonl` files, one record per line, switched-off
-rows included. A file holds one part, or several: then each line names its part in `"part"` (design/vscode/bridge.md).
-So far: `settings.jsonl`, `scope.jsonl`, `context_records/<type>.jsonl`, `subject-areas.jsonl` and
-`relationships.jsonl`; the other files come file by file. A push sends a zip of the same shape
-back; loading it replaces the change set's records with every line it holds. A missing line, field or file changes
-nothing, and a push never deletes: `"is_active": false` switches a row off.
+`README.md` (the rules and the shape of each file, for the AI), `.rows` files to read (facts the AI cannot change, in
+the rows format of the Run inputs, from the same `core/blocks.py`) and `.jsonl` files to edit, one record per line,
+switched-off rows included. A file holds one part, or several: then each line names its part in `"part"`. A file
+about one thing starts with a line naming it (`{"file": "table", ...}`), and the lines after it take their names
+from it (design/vscode/bridge.md). So far: `settings.jsonl`, `scope.jsonl`, `context_records/<type>.jsonl`,
+`subject-areas.jsonl`, `relationships.jsonl` and `tables/<schema>/<table>.rows` and `.jsonl`; the Silver and Gold
+folders come next. A push sends a zip of the same shape back; loading it replaces the change set's records with
+every line it holds. A missing line, field or file changes nothing, an empty line (every value null) too, and a push
+never deletes: `"is_active": false` switches a row off.
 """
 
 import io
 import json
+import re
 import zipfile
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 
+from psycopg.rows import dict_row
 
-from core import change_sets
+from core import blocks, change_sets
 from core.access import CHANGE, READ, require
 from core.parts import PARTS
 from core.problems import NotFound, Refused
 
+SWITCHES = ("is_active", "is_locked")
 
 
-def _context(lines):
+def file_name(name):
+    """A name as a file or folder name: a character a file name cannot hold becomes _ and its code."""
+    return re.sub(r"[^\w.-]", lambda m: f"_{ord(m.group()):x}", name)
+
+
+def _context(lines, *_):
     """One file per context type: its context groups, then their context records."""
     type_of = {g["context_group_name"]: g["context_type_code"] for g in lines["context_group"]}
     files = {}
@@ -33,15 +44,42 @@ def _context(lines):
     return files
 
 
-# Each kind of file: the paths it has, the parts its lines hold, and how the pull splits their lines into files
-# ({part: lines} -> {path: lines}). A file of one part has lines without "part".
+TABLE_ROWS = ("attribute_name", "attribute_data_type", "attribute_ordinal_position", "is_meta_data", "row_count",
+              "null_count", "blank_count", "distinct_count", "min_data_length", "max_data_length", "sample_values")
+
+
+def _tables(lines, cur, project_id):
+    """Two files per active scope table: `.rows` with its columns, profile counts and samples, and `.jsonl` with its
+    enrichment: a line for the table and one per column, empty (null) where nothing is saved yet."""
+    saved = {(line["object_schema"].lower(), line["object_name"].lower(), line.get("attribute_name", "").lower()): line
+             for line in lines["object_enrichment"] + lines["attribute_enrichment"]}
+    empty = lambda part, **names: {"part": part, **names} | {f: None for f in PARTS[part].values if f not in SWITCHES}  # noqa: E731
+    files = {}
+    for t in blocks.scope_tables(cur, project_id):
+        schema, name = t["object_schema"], t["object_name"]
+        cols = blocks.columns(cur, project_id, t["object_id"])
+        path = f"tables/{file_name(schema)}/{file_name(name)}"
+        head = {k: t[k] for k in ("object_schema", "object_name", "system_code", "batch_attribute_name", "row_count", "column_count")}
+        files[path + ".rows"] = blocks.block("table", head, cols, TABLE_ROWS) + "\n"
+        table = saved.get((schema.lower(), name.lower(), "")) or empty("object_enrichment")
+        columns = [saved.get((schema.lower(), name.lower(), c["attribute_name"].lower()))
+                   or empty("attribute_enrichment", attribute_name=c["attribute_name"]) for c in cols]
+        files[path + ".jsonl"] = [{"file": "table", "object_schema": schema, "object_name": name}] + [
+            {k: v for k, v in line.items() if k not in ("object_schema", "object_name")} for line in (table, *columns)]
+    return files
+
+
+# Each kind of file: the paths it has, the parts its lines hold, and how the pull writes its files
+# ({part: lines}, cursor, project -> {path: lines, or the text of a .rows file}). A file of one part has lines without
+# "part".
 FILES = [
-    ("settings.jsonl", ("project", "project_config"), lambda lines: {"settings.jsonl": lines["project"] + lines["project_config"]}),
-    ("scope.jsonl", ("project_input_scope",), lambda lines: {"scope.jsonl": lines["project_input_scope"]}),
+    ("settings.jsonl", ("project", "project_config"), lambda lines, *_: {"settings.jsonl": lines["project"] + lines["project_config"]}),
+    ("scope.jsonl", ("project_input_scope",), lambda lines, *_: {"scope.jsonl": lines["project_input_scope"]}),
     ("context_records/*.jsonl", ("context_group", "context_record"), _context),
     ("subject-areas.jsonl", ("subject_area", "subject_area_table"),
-     lambda lines: {"subject-areas.jsonl": lines["subject_area"] + lines["subject_area_table"]}),
-    ("relationships.jsonl", ("analysis_result",), lambda lines: {"relationships.jsonl": lines["analysis_result"]}),
+     lambda lines, *_: {"subject-areas.jsonl": lines["subject_area"] + lines["subject_area_table"]}),
+    ("relationships.jsonl", ("analysis_result",), lambda lines, *_: {"relationships.jsonl": lines["analysis_result"]}),
+    ("tables/*.jsonl", ("object_enrichment", "attribute_enrichment"), _tables),
 ]
 
 README = """# {project_name} ({tenant_code}), version {project_version}
@@ -69,12 +107,14 @@ def create(conn, principal_id, project_id, via_mcp=False):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("gds.json", json.dumps(meta, indent=1))
         z.writestr("README.md", README.format(files="\n".join(_shape(path, parts) for path, parts, _ in FILES), **meta))
-        for _, parts, split in FILES:
-            lines = {part: [({"part": part} if len(parts) > 1 else {}) | record
-                            for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
-                     for part in parts}
-            for name, file_lines in split(lines).items():
-                z.writestr(name, "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in file_lines))
+        with conn.cursor(row_factory=dict_row) as cur:
+            for _, parts, split in FILES:
+                lines = {part: [({"part": part} if len(parts) > 1 else {}) | record
+                                for record in change_sets.read_records(conn, principal_id, project_id, part, via_mcp=via_mcp)]
+                         for part in parts}
+                for name, found in split(lines, cur, project_id).items():
+                    z.writestr(name, found if isinstance(found, str)
+                               else "".join(json.dumps(line, ensure_ascii=False, default=str) + "\n" for line in found))
     return snapshot_id, project["project_version"], buffer.getvalue()
 
 
@@ -132,6 +172,7 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
             parts = next((parts for path, parts, _ in FILES if fnmatch(name, path)), None)
             if parts is None:
                 raise ValueError(f"{name} is not a file the server reads. The README lists them.")
+            about = {}  # what the file is about: its first line, when it has one
             for line_number, line in enumerate(z.read(name).decode("utf-8").splitlines(), 1):
                 if not line.strip():
                     continue
@@ -141,9 +182,16 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                     raise ValueError(f"{name} line {line_number} is not JSON: {error}") from None
                 if not isinstance(record, dict):
                     raise ValueError(f"{name} line {line_number} is not one record")
+                if "file" in record:
+                    about = {k: v for k, v in record.items() if k != "file"}
+                    continue
                 part = record.pop("part", None) if len(parts) > 1 else parts[0]
                 if part not in parts:
                     raise ValueError(f"{name} line {line_number}: \"part\" is one of {', '.join(parts)}")
+                record = {k: v for k, v in about.items() if k in PARTS[part].fields} | record
+                values = [v for k, v in record.items() if k in PARTS[part].values and k not in SWITCHES]
+                if values and all(v is None for v in values):
+                    continue  # an empty line, written by the pull for the AI to fill in: it changes nothing
                 documents.setdefault(part, []).append(record)
     if documents:
         change_sets.well_formed(documents)

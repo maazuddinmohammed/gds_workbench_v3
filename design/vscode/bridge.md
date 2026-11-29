@@ -127,5 +127,8 @@ linked to its file and line, as the files are on disk.
 - Step 4c builds the scope part first: `gds.json`, `README.md`, `scope.jsonl` and the metadata snapshot.
 - Built so far (Nov 29): `settings.jsonl` (parts `project` and `project_config`), `scope.jsonl`,
   `context_records/<context type>.jsonl` (its groups, then their records), `subject-areas.jsonl` (areas, then their
-  tables) and `relationships.jsonl`. A file of several parts names each line's
+  tables), `relationships.jsonl`, and for each active scope table `tables/<schema>/<table>.rows` (the table and its
+  columns with type, position, meta data mark, profile counts and samples, as `core/blocks.py` writes them for Runs)
+  and `.jsonl` (its first line names the table; then the table's enrichment and one line per column). On a push the
+  lines after a file's first line take its names, and an empty line (every value null) is skipped. A file of several parts names each line's
   part in `"part"`; a file of one part does not. A push stops at a `.jsonl` file the server does not read.

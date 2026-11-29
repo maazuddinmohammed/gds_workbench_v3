@@ -139,3 +139,31 @@ def test_subject_areas_and_relationships_have_a_file_each_and_a_push_of_them_cha
     change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Same again")
     counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
     assert counts["subject_area"]["unchanged"] == counts["subject_area_table"]["unchanged"] == 1
+
+
+def test_a_scope_table_has_rows_to_read_and_enrichment_to_edit_with_empty_lines_that_change_nothing(d):
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    rows = found["tables/sap/VBAK.rows"].splitlines()
+    assert rows[0].startswith('table {"object_schema": "sap", "object_name": "VBAK"') and rows[1].startswith("attribute_name|")
+    lines = [json.loads(line) for line in found["tables/sap/VBAK.jsonl"].splitlines()]
+    assert lines[0] == {"file": "table", "object_schema": "sap", "object_name": "VBAK"}
+    assert lines[1] == {"part": "object_enrichment", "object_definition": None, "object_grain": None}
+    assert len(lines) == 2 + len(rows) - 2 and all(line["part"] == "attribute_enrichment" for line in lines[2:])
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Nothing yet")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
+    assert "object_enrichment" not in counts and "attribute_enrichment" not in counts  # empty lines change nothing
+    lines[1]["object_definition"] = "Sales order headers."
+    lines[2]["attribute_definition"] = "The client."
+    found["tables/sap/VBAK.jsonl"] = "".join(json.dumps(line) + "\n" for line in lines)
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Define VBAK")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
+    assert counts["object_enrichment"]["added"] == counts["attribute_enrichment"]["added"] == 1
+    assert change_sets.apply(d.conn, d.ben, change_set_id) == []
+    [table] = change_sets.read_records(d.conn, d.ben, d.sales, "object_enrichment")
+    assert (table["object_schema"], table["object_name"], table["object_definition"]) == ("sap", "VBAK", "Sales order headers.")
+
+
+def test_a_name_a_file_cannot_hold_becomes_an_underscore_and_its_code():
+    assert snapshot.file_name("sales/orders v1") == "sales_2forders_20v1"
+    assert snapshot.file_name("kics_entity_v1") == "kics_entity_v1"
