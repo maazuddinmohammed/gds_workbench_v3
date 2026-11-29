@@ -8,8 +8,19 @@ An answer becomes draft records holding only what differs from what is saved; `n
 from core import blocks, prompts
 from core.runs import Step, run_005
 
-SYSTEMS = "the tenant and the table's system, such as a CRM product: it says what the table's objects mean"
-NOTES = "Notes of the tenant about this system (source_information) and how it wants things defined (enrichment_requirement)"
+INPUTS = ("systems", "context_records", "table")
+# What each answer field means, for the answer schemas.
+MEANING = {
+    "object_definition": "what the table holds, in business terms",
+    "object_grain": "what one row is, naming its key columns in brackets",
+    "attribute_definition": "what the column holds, in business terms",
+    "attribute_inferred_data_type": "the type the values really have, as a Databricks type",
+    "is_natural_key": "the column identifies the record in business terms; several columns can form one key",
+    "is_surrogate_key": "a key with no business meaning, such as a running number",
+    "is_foreign_key_candidate": "the column points at another record, such as an order's customer id",
+    "is_nullable": "the column may be empty",
+    "is_pii": "the column holds personal data about a person",
+}
 
 
 def picked_tables(cur, project_id, request):
@@ -70,13 +81,11 @@ def object_records(cur, run, name, answer):
 OBJECT = Step(
     workflow="object_enrichment",
     title="Object enrichment",
-    inputs={"systems": SYSTEMS, "context_records": NOTES,
-            "table": "the table (block): its saved definition and Grain, if any, then its business columns with "
-                     "counts, the project's column definitions and samples"},
+    inputs=INPUTS,
     answer={"name": "object_enrichment", "schema": {
         "type": "object", "additionalProperties": False, "required": ["object_definition", "object_grain"],
-        "properties": {"object_definition": {"type": ["string", "null"], "description": prompts.FIELDS["object_definition"]},
-                       "object_grain": {"type": ["string", "null"], "description": prompts.FIELDS["object_grain"]}}}},
+        "properties": {"object_definition": {"type": ["string", "null"], "description": MEANING["object_definition"]},
+                       "object_grain": {"type": ["string", "null"], "description": MEANING["object_grain"]}}}},
     items=picked_tables,
     prepare=prepare_objects,
     records=object_records,
@@ -122,15 +131,13 @@ def attribute_records(cur, run, name, answer):
 
 
 def _nullable(kind, field):
-    return {"type": [kind, "null"], "description": prompts.FIELDS[field]}
+    return {"type": [kind, "null"], "description": MEANING[field]}
 
 
 ATTRIBUTE = Step(
     workflow="attribute_enrichment",
     title="Attribute enrichment",
-    inputs={"systems": SYSTEMS, "context_records": NOTES,
-            "table": "the table (block): its reviewed definition and Grain, then every column with its counts, "
-                     "lengths, samples and what is saved for it now; technical columns are marked is_meta_data"},
+    inputs=INPUTS,
     answer={"name": "attribute_enrichment", "schema": {
         "type": "object", "additionalProperties": False, "required": ["columns"],
         "properties": {"columns": {"type": "array", "items": {

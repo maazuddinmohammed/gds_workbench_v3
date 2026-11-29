@@ -370,16 +370,7 @@ def answer_schema(model):
         "unmapped": {"type": "array", "items": obj({f"{m}_attribute_name": s, "reason": s})}})}
 
 
-INPUTS = {
-    "context_records": "the tenant's mapping Notes: house standards such as how lookups are joined",
-    "systems": "the tenant and the system this mapping reads; lookups find it in meta.system by its SystemCode",
-    "target_entity": "the entity (block): one row per attribute with its type, marks, sources and parent by alias, "
-                     "its note, whether this call maps it, and its saved line and lock",
-    "mapping_tables": "the only tables and entities the mapping may use (blocks), each with its alias and role: "
-                      "source, lookup (a parent entity, with only its two keys), or added (in Gold, the Silver parent "
-                      "behind a Silver link, whose natural key finds the Gold parent)",
-    "existing_mapping_part": "the saved mapping part with its lock, or none: a rerun builds on it",
-}
+INPUTS = ("context_records", "systems", "target_entity", "mapping_tables", "existing_mapping_part")
 
 
 def step(model):

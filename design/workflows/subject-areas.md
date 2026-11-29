@@ -38,8 +38,14 @@ The answer is saved to `subject_area` and `subject_area_table`.
 
 **First Run.** Every business table goes into at least one area, master data and code lists included, and a table
 can be in more than one area (Account in both Sales and Service). The AI keeps a lifecycle (an order, its lines and
-its history) together, and tables linked by `same_business_key` too. It aims to keep each area at or near the
-target column count, and leaves technical tables out. The target is guidance in the prompt; nothing checks it.
+its history) together, and tables linked by `same_business_key` too, and leaves technical tables out.
+
+**How areas are found (Nov 29, Maaz: no fixed number, a real process).** The AI finds the anchors (tables of one row
+per main business thing, such as a holding or a user), makes one area per anchor named after it in PascalCase
+(`Holding`, `ComplianceRegion`), adds what belongs to the anchor (history, lines, assignments, reviews, its own code
+tables), adds the main tables of the other anchors its tables refer to, and puts code lists several areas use in a
+`Reference` area as well as in each area that uses them. The target column count only splits an area that is far too
+big; it never merges two things. The target is guidance in the prompt; nothing checks it.
 
 **Reruns.** Unchanged areas are left out. A table in no area goes into an unlocked area that fits, or a new one. An
 area that is given back has its full table list, and keeps its definition word for word unless its boundary

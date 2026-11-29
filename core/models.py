@@ -575,7 +575,7 @@ def run_tools(cur, run, prompt, prepared, call, log):
     ctx = run["ctx"]
     model = ctx["model"]
     [(area_name, inputs)] = prepared.items()
-    system, user = prompts.build(prompt, step.inputs, inputs, run["extra_instructions"])
+    system, user = prompts.build(prompt, inputs, run["extra_instructions"])
     log("build_prompt", "completed", f"Prompt version {prompt['prompt_version_id']}.")
     tools = tool_definitions(model)
     stop, turns, summary = None, 0, None
@@ -654,39 +654,13 @@ def _list_changes(now, before, owner, name_fields, fields):
     return out
 
 
-SILVER_INPUTS = {
-    "operational_schemas": "the project's Silver schemas (rows): every entity goes in one",
-    "operational_naming_instructions": "the project's naming style for entities and attributes",
-    "operational_audit_columns": "the columns the load adds to every entity (rows): never model them or reuse their names",
-    "operational_entity_types": "the entity types (rows): every entity gets one code",
-    "context_records": "the tenant's Notes: modeling rules, the KPIs the model must support, facts about the systems",
-    "systems": "the tenant and the systems of the tables below",
-    "subject_area": "the area this Run builds: its name and boundary",
-    "area_tables": "the area's tables (blocks): every business column with its definition, marks, counts, samples "
-                   "and links (links_to: links that start at the column; linked_from: links that end at it)",
-    "related_tables": "tables outside the area at the other end of those links (blocks), with only their keys and "
-                      "linking columns: enough to link to them, not to model them",
-    "existing_operational_entities": "in full (JSON), every saved entity built from an area table, with its locks: "
-                                     "build on these, never a second copy",
-    "related_operational_entities": "one row per other entity the area links to or is built from a related table: "
-                                    "link to these; read one in full before changing it",
-}
-GOLD_INPUTS = {
-    "dimensional_schemas": "the project's Gold schemas (rows): every entity goes in one",
-    "dimensional_naming_instructions": "the project's naming style for facts, dimensions and attributes",
-    "dimensional_audit_columns": "the columns the load adds to every Gold entity (rows), history columns included: "
-                                 "never model them",
-    "dimensional_entity_scd_type": "whether Gold keeps history (type_2) or not (type_1)",
-    "operational_entity_scd_type": "whether Silver keeps history",
-    "context_records": "the tenant's Notes: grains and shared dimensions, measures, what reports slice by",
-    "subject_area": "the area this Run builds: its name and boundary",
-    "operational_entities": "the Silver entities built from the area's tables (blocks): Gold's only sources",
-    "related_operational_entities": "the Silver entities one link away (blocks), such as shared dimensions' sources",
-    "existing_dimensional_entities": "in full (JSON), the saved Gold entities built from the area's Silver entities: "
-                                     "build on these",
-    "related_dimensional_entities": "one row per other Gold entity built from the related Silver entities: link to "
-                                    "these, never make a second one",
-}
+SILVER_INPUTS = ("operational_schemas", "operational_naming_instructions", "operational_audit_columns",
+                 "operational_entity_types", "context_records", "systems", "subject_area", "area_tables", "related_tables",
+                 "existing_operational_entities", "related_operational_entities")
+GOLD_INPUTS = ("dimensional_schemas", "dimensional_naming_instructions", "dimensional_audit_columns",
+               "dimensional_entity_scd_type", "operational_entity_scd_type", "context_records", "subject_area",
+               "operational_entities", "related_operational_entities", "existing_dimensional_entities",
+               "related_dimensional_entities")
 
 STEPS = {
     "operational": Step(workflow="operational", title="Silver model", inputs=SILVER_INPUTS, answer=None,

@@ -47,7 +47,10 @@ yet ("Run the Silver model for Sales first").
 
 **First area.** Facts sit at the line grain, with the header as a second source for dates and the customer. There is
 one dimension per subject, with small reference entities folded in. Dates come from the lake's calendar table, which
-Silver models.
+Silver models. Refined Nov 29 (Claude, for Maaz to check, from the GRDM reference): a code entity only one dimension
+uses is folded into it, and one several entities use is a dimension of its own; a Silver history entity is a second
+driving source of the Gold entity of its main entity, not a Gold entity of its own; every Silver link of a source
+becomes a Gold link, from a dimension to a dimension too.
 
 **Later areas and reruns.** The AI links to the shared dimensions, extends existing ones under their saved names, and
 saves only what changes.

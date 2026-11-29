@@ -6,6 +6,7 @@ default, and a text that differs from the prompt's latest version becomes its ne
 removed, so a person's own versions stay.
 
 Each file has a title line, a `mode:` line (`one_shot` or `tool_assisted`), then a `## System` and an `## Instruction`
-section. In the instruction, `{{ name }}` is where an input goes (PROMPT-001: only the step's own inputs, once each).
-`core/prompts.py` adds a guide to the inputs and the meaning of their fields after the system text, so the texts here
-say only what the step must do and how to do it well.
+section. The two texts are sent as they are: nothing is added but the person's extra instructions (Nov 29, Maaz). So
+the system text says what each input holds under `### Inputs`, and the instruction puts each input in a tag of its
+name around its placeholder, `<table>{{ table }}</table>` on three lines (PROMPT-001: only the step's own inputs, once
+each). Sections inside the system text use `###`.

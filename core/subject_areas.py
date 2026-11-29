@@ -106,17 +106,8 @@ def records(cur, run, _name, answer):
 STEP = Step(
     workflow="subject_area",
     title="Subject areas",
-    inputs={
-        "systems": "the tenant and every system in scope",
-        "context_records": "the tenant's Notes: facts about the systems and how it wants tables grouped",
-        "scope_tables": "every scope table (rows) with its definition, Grain, row count, column count and the areas "
-                        "it is in now",
-        "subject_area_target_column_count": "about how many columns one area should hold in total: a guide, not a limit",
-        "table_relationships": "one row per pair of linked tables, with the linking columns and the kind of link "
-                               "(shared code lists left out)",
-        "existing_subject_areas": "the saved areas (JSON) with their tables and locks, and the tables a person took "
-                                  "out of each (locked_out_tables)",
-    },
+    inputs=("systems", "context_records", "scope_tables", "subject_area_target_column_count", "table_relationships",
+            "existing_subject_areas"),
     answer={"name": "subject_areas", "schema": {
         "type": "object", "additionalProperties": False, "required": ["subject_areas"],
         "properties": {"subject_areas": {"type": "array", "items": {

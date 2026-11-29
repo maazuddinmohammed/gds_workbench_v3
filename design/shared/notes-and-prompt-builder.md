@@ -73,6 +73,10 @@ the Run involves that system. Notes of the `agent` type never go into a Run.
 - A group written for one system goes into a Run only when the Run involves that system. A model Run involves the
   systems of its area's tables.
 - If a project has no Notes of a type, nothing is passed for it.
+- The prompt is sent as it is written (Nov 29, Maaz): its system text says what each input holds, and its
+  instruction puts each input in a tag of its name, `<table>` then `{{ table }}` then `</table>`. The builder only
+  fills in the placeholders and adds the person's extra instructions in `<extra_instructions>`, so what a person
+  reads on the Prompts page is what the AI gets.
 - House standards (trim text, how a lookup is joined, the batch filter) are Notes. Naming and audit columns are project settings (`project_config`). A new project
   starts with a set of starter Notes, and the user can change them.
 

@@ -52,7 +52,7 @@ def prepare(cur, run, tables):
                 if c["is_natural_key"] or c["is_surrogate_key"] or c["is_foreign_key_candidate"]]
         if not any(c["is_natural_key"] or c["is_surrogate_key"] for c in keys):
             lines.append(f"{label(table)} has no key marked, so no link can point at it.")
-        head = {k: table[k] for k in ("object_schema", "object_name", "system_code", "row_count")}
+        head = {k: table[k] for k in ("object_schema", "object_name", "system_code", "row_count", "object_grain")}
         to_tables.append(blocks.block("table", head, keys, TO_COLUMNS))
     links = saved_links(cur, project_id)
     shared = {"systems": blocks.systems(cur, project_id, [t["system_code"] for t in scope]),
@@ -107,17 +107,8 @@ def records(cur, run, name, answer):
 STEP = Step(
     workflow="analysis",
     title="Relationships",
-    inputs={
-        "systems": "the tenant and every system in scope; a link can cross systems",
-        "context_records": "the tenant's Notes: facts about the systems and rules for finding links",
-        "to_tables": "every scope table (blocks), this one included, with only the columns marked as natural key, "
-                     "surrogate key or pointing elsewhere: the columns a link may point at",
-        "from_table": "the table the links start in (block): its business columns with counts and samples",
-        "relationships_from_this_table": "the saved links that start in this table (rows), switched-off ones "
-                                         "included; you may keep, change or switch these off",
-        "relationships_to_this_table": "the saved links from other tables that point at this table (rows), for "
-                                       "reading only, so you do not add the same pair the other way round",
-    },
+    inputs=("systems", "context_records", "to_tables", "from_table", "relationships_from_this_table",
+            "relationships_to_this_table"),
     answer={"name": "relationships", "schema": {
         "type": "object", "additionalProperties": False, "required": ["relationships"],
         "properties": {"relationships": {"type": "array", "items": {
