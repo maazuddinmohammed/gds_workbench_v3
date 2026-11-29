@@ -13,6 +13,7 @@ import { ProfilingView } from "./Profiling";
 import { RelationshipsView } from "./Relationships";
 import { SubjectAreasView } from "./SubjectAreas";
 import { modelView } from "./Models";
+import { MappingView } from "./Mapping";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
 import { LockNote } from "./proto";
@@ -71,26 +72,6 @@ function layeredView(page: string, part: string, Detail: (p: { ctx: Ctx; m: Laye
   };
 }
 
-function MappingDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity: string; version: number }) {
-  const parts = useRecords(ctx, `${m}_object_mapping`, version).filter((r) => entityKeyOf(m)(r) === entity);
-  const lines = useRecords(ctx, `${m}_attribute_mapping`, version).filter((r) => entityKeyOf(m)(r) === entity);
-  return (
-    <>
-      {parts.map((x) => (
-        <section className="detail-section" key={String(x.system_code)}>
-          <DetailHeader back="#/step/mapping" label="Mapping" title={entity} sub={`From ${String(x.system_code)}`} />
-          <p>{String(x[`${m}_object_mapping_transformation`] ?? "")}</p>
-          {x[`${m}_object_mapping_row_filter`] ? <p className="muted">Rows to keep: {String(x[`${m}_object_mapping_row_filter`])}</p> : null}
-          <pre>{String(x[`${m}_object_mapping_sample_query`] ?? "")}</pre>
-          <Records rows={lines.filter((l) => l.system_code === x.system_code)} rowKey={(r) => String(r[`${m}_attribute_name`])}
-            columns={[`${m}_attribute_name`, `${m}_attribute_mapping_transformation`]}
-            labels={{ [`${m}_attribute_name`]: "Attribute", [`${m}_attribute_mapping_transformation`]: "How it is built" }} />
-        </section>
-      ))}
-      {parts.length === 0 && <p className="muted">No mapping for {entity} yet.</p>}
-    </>
-  );
-}
 
 function CodeDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity: string; version: number }) {
   const files = useRecords(ctx, `${m}_code`, version).filter((r) => entityKeyOf(m)(r) === entity);
@@ -186,7 +167,8 @@ export const STEPS: Record<string, StepDef> = {
     layered: true,
     actions: [{ workflow: "{layer}_mapping", label: "Run {Layer} Mapping" }],
     pick: { kind: "entities", field: "mappings", done: "object_mapping", doneWord: "Mappings now" },
-    View: layeredView("mapping", "object_mapping", MappingDetail),
+    ownBar: true,
+    View: MappingView,
   },
   code: {
     title: "Code",
