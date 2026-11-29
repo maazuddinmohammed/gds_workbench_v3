@@ -150,7 +150,8 @@ again; install files are not (they make tables).
 - A request that sends its own `X-Forwarded-Email` header must still be signed in as you (Databricks should replace
   the header; the plan's open question).
 - A one-table enrichment Run with Luna completes: Foundry is reached.
-- A Silver model Run on a small subject area completes: Foundry chains its calls (see "Not tried yet").
+- A Silver model Run on a small subject area completes: Foundry takes the whole conversation in each call (see "Not
+  tried yet").
 
 ## 5. Plugin and Atlas Bridge
 
@@ -178,10 +179,10 @@ not touched.
 
 ## Not tried yet
 
-- Foundry: v3 has only called the OpenAI API. Microsoft's documentation says Foundry supports what it uses (the
-  Responses API for both models, a strict JSON schema, chaining calls with `previous_response_id`), but v2 sent
-  `store=false`. If the Silver or Gold model Run fails on its second call, stored responses are off on the Foundry
-  resource, and the tool loop must carry its own history instead.
+- Foundry: v3 has only called the OpenAI API. Nothing is stored at the provider (`store=false`, as in v2): a Silver
+  or Gold model Run sends its whole conversation, with the encrypted reasoning, in each call. Microsoft's
+  documentation says Foundry supports all of it: the Responses API for both models, a strict JSON schema, and
+  `store=false` with encrypted reasoning.
 - Profiling and `execute_databricks_sql` on a real workspace. They use the tenant's data lake connection values for
   the environment: `databricks_host_name`, `databricks_http_path` and `databricks_token`. When a parameter is marked
   Key Vault, its value is the name of a setting that holds the secret: add a setting of that name on App Service (a

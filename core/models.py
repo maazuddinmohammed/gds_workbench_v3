@@ -579,8 +579,9 @@ def run_tools(cur, run, prompt, prepared, call, log):
     log("build_prompt", "completed", f"Prompt version {prompt['prompt_version_id']}.")
     tools = tool_definitions(model)
     stop, turns, summary = None, 0, None
+    conversation = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     try:
-        response = call([{"role": "system", "content": system}, {"role": "user", "content": user}], tools=tools)
+        response = call(conversation, tools=tools)
         while True:
             calls = [o for o in response.output if o.type == "function_call"]
             if not calls:
@@ -594,7 +595,8 @@ def run_tools(cur, run, prompt, prepared, call, log):
                        for c in calls]
             if turns % 5 == 0:
                 log("ai_call", "completed", f"Turn {turns}: {ctx['counts']['reads']} reads, {ctx['counts']['writes']} writes.")
-            response = call(outputs, tools=tools, previous_response_id=response.id)
+            conversation += [*response.output, *outputs]  # nothing is stored at the provider: each call sends it all
+            response = call(conversation, tools=tools)
     except AIError as error:
         stop = f"Stopped: {error} The draft keeps what was saved so far."
     log("ai_call", "completed", f"{turns} turns, {ctx['counts']['reads']} reads, {ctx['counts']['writes']} writes."
