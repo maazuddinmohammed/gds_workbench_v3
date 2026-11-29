@@ -92,6 +92,8 @@ plugin/
 - **The MCP address** is the App Service's `/mcp`: v2's address, where Maaz deploys the v3 MCP server (confirmed Nov 29). `scripts/build.py
   plugin --mcp-url <url>` builds the zip for another server, such as the local one. VS Code signs in with Microsoft
   by itself, as in v2.
+- **Versions start at 1.0.0** (Nov 29): v2's plugin is also named `atlas` (0.5.0) and v2's extension has the same ID,
+  `gds-workbench.atlas-bridge` (0.4.0), so v3's must be higher to replace them. Raise both with every release.
 
 **The helper script**, `scripts/atlas.py`, is one Python file using only what comes with Python. It moves files and
 shows them; it has no rules and no sign-in.

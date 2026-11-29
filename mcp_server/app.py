@@ -461,9 +461,11 @@ def where():
         return {"folder": setting("GDS_LOCAL_STORAGE_FOLDER")}
 
     def token():
-        query = urllib.parse.urlencode({"resource": "https://storage.azure.com/", "api-version": "2019-08-01",
-                                        "client_id": setting("GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID")})
-        request = urllib.request.Request(f"{setting('IDENTITY_ENDPOINT')}?{query}",
+        query = {"resource": "https://storage.azure.com/", "api-version": "2019-08-01"}
+        client_id = setting("GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID", required=False)
+        if client_id:  # a user-assigned identity; without it, the App Service's own identity, as in v2
+            query["client_id"] = client_id
+        request = urllib.request.Request(f"{setting('IDENTITY_ENDPOINT')}?{urllib.parse.urlencode(query)}",
                                          headers={"X-IDENTITY-HEADER": setting("IDENTITY_HEADER")})
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read())["access_token"]
