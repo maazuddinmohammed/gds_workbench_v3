@@ -13,6 +13,7 @@ import { ReviewPage } from "./Review";
 import { ContextPage } from "./ContextPage";
 import { PromptPage, PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
+import { SettingsPage } from "./SettingsPage";
 import { STEPS, StepPage } from "./StepPage";
 
 export type Ctx = {
@@ -120,6 +121,7 @@ export function App() {
       {inProject && projectId !== null && (
         <>
           {page === "overview" && <OverviewPage ctx={ctx} />}
+          {page === "settings" && <SettingsPage ctx={ctx} />}
           {page === "scope" && <ScopePage ctx={ctx} />}
           {page === "context" && <ContextPage ctx={ctx} group={args[0] && decodeURIComponent(args[0])} />}
           {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
