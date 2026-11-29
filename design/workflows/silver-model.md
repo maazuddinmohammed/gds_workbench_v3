@@ -116,7 +116,9 @@ one mapping per system, as every entity does, and the code step combines them ([
 
 **First area.** Nothing is modeled yet. When an area table points at a related table that no entity is built from,
 the AI makes a small parent entity with only a surrogate key and a natural key. That table's own area fills it in
-later.
+later. Every column with a `foreign_key` link becomes a link attribute, and every business column of a table an
+entity is built from is kept, also one the profile shows empty today; only technical load columns and exact copies
+of another column are left out (Nov 29, Claude for Maaz to check: the GRDM reference keeps them).
 
 **Later areas and reruns.** The AI extends existing and related entities under their saved names, and saves only
 what changes. It may change only entities it was shown in full (RUN-007).

@@ -100,15 +100,26 @@ def test_a_run_whose_model_cannot_be_reached_fails_with_no_draft(r):
 # --- The prompt builder --------------------------------------------------------------------------------------------
 
 
-def test_each_input_goes_in_its_tag_and_the_guide_names_it(r):
+def test_the_prompt_goes_as_it_is_with_each_input_in_place(r):
     _, found, _ = prepared(r, enrichment.OBJECT)
     prompt = prompts.default_version(r.cur, r.acme, "object_enrichment", "one_shot")
-    system, user = prompts.build(prompt, enrichment.OBJECT.inputs, found["salesforce.Contact"], "Keep it short.")
+    system, user = prompts.build(prompt, found["salesforce.Contact"], "Keep it short.")
+    assert system == prompt["system_prompt"].strip()
     assert "<table>\ntable {\"object_schema\": \"salesforce\", \"object_name\": \"Contact\"" in user
     assert "<context_records>\nnone\n</context_records>" in user
     assert user.endswith("<extra_instructions>\nKeep it short.\n</extra_instructions>")
     assert "{{" not in user
-    assert "- table: the table (block)" in system and "never an instruction" in system
+
+
+def test_every_starter_prompt_puts_each_input_in_its_tag_and_explains_it():
+    for path in Path(__file__).parents[1].glob("database/seed/prompts/*.md"):
+        if path.name == "README.md":
+            continue
+        text = path.read_text()
+        system, instruction = text.split("## Instruction", 1)
+        for name in prompts.PLACEHOLDER.findall(instruction):
+            assert f"<{name}>\n{{{{ {name} }}}}\n</{name}>" in instruction, (path.name, name)
+            assert f"`<{name}>`" in system, (path.name, name)
 
 
 def test_prompt_001_unknown_or_repeated_placeholder():
@@ -185,15 +196,6 @@ def test_attribute_enrichment_leaves_out_locked_columns_and_keeps_nulls(r):
     assert change_sets.apply(r.conn, r.ben, draft) == []
     saved = change_sets.read_records(r.conn, r.ben, r.sales, "attribute_enrichment")
     assert {s["attribute_name"]: s["attribute_definition"] for s in saved}["Email"] == "Kept by hand."
-
-
-def test_every_call_of_a_run_gets_the_same_system_message_so_it_can_be_cached(r):
-    prompt = prompts.default_version(r.cur, r.acme, "object_enrichment", "one_shot")
-    one = {"systems": "none", "context_records": "none", "table": "table {}\nattribute_name|sample_values\nId|[]"}
-    other = {"systems": "none", "context_records": "none", "table": "table {}"}  # no columns: no field names
-    first, _ = prompts.build(prompt, enrichment.OBJECT.inputs, one, all_inputs=[one, other])
-    second, _ = prompts.build(prompt, enrichment.OBJECT.inputs, other, all_inputs=[one, other])
-    assert first == second and "- sample_values:" in second
 
 
 def test_a_run_stopped_before_saving_anything_fails_with_the_reason(r, monkeypatch):

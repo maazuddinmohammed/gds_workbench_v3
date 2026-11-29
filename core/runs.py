@@ -33,7 +33,7 @@ DEFAULT_MAX_TURNS = 100
 class Step:
     workflow: str  # application.run.project_workflow
     title: str  # for the draft's title, such as "Object enrichment"
-    inputs: dict  # input name -> what it holds, for the guide to the inputs and PROMPT-001
+    inputs: tuple  # the names of the step's inputs, for PROMPT-001; the prompt text says what each holds
     answer: dict  # the answer's strict JSON schema: {"name": ..., "schema": ...}
     items: Callable  # (cur, project_id, request) -> list of items; raises Refused("RUN-005") when one is missing
     prepare: Callable  # (cur, run, items) -> {item label: inputs}, a label None to skip, plus log lines
@@ -165,8 +165,7 @@ def _do(cur, run, step, credentials):
         return documents, 1
 
     log(cur, run_id, "build_prompt", "completed", f"Prompt version {prompt['prompt_version_id']}.")
-    messages = {label: prompts.build(prompt, step.inputs, inputs, run["extra_instructions"], prepared.values())
-                for label, inputs in prepared.items()}
+    messages = {label: prompts.build(prompt, inputs, run["extra_instructions"]) for label, inputs in prepared.items()}
     log(cur, run_id, "ai_call", "started", f"{len(messages)} calls.")
 
     def one(label):

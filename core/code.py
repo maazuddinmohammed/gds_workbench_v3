@@ -196,14 +196,7 @@ def records(model):
     return run
 
 
-INPUTS = {
-    "context_records": "the tenant's code Notes: layout and house standards",
-    "systems": "the tenant and the systems this file covers: one view per system, each with its meta.system lookup",
-    "starter_sql": "the SQL to complete: every field of the mappings in place; text in [brackets] is a mapping's words",
-    "sql_tables": "every table and entity the mappings use (blocks), by alias within each system, with the name SQL "
-                  "uses, each column's type and the batch column",
-    "existing_code": "the file's saved SQL, or none: a rerun updates it to match the starter",
-}
+INPUTS = ("context_records", "systems", "starter_sql", "sql_tables", "existing_code")
 
 
 def step(model):

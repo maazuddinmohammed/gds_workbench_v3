@@ -116,6 +116,17 @@ check, Open Local Workbench), plain JavaScript. `scripts/build.py plugin` and `b
 set answers list only the parts that change. Tried end to end on this Mac against a local MCP server; Copilot itself, a
 Claude Code model run and everything on Azure are not tried.
 
+**Nov 29, overnight: the eight AI steps' prompts rewritten and scored (Claude; decisions for Maaz to check are in
+`design.md`, "Prompts", and in the design files of each step):** a prompt is now sent as it is written: its system
+text explains every input under `### Inputs`, and its instruction puts each input in a tag of its name. The builder
+adds only the person's extra instructions. Every starter prompt has the same shape (task, inputs, how to do it,
+rules, reruns, answer). Subject areas are found from anchors and named in PascalCase; the Silver model keeps every
+business column, makes a link of every link and a code entity of every code column with no code table; the Gold model
+makes a history entity a second source of its main entity's Gold entity and links dimensions to dimensions. Scored with
+`evaluation/guide.md` against v2's GRDM code (first run on real data; run folders and `decisions.md` in the git-ignored
+`atlas-kpi/`): with Luna, Silver links went from 46% to 81%, Gold links from 31% to 78%, Silver columns from 77% to
+99%, relationships from 44% to 60%, fact or dimension from 70% to 80%. No SQL was run (no Databricks, no rows).
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
@@ -308,10 +319,15 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
    Settings, name and description save through a change set (Nov 29, Maaz); the page edits all of them.
 7. A tool Run stopped part way (rate limit, max turns) can leave an entity with no attributes, and its draft then
    cannot be applied until a person takes those records out. Decide whether the draft should leave out such entities.
+   On Nov 29 a Silver area of 19 tables hit Luna's 2M tokens per minute, and three calls failed on a connection error:
+   no retries, as designed.
 8. Not built yet: splitting a mapping of more than 100 attributes, a reason column for unmapped attributes (the reason
    is in the Run log only), Apply checking the upload number.
 9. Step 5e: build and deploy by hand when ready (`scripts/build.py`). The GRDM results live only in the local
    `gds_local` database (`load_grdm.py --fresh` wipes them).
+10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
+   relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
+   Real samples, or none, give a truer test.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

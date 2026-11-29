@@ -126,17 +126,7 @@ def records(model):
     return run
 
 
-INPUTS = {
-    "context_records": "the tenant's validation Notes (business rules to check) and mapping Notes (the house "
-                       "standards the code applies)",
-    "systems": "the tenant and the system whose loaded rows the checks test",
-    "target_entity": "the loaded table (block): its SQL name, then one row per column in load order with its type, "
-                     "marks, parent by alias and applied mapping line; then the audit columns the load adds",
-    "mapping_part": "the applied mapping part: which source rows should arrive, and how they join",
-    "mapping_tables": "the mapping's tables and lookups (blocks), with the same aliases, each with its SQL name and "
-                      "batch column; a lookup lists its audit columns",
-    "existing_checks": "the group's saved checks with their locks, or none: a rerun builds on them",
-}
+INPUTS = ("context_records", "systems", "target_entity", "mapping_part", "mapping_tables", "existing_checks")
 
 
 def step(model):

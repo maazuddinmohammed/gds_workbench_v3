@@ -411,6 +411,13 @@ The operations and the exact input and output of every MCP tool are in `design/o
 - Dropped from v2: prompt code, workflow stage tables, ownership scope column, publish and retire status, digest,
   agent tool names (the tools come from the code for each step), prompt assignments.
 - At Run you pick a prompt version and can add extra instructions for that run. Each run records both.
+- **A prompt is sent as it is written** (Nov 29, Maaz: inputs were not in tags and not explained). The system text
+  explains each input under `### Inputs`, and the instruction puts each input in a tag of its name around its
+  placeholder. `core/prompts.py` adds nothing else but the person's extra instructions in `<extra_instructions>`: the
+  hidden guide to the inputs and fields is gone, and a step's `inputs` are only its names (for PROMPT-001).
+- **The starter prompts were rewritten** (Nov 29, Claude overnight, for Maaz to check) to one shape: the task, the
+  inputs, how to do it as numbered steps, rules, reruns, the answer with an example. They were tried on GRDM with
+  Luna and scored with `evaluation/guide.md`; the results are in the thread summary.
 - VS Code does not read these prompts (Nov 21, Maaz, replacing the Nov 18 note): there the plugin's skills are the
   instructions. The prompts are written for Runs in the web app.
 

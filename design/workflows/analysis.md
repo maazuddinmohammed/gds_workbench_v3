@@ -117,7 +117,7 @@ that message.
 |---|---|---|---|
 | `systems` | JSON | the tenant and every system in scope | a link can cross systems |
 | `context_records` | grouped | `source_information` and `analysis_requirement` | facts ("Account.SAP_Customer_Number__c holds the customer's number in SAP") and rules ("never link on a created-by column") |
-| `to_tables` | blocks | every scope table, this one included, with only the columns marked as natural key, surrogate key or foreign key candidate in attribute enrichment, and a few stored samples | the columns a link may point at; types and samples show whether formats match (`0000012345` against `12345`) |
+| `to_tables` | blocks | every scope table, this one included, with its Grain and only the columns marked as natural key, surrogate key or foreign key candidate in attribute enrichment, and a few stored samples | the columns a link may point at; the Grain says which table holds one row per the thing referred to (Nov 29); types and samples show whether formats match (`0000012345` against `12345`) |
 | `from_table` | block | the Run's table, without technical columns, with counts and samples | links start here, usually at a foreign key candidate |
 | `relationships_from_this_table` | rows | the saved links that start in this table, with their validation counts, switched-off ones included | the AI may keep, change or switch these off; a switched-off link was rejected by a person |
 | `relationships_to_this_table` | rows | the saved links from other tables that point at this table | read only, so the AI does not add the same pair the other way round |
