@@ -11,6 +11,7 @@ import type { Row } from "./Records";
 import { EnrichmentView } from "./Enrichment";
 import { ProfilingView } from "./Profiling";
 import { RelationshipsView } from "./Relationships";
+import { SubjectAreasView } from "./SubjectAreas";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
 import { LockNote } from "./proto";
@@ -38,36 +39,6 @@ type StepDef = {
 
 
 
-function SubjectAreasView({ ctx, detail, version }: ViewProps) {
-  const areas = useRecords(ctx, "subject_area", version);
-  const tables = useRecords(ctx, "subject_area_table", version);
-  const scope = useRecords(ctx, "project_input_scope", version);
-  if (detail) {
-    return (
-      <section className="detail-section">
-        <DetailHeader back="#/step/subject-areas" label="Subject Areas" title={detail} />
-        <p>{areas.find((a) => a.subject_area_name === detail)?.subject_area_definition as string}</p>
-        <Records rows={tables.filter((t) => t.subject_area_name === detail)} rowKey={tableKey} columns={["object_name", "object_schema"]}
-          labels={{ object_name: "Table", object_schema: "Schema" }} />
-      </section>
-    );
-  }
-  const used = new Set(tables.filter((t) => t.is_active).map(tableKey));
-  const unassigned = scope.filter((s) => s.is_active && !used.has(tableKey(s)));
-  return (
-    <section className="detail-section">
-      <Records
-        rows={areas.map((a) => ({ ...a, tables: tables.filter((t) => t.is_active && t.subject_area_name === a.subject_area_name).length }))}
-        rowKey={(a) => String(a.subject_area_name)}
-        onOpen={(a) => ctx.go(`#/step/subject-areas/${a.subject_area_name}`)}
-        columns={["subject_area_name", "subject_area_definition", "tables"]}
-        labels={{ subject_area_name: "Area", subject_area_definition: "Definition", tables: "Tables" }}
-        empty="No subject areas yet."
-      />
-      {unassigned.length > 0 && <p className="warning">In no area ({unassigned.length}): {unassigned.map((s) => s.object_name).join(", ")}</p>}
-    </section>
-  );
-}
 
 function modelView(m: "operational" | "dimensional", page: string) {
   return function ModelView({ ctx, detail, picks, setPicks, version }: ViewProps) {
@@ -247,6 +218,7 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI groups the scope tables into business areas. Each area then gets its own Silver and Gold Run.",
     actions: [{ workflow: "subject_area", label: "Run Subject Areas" }],
     pick: { kind: "none" },
+    ownBar: true,
     View: SubjectAreasView,
   },
   silver: {
