@@ -48,6 +48,11 @@ The full design page from the planning thread has more detail; this file is the 
 - The tools were settled in the Operations tables step (Nov 21): see "Operations and MCP tools" below. Left for when
   the extension is built: whether it calls the helper script or packs and uploads itself. To try on Azure: the server
   handing out upload links, Claude Code signing in to the MCP server, one upload of the biggest real project.
+- How the Local Workbench page reaches the folder is decided with the helper script and the Extension Bridge, when
+  they are built, since the three go together (Nov 29, Maaz).
+- **Agent context** (Nov 29, Maaz): what AI sessions in VS Code learn is kept as context of the Agent type, pulled as
+  `context_records/agent.jsonl`. The snapshot's README tells the AI to read it first and to add a context record
+  there to keep something new; the push makes it a draft like any change. No separate instructions file.
 
 ## Operations and MCP tools (Nov 21, Maaz)
 

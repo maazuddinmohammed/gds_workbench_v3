@@ -122,7 +122,8 @@ linked to its file and line, as the files are on disk.
 
 ## Decided when we build it
 
-- How the Local Workbench reaches the folder.
+- How the Local Workbench reaches the folder. Decided together with the helper script and the Extension Bridge, when
+  they are built, since the three go together (Nov 29, Maaz).
 - Step 4c builds the scope part first: `gds.json`, `README.md`, `scope.jsonl` and the metadata snapshot.
 - Built so far (Nov 29): `settings.jsonl` (parts `project` and `project_config`), `scope.jsonl`,
   `context_records/<context type>.jsonl` (its groups, then their records), `subject-areas.jsonl` (areas, then their

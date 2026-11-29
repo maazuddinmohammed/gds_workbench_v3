@@ -289,8 +289,9 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 3. Try `execute_databricks_sql` on a real workspace, with item 4's connection values.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
-5. The rest of the Bridge: the helper script, the Extension Bridge, 4d. (The project and metadata snapshots are
-   built, Nov 29; their storage links are untried on Azure.)
+5. The rest of the Bridge: the helper script, the Extension Bridge, 4d, built together, and how the Local Workbench
+   reaches the folder decided then (Nov 29, Maaz). (The project and metadata snapshots are built, Nov 29; their
+   storage links are untried on Azure. The snapshot's README sends the AI to `context_records/agent.jsonl` first.)
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).

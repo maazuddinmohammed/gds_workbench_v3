@@ -1,4 +1,4 @@
-# Agent Notes for VS Code
+# Agent context for VS Code
 
 Shared knowledge for AI sessions in VS Code, kept in one central place, so a new session does not start from nothing.
 
@@ -6,20 +6,19 @@ Shared knowledge for AI sessions in VS Code, kept in one central place, so a new
 
 ```mermaid
 flowchart LR
-    A["Person A in VS Code<br/>agent learns terminology,<br/>working instructions"] -- "saved as Notes<br/>of the Agent type" --> NOTES[("Agent Notes<br/>in the project")]
-    NOTES -- "come with the project snapshot" --> B["Person B<br/>new session"]
-    B --> FILE["Agent rebuilds its local<br/>instructions file"]
+    A["Person A in VS Code<br/>the AI learns terminology,<br/>working instructions"] -- "adds a context record<br/>to context_records/agent.jsonl,<br/>push, draft, Apply" --> CTX[("Context of the<br/>Agent type<br/>in the project")]
+    CTX -- "comes with the pull" --> B["Person B<br/>new session"]
+    B --> READ["the AI reads<br/>context_records/agent.jsonl first"]
 ```
 
 ## Decided
 
-- Agent Notes use the same tables as every other Note, with their own type.
-- They serve VS Code. Examples: project terminology, or the contents of an agent instructions file.
-- Anyone starting a new session gets them out of the box.
-- The same Notes tables serve both the web app (through the prompt builder) and VS Code.
-
-## Decided when we build it
-
-- How the agent turns them into a local instructions file. They arrive as files in the project snapshot; there is
-  no tool that reads Notes (Nov 21, Maaz).
-- How a session saves a new Agent Note. Like every change, it goes through a draft that a person reviews, then applies or tells the AI to apply.
+- Agent context uses the same tables as every other context, with its own context type, Agent.
+- It serves VS Code. Examples: project terminology, or working instructions such as "always do X this way".
+- Anyone starting a new session gets it out of the box.
+- The same context tables serve both the web app (through the prompt builder) and VS Code.
+- It arrives as `context_records/agent.jsonl` in the project snapshot; there is no tool that reads context (Nov 21,
+  Maaz). The snapshot's README tells the AI to read that file first, and to add a context record there to keep
+  something new for the next session. There is no separate local instructions file (Nov 29, Maaz).
+- A new record goes through the push like every change: a draft that a person reviews, then applies or tells the AI
+  to apply.
