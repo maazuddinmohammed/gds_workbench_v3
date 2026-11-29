@@ -57,6 +57,7 @@ ROUTES = [
     ("GET", "/api/tenants/{tenant_id}/tables", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/projects", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/systems", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/members", None, "manage"),
     ("GET", "/api/tenants/{tenant_id}/metadata", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/metadata/{group}/{sheet}", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/metadata-columns", None, "read"),

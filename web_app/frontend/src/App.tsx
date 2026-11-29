@@ -8,6 +8,7 @@ import { api, ApiError } from "./api";
 import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
 import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
 import { HomePage } from "./HomePage";
+import { TenantAccessPage } from "./TenantAccessPage";
 import { MetadataPage } from "./MetadataPage";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
 import { ReviewPage } from "./Review";
@@ -95,7 +96,7 @@ export function App() {
   if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
   if (page === "entry")
     return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
-  const inProject = !["home", "metadata", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
+  const inProject = !["home", "metadata", "access", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
   const ctx: Ctx = {
     user,
     tenant,
@@ -113,6 +114,7 @@ export function App() {
   const pages = (
     <>
       {page === "home" && <HomePage ctx={ctx} projects={projects} />}
+      {page === "access" && <TenantAccessPage ctx={ctx} projects={projects} />}
       {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args[0])} />}

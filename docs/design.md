@@ -622,6 +622,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   chosen, because the backend takes a list and GRDM has about 90 entities. The page's own checkboxes are for the bulk
   bar only. **Profiling** is the prototype's results ledger and a table's column profiles with its sample values; the
   prototype's Environment and Last profiled columns are left out, because a profile does not store them yet.
+- **The pages for features not built yet are the prototype's, read only** (Nov 29): Settings (on the ribbon) shows
+  the project's settings, Metadata shows the tenant's catalog as sheets (`core/metadata.py`), and Tenant Access
+  (Tenant Admins only, `access.list_members`) shows the people, the catalog lock and the project locks. Saving them
+  waits for decisions (settings directly or through a change set; who changes roles and switches, which the user load
+  does today; SQL access with ACCESS-010).
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.

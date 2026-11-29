@@ -135,6 +135,11 @@ def metadata_columns(tenant_id: int, object_schema: str, object_name: str, user=
     return metadata.table_columns(conn, user.principal_id, tenant_id, object_schema, object_name)
 
 
+@app.get("/api/tenants/{tenant_id}/members")
+def members(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
+    return access.list_members(conn, user.principal_id, tenant_id)
+
+
 @app.get("/api/tenants/{tenant_id}/projects")
 def tenant_projects(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return projects.list_projects(conn, user.principal_id, tenant_id)
