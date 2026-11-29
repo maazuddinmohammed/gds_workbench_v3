@@ -41,6 +41,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
   const lines = useRecords(ctx, `${m}_attribute_mapping`, version);
   const entities = useRecords(ctx, `${m}_entity`, version);
   const attributes = useRecords(ctx, `${m}_attribute`, version);
+  const attrSources = useRecords(ctx, `${m}_attribute_source`, version).filter((a) => a.is_active);
   const silver = useRecords(ctx, "operational_entity", version);
   const sources = useRecords(ctx, `${m}_entity_source`, version).filter((x) => x.is_active);
   const silverMappings = useRecords(ctx, "operational_object_mapping", version).filter((x) => x.is_active);
@@ -82,7 +83,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
     const e = x && entities.find((r) => ent(m, r) === ent(m, x));
     if (!x) return null;
     const props = { ctx, m, mapping: x, entity: e, lines: linesOf(x), attributes: attributes.filter((a) => ent(m, a) === ent(m, x)) };
-    return editing ? <MappingEdit {...props} silver={silver} /> : <MappingPage {...props} />;
+    return editing ? <MappingEdit {...props} silver={silver} /> : <MappingPage {...props} attrSources={attrSources.filter((a) => ent(m, a) === ent(m, x))} />;
   }
   const systems = [...new Set(mappings.map((x) => String(x.system_code)))].sort();
   const list = mappings.filter((x) => (system === "all" || x.system_code === system) && (!f.status || onOff(x.is_active) === f.status) && (!f.lock || lockWord(x.is_locked) === f.lock))
@@ -161,8 +162,17 @@ const Expr = ({ v, empty, code }: { v: unknown; empty: string; code?: boolean })
   <p className={`mapping-logic-expression${code ? " is-code" : ""}`}>{v ? String(v) : <span className="atlas-quiet">{empty}</span>}</p>
 );
 
-function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes }: Props) {
+function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes, attrSources }: Props & { attrSources: Row[] }) {
   const tables = (x[`${m}_object_mapping_tables`] as Table[]) ?? [];
+  // A line's source attributes: the model's attribute sources that come from this mapping's own tables, by their alias.
+  const aliasOf = new Map(tables.map((t) => [tableName(t).toLowerCase(), t.alias]));
+  const sourcesOf = (attr: unknown) => attrSources.filter((a) => a[`${m}_attribute_name`] === attr).flatMap((a) => {
+    const table = m === "operational" ? `${a.object_schema}.${a.object_name}` : `${a.operational_entity_schema_name}.${a.operational_entity_name}`;
+    const column = String(m === "operational" ? a.attribute_name : a.operational_attribute_name);
+    const alias = aliasOf.get(table.toLowerCase());
+    return alias ? [{ alias, table, column }] : [];
+  });
+  const editHref = `#/step/mapping/${encodeURIComponent(mapKey(m, x))}|edit`;
   const byAttr = new Map(lines.map((l) => [String(l[`${m}_attribute_name`]), l]));
   const targets = attributes.filter((a) => a.is_active && !a.is_surrogate_key)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
@@ -186,7 +196,7 @@ function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes }: Props
             <div className="mapping-detail-controls">
               <div className="detail-badge-stack"><ActiveBadge active={x.is_active} /><LockBadge locked={x.is_locked} /></div>
               <div className="workflow-command-actions mapping-edit-actions">
-                <a className="button button-primary button-small" href={why ? undefined : `#/step/mapping/${encodeURIComponent(mapKey(m, x))}|edit`}
+                <a className="button button-primary button-small" href={why ? undefined : editHref}
                    aria-disabled={!!why} title={why}>Edit mapping</a>
                 <a className="button button-secondary button-small" href={codeOf}>Open the code</a>
               </div>
@@ -215,14 +225,21 @@ function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes }: Props
         </section>
         <section className="detail-section atlas-map-section">
           <header><h2>Attribute transformations</h2><span>{lines.length} of {targets.length} attributes</span></header>
-          <Ledger cols={2} scroll="table-scroll atlas-map-scroll" cls="atlas-map-table atlas-map-lines" label="Attribute transformations"
-                  head={<><th className="mapping-column-target">Target attribute</th><th>Transformation logic</th></>}>
+          <Ledger cols={4} scroll="table-scroll atlas-map-scroll" cls="atlas-map-table atlas-map-lines" label="Attribute transformations"
+                  head={<><th className="mapping-column-target">Target attribute</th><th>Transformation logic</th><th>Source attributes</th><th>Actions</th></>}>
             {targets.map((a) => {
               const l = byAttr.get(String(a[`${m}_attribute_name`]));
+              const src = sourcesOf(a[`${m}_attribute_name`]);
               return (
                 <tr key={String(a[`${m}_attribute_name`])}>
                   <td className="mapping-column-target"><span className="mapping-attribute-identity"><strong>{String(a[`${m}_attribute_name`])}</strong><small>{String(a[`${m}_attribute_data_type`])}</small></span></td>
                   <td className="atlas-map-logic">{l ? String(l[`${m}_attribute_mapping_transformation`]) : <span className="atlas-quiet">Not mapped: this system has no source for it.</span>}</td>
+                  <td className="atlas-map-src">{src.length ? (
+                    <span className="atlas-src-list">
+                      {src.map((s) => <span key={`${s.alias}.${s.column}`} className="atlas-src-chip" title={`${s.table}.${s.column}`}><span>{s.alias}.</span>{s.column}</span>)}
+                    </span>
+                  ) : <span className="atlas-quiet">None</span>}</td>
+                  <td><a className="text-action" href={why ? undefined : editHref} aria-disabled={!!why} title={why}>Edit</a></td>
                 </tr>
               );
             })}
