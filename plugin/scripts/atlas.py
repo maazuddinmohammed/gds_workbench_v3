@@ -87,7 +87,8 @@ def listing(folder):
         with zipfile.ZipFile(folder / CLEAN_COPY) as z:
             clean = {name: z.read(name) for name in z.namelist()}
     files = []
-    for path in sorted(p for p in folder.rglob("*") if p.is_file() and p.name != CLEAN_COPY):
+    paths = (p for p in folder.rglob("*") if p.is_file() and p.name != CLEAN_COPY)
+    for path in sorted(paths, key=lambda p: (p.parent != folder, p.parent.as_posix(), p.name)):  # the top files first
         name = path.relative_to(folder).as_posix()
         was = clean.get(name)
         files.append({"path": name, "state": "new" if was is None and name != "problems.json"
