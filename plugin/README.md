@@ -37,7 +37,21 @@ Start Claude Code in your working folder with the plugin: `claude --plugin-dir ~
 
 ## Use it
 
-Ask in plain words. Some examples:
+Say `Start Atlas`. It signs you in, lists what it can help with (explaining, the catalog, a project's setup, each step
+from enrichment to validation checks, all of it end to end, reviewing a change set, or your own request) and asks only
+what your pick needs: the tenant and project when more than one fits, what the work covers, whether you work hands-on
+or leave it to the AI, and, when they matter, two policies for this chat:
+
+| Policy | Asked when | Choices |
+|---|---|---|
+| SQL policy | the work can use your data and you have SQL access in the tenant (a Tenant Admin turns it on) | **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a decision), **Proactive** (also checks that make the work better); and the environment, `dev` unless you say |
+| Sub-agent policy | the work is large, such as a step over many tables or end to end | **None**, **the model of this chat**, or **a model you name** |
+
+Work that spans steps goes one step at a time, each its own change set waiting for your yes, because each step reads
+what the one before applied. To skip the questions, say it all at once:
+`Start Atlas. Tenant: Acme. Project: Sales. Build the Silver model for Customer. SQL: Essential. On my behalf.`
+
+Or ask in plain words. Some examples:
 
 - `Pull the Sales project and tell me where it stands.`
 - `Enrich the tables of the Orders subject area. Push when the check is clean.`
@@ -45,7 +59,7 @@ Ask in plain words. Some examples:
 - `Write the mapping for SalesOrder from SAP, then its load SQL.`
 - `Review change set 412 with me.` Then, after you have looked: `Yes, apply it.`
 - `Describe the columns of sap.VBAK in our metadata.`
-- `Remember that "GRDM" means the global regulatory data model.`
+- `Remember that "GL" means the general ledger.`
 
 Or work by hand: **Atlas: Pull** puts a project's files in your working folder, you or the AI change them, **Atlas:
 Push** sends them as a change set and saves its problems in `problems.json`, and **Atlas: Open Local Workbench** shows
@@ -56,7 +70,7 @@ or tell the AI to apply after you have looked.
 
 | Path | What it is |
 |---|---|
-| `skills/atlas/` | Start here: the rules that always hold, pull, push, check, review and apply |
+| `skills/atlas/` | Start here: the guided start, the rules that always hold, pull, push, check, review and apply |
 | `skills/atlas-steps/` | A project's steps, from scope to validation checks, done in the files |
 | `skills/atlas-metadata/` | The tenant's catalog: tables, columns, lineage and ingestion groups |
 | `scripts/atlas.py` | The helper script: `pull`, `push` and `view` (the Local Workbench) |

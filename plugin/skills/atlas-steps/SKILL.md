@@ -44,6 +44,10 @@ A new entity gets its own folder, like the others: its first line names it, as i
 
 ## Evidence from the data
 
+Follow the SQL policy the person chose (the `atlas` skill, Start): with **Never**, neither of these; with
+**Essential**, only to settle what blocks a decision; with **Proactive**, also checks that make the work better. If
+they have not chosen one, ask before the first.
+
 - `start_profiling_run` measures the scope tables (counts, lengths, samples where the project allows them) and saves
   them itself; follow it with `get_profiling_run`, then pull again to read the new numbers.
 - `execute_databricks_sql` runs one statement that only reads, when the person has SQL access. Use it to check a key,

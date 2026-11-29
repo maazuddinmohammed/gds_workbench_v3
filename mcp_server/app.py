@@ -197,7 +197,8 @@ def lock_answer(tenant_code, lock, user):
 @server.tool()
 def list_tenants(ctx: Context) -> dict:
     """Used for: picking the tenant to work in, and knowing before anything else what you may do there: your role,
-    whether MCP access is on, whether the catalog can be changed, and where the tenant's data sits in Databricks."""
+    whether MCP access and SQL access are on, whether the catalog can be changed, and where the tenant's data sits in
+    Databricks."""
 
     def work(conn, user):
         tenants = []

@@ -201,6 +201,11 @@ def test_list_tenants_gives_your_role_and_switches_by_code_without_ids(mcp):
     acme = next(t for t in answer["tenants"] if t["tenant_code"] == "ACME")
     assert (acme["tenant_role"], acme["mcp_access_enabled"], acme["permissions"]) == ("developer", True,
                                                                                      ["CHANGE", "READ"])
+    assert acme["sql_access_enabled"] is False
+    mcp.conn.execute("UPDATE security.tenant_principal_access SET sql_access_enabled = TRUE "
+                     "WHERE principal_id = %s AND tenant_id = %s", (mcp.ben, mcp.acme))
+    is_error, answer = result(mcp.call("list_tenants", {}))
+    assert next(t for t in answer["tenants"] if t["tenant_code"] == "ACME")["sql_access_enabled"] is True
     assert acme["data_lake_connection"] == {"tenant_code": "GDS", "system_code": "GDS_US", "connection_code": "gds_us"}
     assert "tenant_id" not in acme
 

@@ -123,6 +123,11 @@ the model, Context, settings and metadata (describe and register a table); each 
 GRDM, against the prompt work's full run: relationships 79% (64%), Silver links 86% (71%), Gold columns 99% (89%);
 weaker on fact or dimension (69%, 80%) and Gold links at the mapping stage (28%, 49%), where a history union is
 written as two FROM blocks that are not SQL. Both come from the shared prompts.
+Nov 29, evening: the plugin's guided start (Maaz): "start Atlas" signs in, lists what Atlas can help with (or carrying
+on in a pulled folder), asks only what the pick needs in one message (tenant and project, the work, hands-on or not,
+the SQL policy when the person has SQL access, the sub-agent policy for large work), pulls what the work needs and
+starts. `list_tenants` now shows `sql_access_enabled`, as `design/operations/shared.md` already said. Proven with fresh
+Claude Code sessions told only "start Atlas" (`design/vscode/plugin.md`).
 Nov 29, afternoon: the KPI extraction was checked by hand against v2's code and the snapshots. Four small extraction
 fixes moved the scores by a few points at most. Link recall now counts each link by the column it joins on, not by
 pair of tables (Maaz), which had flattered the prompt work. Rescored, the prompt work's Silver links are 71% (was 81%),
