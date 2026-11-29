@@ -32,6 +32,8 @@ How to model:
 - Link to the shared dimensions in `related_dimensional_entities` instead of making new ones; extend existing
   entities under their saved names.
 - Each source and attribute source gets a note for the mapping: how, not why.
+- Mark the driving source (`is_driving_source`): the Silver entity the entity takes its rows from, one for each
+  source system. Its other sources are joined to it.
 - Follow the Notes.
 
 How to use the tools:

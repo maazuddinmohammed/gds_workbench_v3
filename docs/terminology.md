@@ -110,6 +110,7 @@ If a new term comes up, add it here.
 | Key | The column that identifies a row. Every entity has one surrogate key, an identity column the load fills. |
 | Natural key | The source's own identifier for a row, for example UserNumber. Every entity marks it. Lookups match on it and the orchestrator merges on it. |
 | Entity source | A Source or Bronze table in scope (operational) or operational entity (dimensional) that feeds an entity (table `operational_entity_source` / `dimensional_entity_source`; v2: entity source mapping). |
+| Driving source | The entity source an entity takes its rows from, one for each source system; its other sources are joined to it (`is_driving_source`, Nov 29). The model step marks it; mapping and code read it. |
 | Attribute source | A column of one of those tables (operational) or operational attribute (dimensional) that feeds an attribute (table `operational_attribute_source` / `dimensional_attribute_source`). |
 | Silver key | The surrogate key of an operational entity, marked `is_surrogate_key`: an identity column the load fills, named `<Entity>ID`. Dimensional entities have one the same way, named `<Entity>Key`. |
 | Fixed conventions | The naming and key rules every Silver and Gold entity follows, built into `core/`: `SourceSystemID` last, one surrogate key, and how keys and links are named. Listed in `design/overview/path.md`. |

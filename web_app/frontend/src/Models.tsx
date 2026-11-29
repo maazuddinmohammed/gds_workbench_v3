@@ -233,7 +233,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
       </section>
       <section className="detail-section modeled-source-mappings">
         <header><h2>Entity sources</h2><span>{mySources.length} {m === "operational" ? "tables in scope" : "Silver entities"}</span></header>
-        <Ledger cols={6} empty="No source yet." head={<><th>System</th><th>Schema</th><th>{m === "operational" ? "Table" : "Silver entity"}</th><th>Note for mapping</th><th>Status</th><th>Details</th></>}>
+        <Ledger cols={7} empty="No source yet." head={<><th>System</th><th>Schema</th><th>{m === "operational" ? "Table" : "Silver entity"}</th><th>Driving source</th><th>Note for mapping</th><th>Status</th><th>Details</th></>}>
           {mySources.map((s) => {
             const open = opened.has(sourceKey(s));
             return (
@@ -242,6 +242,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
                   <td>{m === "operational" ? system.get(tableKey(s)) : "—"}</td>
                   <td>{String(m === "operational" ? s.object_schema : s.operational_entity_schema_name)}</td>
                   <td><strong>{brk(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
+                  <td>{s.is_driving_source ? <span className="atlas-chip">Driving</span> : "—"}</td>
                   <td className="modeled-source-rationale">{String(s[`${m}_entity_source_note`] ?? "—")}</td>
                   <td>{onOff(s.is_active)}</td>
                   <td><button className="text-action" type="button" aria-expanded={open} onClick={() => setOpened(toggled(opened, sourceKey(s)))}>
@@ -249,7 +250,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
                 </tr>
                 {open && (
                   <tr className="modeled-source-attributes">
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <table>
                         <thead><tr><th>{m === "operational" ? "Source column" : "Silver attribute"}</th><th>{L.name} attribute</th></tr></thead>
                         <tbody>

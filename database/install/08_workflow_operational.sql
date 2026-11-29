@@ -75,6 +75,7 @@ CREATE TABLE workflow.operational_entity_source (
     operational_entity_id          BIGINT NOT NULL,
     object_id                      BIGINT NOT NULL,
     operational_entity_source_note TEXT, -- note for mapping, for example "only active rows"
+    is_driving_source              BOOLEAN NOT NULL DEFAULT FALSE, -- the table the entity takes its rows from (one per source system); the others are joined to it
     is_locked                      BOOLEAN NOT NULL DEFAULT FALSE,
     is_active                      BOOLEAN NOT NULL DEFAULT TRUE,
     created_time                   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

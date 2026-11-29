@@ -158,3 +158,25 @@ def test_load_order_puts_parents_first_and_shares_a_number_when_entities_can_loa
     # Parents first; entities that can load at the same time share a number.
     assert order == {"User": 1, "SalesOrganization": 1, "Account": 2, "Contact": 3, "CustomerSalesArea": 3}
     assert load_order.make_draft(s.conn, s.ben, s.sales, "operational") == (None, [])  # nothing changes now
+
+
+def test_the_driving_source_is_saved_and_a_rerun_that_moves_it_drafts_the_change(s):
+    ctx, _ = ledger_for(s, "Customer accounts")
+    assert apply(s, replay(ctx)) == []
+    sources = change_sets.read_records(s.conn, s.ben, s.sales, "operational_entity_source")
+    account = next(x for x in sources if x["operational_entity_name"] == "Account")
+    assert account["is_driving_source"] is False  # the recorded answers come from before the flag
+    ctx, _ = ledger_for(s, "Customer accounts")
+    tool(ctx, "get_entity_details", {"model": "operational", "entity_schema_name": "silver_sales", "entity_name": "Account"})
+    saved = ctx["ledger"].get("silver_sales", "Account")
+    entity = {f: saved[f] for f in ("operational_entity_schema_name", "operational_entity_name", "operational_entity_type_code",
+                                    "operational_entity_definition", "operational_entity_grain", "is_merged")}
+    entity["sources"] = [{"object_schema": x["object_schema"], "object_name": x["object_name"],
+                          "operational_entity_source_note": x["operational_entity_source_note"],
+                          "is_driving_source": x["object_name"] == account["object_name"]} for x in saved["sources"].values()]
+    assert "error" not in tool(ctx, "save_entity", entity)
+    drafted = models.to_documents(ctx["ledger"])["operational_entity_source"]
+    assert [(x["object_name"], x["is_driving_source"]) for x in drafted] == [(account["object_name"], True)]
+    assert apply(s, {"operational_entity_source": drafted}) == []
+    sources = change_sets.read_records(s.conn, s.ben, s.sales, "operational_entity_source")
+    assert next(x for x in sources if x["operational_entity_name"] == "Account")["is_driving_source"] is True
