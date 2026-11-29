@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from psycopg.rows import dict_row
 
 from core.access import READ, require
-from core.catalog import ZONE_ORDER
+from core.catalog import SOURCE_SYSTEM, ZONE_ORDER
 from core.problems import NotFound
 
 
@@ -26,7 +26,7 @@ class ScopeTable:
     """One table in a project's scope, named by its row key, the same way a scope draft record names it."""
 
     tenant_code: str  # the tenant of the connection the table sits on
-    system_code: str
+    system_code: str  # the system of that connection
     connection_code: str
     object_schema: str
     object_name: str
@@ -37,6 +37,7 @@ class ScopeTable:
     table_is_active: bool  # false if the table, or its connection, is switched off in the catalog
     batch_attribute_name: str | None  # the column that names a row's ingestion batch, if the table has one
     column_count: int  # the table's active columns in the catalog
+    source_system_code: str  # the system its rows come from: for a Bronze copy, its source's (core/catalog.py)
 
 
 def list_projects(conn, principal_id, tenant_id, via_mcp=False):
@@ -139,14 +140,16 @@ def current_scope(conn, principal_id, project_id, include_switched_off=False, vi
                       lower(btrim(z.zone_code)) AS zone_code, st.tenant_code AS source_tenant_code,
                       s.is_active, s.is_locked, o.is_active AND c.is_active AS table_is_active, o.batch_attribute_name,
                       (SELECT count(*) FROM core.attribute AS a WHERE a.object_id = o.object_id AND a.is_active)
-                          AS column_count
+                          AS column_count, coalesce(src_sys.system_code, sy.system_code) AS source_system_code
                  FROM project.project_input_scope AS s
                  JOIN core.object AS o ON o.object_id = s.object_id
                  JOIN core.connection AS c ON c.connection_id = o.connection_id
                  JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id
                  JOIN core.system AS sy ON sy.system_id = c.system_id
                  JOIN core.tenant AS st ON st.tenant_id = o.source_tenant_id
-                 JOIN reference.zone AS z ON z.zone_id = o.zone_id
+                 JOIN reference.zone AS z ON z.zone_id = o.zone_id"""
+            + SOURCE_SYSTEM
+            + """
                 WHERE s.project_id = %(project_id)s AND (%(include_switched_off)s OR s.is_active)
                 ORDER BY coalesce(array_position(%(zone_order)s::text[], lower(btrim(z.zone_code))::text), 99),
                          lower(o.object_schema), lower(o.object_name), o.object_id""",

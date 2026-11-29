@@ -8,6 +8,8 @@ the word `none`. Things are named by the database's column names, never by id.
 
 import json
 
+from core.catalog import SOURCE_SYSTEM
+
 SAMPLE_CHARS = 60  # samples are cut at 60 characters
 NONE = "none"
 
@@ -54,14 +56,7 @@ SELECT o.object_id, o.object_schema, o.object_name, o.batch_attribute_name,
   FROM project.project_input_scope AS s
   JOIN core.object AS o USING (object_id)
   JOIN core.connection AS c ON c.connection_id = o.connection_id
-  JOIN core.system AS sys ON sys.system_id = c.system_id
-  LEFT JOIN LATERAL (  -- a Bronze copy takes its source's system (ingestion lineage), as Python only uses it for that
-       SELECT ss.system_code FROM core.ingestion_object_mapping AS m
-         JOIN core.object AS so ON so.object_id = m.source_object_id
-         JOIN core.connection AS sc ON sc.connection_id = so.connection_id
-         JOIN core.system AS ss ON ss.system_id = sc.system_id
-        WHERE m.target_object_id = o.object_id AND m.is_active
-        ORDER BY m.ingestion_object_mapping_id LIMIT 1) AS src_sys ON TRUE
+  JOIN core.system AS sys ON sys.system_id = c.system_id""" + SOURCE_SYSTEM + """
   LEFT JOIN workflow.object_enrichment AS e ON e.project_id = s.project_id AND e.object_id = o.object_id AND e.is_active
  WHERE s.project_id = %(project_id)s AND s.is_active AND o.is_active
  ORDER BY lower(o.object_schema), lower(o.object_name)"""

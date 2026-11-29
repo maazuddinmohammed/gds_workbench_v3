@@ -51,6 +51,15 @@ def test_scope_lists_active_rows_in_zone_order_named_by_row_key(cat, orders):
     )
 
 
+def test_a_bronze_scope_table_names_the_system_its_rows_come_from(cat, orders):
+    cat.conn.execute("INSERT INTO core.ingestion_object_mapping (source_object_id, target_object_id) VALUES (%s, %s)",
+                     (cat.erp_source, cat.erp_bronze))
+    scope = {t.object_name: t for t in current_scope(cat.conn, cat.eve, orders, include_switched_off=True)}
+    assert (scope["orders"].system_code, scope["orders"].source_system_code) == ("GDS_US", "ERP_DB")  # lineage
+    assert scope["calendar"].source_system_code == "GDS_US"  # a copy with no lineage keeps the lake's
+    assert scope["VBAK"].source_system_code == "ERP_DB"  # a source table, its own
+
+
 def test_scope_rows_taken_out_show_only_when_asked_for(cat, orders):
     scope = current_scope(cat.conn, cat.eve, orders, include_switched_off=True)
     assert [(t.object_name, t.is_active) for t in scope] == [("VBAK", True), ("orders", False), ("calendar", True)]

@@ -176,7 +176,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const L = LAYER[m];
   const why = e.is_locked ? "This entity is locked. Unlock it first." : whyNoChange(ctx);
-  const system = new Map(scope.map((t) => [tableKey(t), t.system_code]));
+  const system = new Map(scope.map((t) => [tableKey(t), t.source_system_code]));
   const attrs = attrsOf(e);
   const mySources = sources.filter((s) => name(s) === name(e));
   const myLinks = links.filter((l) => name(l) === name(e));

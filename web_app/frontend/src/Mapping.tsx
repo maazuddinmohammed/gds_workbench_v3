@@ -54,7 +54,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
   const order = new Map(entities.map((e) => [ent(m, e), Number(e[`${m}_entity_dependency_order`] ?? 1e9)]));
   const linesOf = (x: Row) => lines.filter((l) => mapKey(m, l) === mapKey(m, x) && l.is_active);
   // A Silver mapping comes from a system of the entity's source tables; a Gold one from a system its Silver sources load from.
-  const systemOfTable = new Map(scope.map((t) => [tableKey(t), t.system_code]));
+  const systemOfTable = new Map(scope.map((t) => [tableKey(t), t.source_system_code]));
   const silverName = (r: Row) => `${r.operational_entity_schema_name}.${r.operational_entity_name}`;
   const sourcesOf = (key: string) => sources.filter((x) => ent(m, x) === key);
   const systemsFor = (key: string) => [...new Set(m === "operational"
@@ -252,7 +252,7 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver, isNew }: P
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
   // Silver maps from the system's scope tables and looks up Silver entities; Gold maps from Silver entities.
   const choices: Table[] = [
-    ...(m === "operational" ? scope.filter((t) => t.system_code === x.system_code).map((t) => ({ alias: "", role: "source", object_schema: t.object_schema, object_name: t.object_name })) : []),
+    ...(m === "operational" ? scope.filter((t) => t.source_system_code === x.system_code).map((t) => ({ alias: "", role: "source", object_schema: t.object_schema, object_name: t.object_name })) : []),
     ...silver.filter((e) => e.is_active).map((e) => ({ alias: "", role: "lookup", operational_entity_schema_name: String(e.operational_entity_schema_name), operational_entity_name: String(e.operational_entity_name) })),
   ];
   const set = (i: number, t: Partial<Table>) => setTables(tables.map((old, j) => (j === i ? { ...old, ...t } : old)));

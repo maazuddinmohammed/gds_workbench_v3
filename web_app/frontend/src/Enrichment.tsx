@@ -30,14 +30,14 @@ export function EnrichmentView(props: ViewProps) {
     return t ? <EnrichmentTable {...props} table={t} saved={byTable.get(detail)} columns={columns.filter((c) => tableKey(c) === detail)} /> : null;
   }
 
-  const list = scope.filter((t) => (!f.system || t.system_code === f.system) && (!f.zone || t.zone_code === f.zone)
+  const list = scope.filter((t) => (!f.system || t.source_system_code === f.system) && (!f.zone || t.zone_code === f.zone)
     && (!f.name || tableKey(t).toLowerCase().includes(f.name.toLowerCase())));
   const keys = list.map(tableKey);
   const pickedRows = enriched.filter((e) => picks.has(tableKey(e)));
   const q = quick ? scope.find((t) => tableKey(t) === quick) : undefined;
   const qe = q && byTable.get(quick!);
   const qc = q ? columns.filter((c) => tableKey(c) === quick) : [];
-  const systems = [...new Set(scope.map((t) => t.system_code))].sort();
+  const systems = [...new Set(scope.map((t) => t.source_system_code))].sort();
 
   return (
     <div className="metadata-enrichment-screen workflow-command-center">

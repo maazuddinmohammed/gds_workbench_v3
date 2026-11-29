@@ -25,7 +25,7 @@ export function ProfilingView(props: ViewProps) {
     return t ? <ColumnProfiles {...props} table={t} profiles={profiles.filter((p) => tableKey(p) === detail)} /> : null;
   }
   const of = (t: ScopeTable) => profiles.filter((p) => tableKey(p) === tableKey(t));
-  const list = scope.filter((t) => (!f.source || t.source_tenant_code === f.source) && (!f.system || t.system_code === f.system)
+  const list = scope.filter((t) => (!f.source || t.source_tenant_code === f.source) && (!f.system || t.source_system_code === f.system)
     && t.object_schema.toLowerCase().includes(f.schema.toLowerCase()) && t.object_name.toLowerCase().includes(f.name.toLowerCase()));
   const opts = (values: string[]) => [["", "All"], ...[...new Set(values)].sort().map((v): [string, string] => [v, v])] as [string, string][];
   return (
@@ -39,7 +39,7 @@ export function ProfilingView(props: ViewProps) {
         <div className="workflow-filter-panel" hidden={!filters}>
           <form className="workflow-filterbar profiling-filterbar" onSubmit={(e) => e.preventDefault()}>
             <FilterSelect label="Tenant" value={f.source} options={opts(scope.map((t) => t.source_tenant_code))} onChange={(source) => setF({ ...f, source })} />
-            <FilterSelect label="System" value={f.system} options={opts(scope.map((t) => t.system_code))} onChange={(system) => setF({ ...f, system })} />
+            <FilterSelect label="System" value={f.system} options={opts(scope.map((t) => t.source_system_code))} onChange={(system) => setF({ ...f, system })} />
             <FilterInput label="Schema" value={f.schema} onChange={(schema) => setF({ ...f, schema })} />
             <FilterInput label="Table name" value={f.name} onChange={(name) => setF({ ...f, name })} />
             <FilterClear onClear={() => setF({ source: "", system: "", schema: "", name: "" })} />
@@ -52,7 +52,7 @@ export function ProfilingView(props: ViewProps) {
             return (
               <tr key={tableKey(t)}>
                 <td><strong>{t.source_tenant_code}</strong></td>
-                <td><strong>{t.system_code}</strong></td>
+                <td><strong>{t.source_system_code}</strong></td>
                 <td>{t.object_schema}</td>
                 <td><strong>{brk(t.object_name)}</strong></td>
                 <td>{mine.length ? `${mine.length} columns` : "Not profiled"}</td>
