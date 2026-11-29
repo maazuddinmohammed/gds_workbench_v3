@@ -197,11 +197,13 @@ export function DetailHead({ back, label, title, sub, badges, children }: {
 
 // The hand edit dialog: fields of one saved record (or a new one); Make draft saves the changed record as a draft.
 // A "yn" field is a Yes, No or Unknown flag, saved as true, false or empty.
-export type Field = { name: string; label: string; type?: "text" | "area" | "code" | "select" | "yn"; options?: string[]; required?: boolean };
+export type Field = { name: string; label: string; type?: "text" | "area" | "code" | "select" | "yn"; options?: (string | [string, string])[]; required?: boolean };
 const shown = (f: Field, v: unknown) => (f.type === "yn" ? yn(v) : String(v ?? "").trim());
 const saved = (f: Field, v: string) => (f.type === "yn" ? (v === "Unknown" ? null : v === "Yes") : v || null);
-export function EditDialog({ ctx, small, title, part, record, fields, draftTitle, hint, onClose }: {
-  ctx: Ctx; small: string; title: string; part: string; record: Row; fields: Field[]; draftTitle: string; hint?: string; onClose: () => void;
+export function EditDialog({ ctx, small, title, part, record, fields, draftTitle, hint, toRecord = (r) => r, onClose }: {
+  ctx: Ctx; small: string; title: string; part: string; record: Row; fields: Field[]; draftTitle: string; hint?: string;
+  toRecord?: (r: Row) => Row; // turns what the form shows into the saved shape, where they differ
+  onClose: () => void;
 }) {
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -212,7 +214,7 @@ export function EditDialog({ ctx, small, title, part, record, fields, draftTitle
     if (missing) return setError(`${missing.label} is needed.`);
     const changed = fields.filter((f) => values[f.name] !== shown(f, record[f.name]));
     if (!changed.length) return setError("Nothing was changed, so there is no draft to make.");
-    makeDraft(ctx, part, [{ ...record, ...Object.fromEntries(changed.map((f) => [f.name, saved(f, values[f.name])])) }], draftTitle);
+    makeDraft(ctx, part, [toRecord({ ...record, ...Object.fromEntries(changed.map((f) => [f.name, saved(f, values[f.name])])) })], draftTitle);
   }
   const why = whyNoChange(ctx);
   return (
@@ -230,7 +232,10 @@ export function EditDialog({ ctx, small, title, part, record, fields, draftTitle
                 <span>{f.label}{f.required && <small> Required</small>}</span>
                 {f.type === "select" || f.type === "yn" ? (
                   <select name={f.name} defaultValue={shown(f, record[f.name])}>
-                    {(f.type === "yn" ? ["Unknown", "Yes", "No"] : f.options!).map((o) => <option key={o}>{o}</option>)}
+                    {(f.type === "yn" ? ["Unknown", "Yes", "No"] : f.options!).map((o) => {
+                      const [value, label] = typeof o === "string" ? [o, o] : o; // [saved value, words shown]
+                      return <option key={value} value={value}>{label}</option>;
+                    })}
                   </select>
                 ) : f.type === "text" ? (
                   <input name={f.name} defaultValue={String(record[f.name] ?? "")} autoComplete="off" />

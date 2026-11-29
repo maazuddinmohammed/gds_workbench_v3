@@ -100,7 +100,7 @@ const CIRCLE: Record<StepState, string> = {
   complete: "complete", waiting: "waiting", running: "running", failed: "failed", stopped: "failed", none: "neutral", neutral: "neutral",
 };
 const RIBBON: [string, string, boolean?][] = [
-  ["overview", "Overview"], ["scope", "Scope"], ["notes", "Notes", true],
+  ["overview", "Overview"], ["scope", "Scope"], ["context", "Context", true],
   ...Object.entries(STEPS).map(([key, s]): [string, string, boolean] =>
     [`step/${key}`, s.title, ["relationships", "gold"].includes(key)]),
 ];

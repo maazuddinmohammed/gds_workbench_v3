@@ -111,7 +111,7 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
                 <textarea readOnly rows={18} value={pane === "system" ? v.system_prompt : v.instruction_prompt} />
               </section>
               <section className="prompt-preview-section">
-                <p className="prompt-editor-note">The prompt builder adds the step's inputs, the guide to them and the Notes. They are not typed here.</p>
+                <p className="prompt-editor-note">The prompt builder adds the tables and the context for the step. They are not typed here.</p>
               </section>
             </div>
           </section>

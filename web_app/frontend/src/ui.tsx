@@ -68,7 +68,7 @@ export const DetailHeader = ({ back, label, title, sub }: { back: string; label:
 
 // Plain words for a list of records (a part), so a count reads without knowing the table names (the prototype's).
 const PART_WORDS: Record<string, string> = {
-  project_input_scope: "Scope tables", project_config: "Project settings", context_group: "Note groups", context_record: "Notes",
+  project_input_scope: "Scope tables", project_config: "Project settings", context_group: "Context groups", context_record: "Context",
   object_enrichment: "Table enrichment", attribute_enrichment: "Column enrichment", attribute_profile: "Column profiles",
   analysis_result: "Relationships", subject_area: "Subject areas", subject_area_table: "Tables of subject areas",
 };
