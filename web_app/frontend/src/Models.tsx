@@ -137,7 +137,7 @@ export function modelView(m: M) {
             <Ledger cols={8} cls="modeled-entity-ledger" label={`${L.name} entities`} empty={`No ${L.name} entities yet. Run the ${L.name} model for a subject area.`}
                     head={<>
                       <th><CheckAll keys={list.map((e) => name(e))} picked={picked} onSet={setPicked} /></th>
-                      <th>Schema</th><th>Entity name</th><th>Load order</th><th>Status</th><th>Lock</th><th>Updated</th><th />
+                      <th>Schema</th><th>Entity name</th><th>Load order</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
                     </>}>
               {list.map((e) => (
                 <tr key={name(e)}>

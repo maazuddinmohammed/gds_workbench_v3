@@ -25,3 +25,11 @@ thead th { text-transform: capitalize !important; }
 .atlas-audit-table td:nth-child(3) input { min-width: 7.5rem; }
 .atlas-audit-table .atlas-audit-def { width: auto; }
 .atlas-audit-table .atlas-audit-def input { min-width: 14rem; }
+/* The last column, Actions or not, is left aligned like every other column (Nov 29, Maaz; v2.css right-aligns it). On
+   Code, Quick view and Run again sit side by side. */
+:is(.mapping-table-scroll, .code-generation-table-scroll, .validation-check-table-scroll, .physical-catalog-scroll,
+    .projects-table-scroll) :is(th, td):last-child,
+.workflow-table-scroll .modeled-entity-ledger :is(th, td):last-child,
+.modeled-detail-page .entity-detail-attributes :is(th, td):last-child { text-align: left; }
+.code-generation-table-scroll :is(th, td):last-child { width: auto; }
+.row-actions { display: inline-flex; align-items: center; gap: 0.9rem; white-space: nowrap; }
