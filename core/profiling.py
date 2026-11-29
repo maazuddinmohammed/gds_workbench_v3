@@ -1,5 +1,5 @@
-"""Profiling: measuring the scope tables' columns on Databricks with queries the server writes, no AI
-(design/operations/databricks.md, as in v2).
+"""Profiling: measuring the scope tables' columns on Databricks with queries the server writes, no AI,
+as in v2.
 
 A profiling Run measures each picked table (every active scope table if none is picked): one aggregate query per 50
 columns (row count, non-null, distinct, blank, lengths), and when the project may store samples, one query for the

@@ -241,7 +241,7 @@ def records(project_id: int, part: str, user=Depends(signed_in), conn=Depends(da
     return change_sets.read_records(conn, user.principal_id, project_id, part, with_times=True)
 
 
-# --- Change sets (design/operations/change-sets.md): kind "project" or "metadata" (a tenant's catalog) ---------------
+# --- Change sets: kind "project" or "metadata" (a tenant's catalog) ---------------------------------------------------
 
 
 class NewDraft(BaseModel):

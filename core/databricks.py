@@ -1,5 +1,5 @@
 """Running read-only SQL on Databricks: profiling's own queries, and a person's own SQL through MCP
-(design/operations/databricks.md).
+(docs/rules/databricks-sql.md).
 
 One piece of calling code, like core/ai.py: the Databricks SQL Statement Execution API over HTTPS, with Python's own
 urllib, so no package is needed. The connection values come from the tenant's data lake connection for an

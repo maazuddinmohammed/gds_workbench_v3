@@ -300,7 +300,7 @@ def override_tenant_lock(tenant_code: str, ctx: Context) -> dict:
     return call_core(ctx, work)
 
 
-# --- Change sets (design/operations/change-sets.md): kind "project" (a project's) or "metadata" (a tenant's catalog) --
+# --- Change sets: kind "project" (a project's) or "metadata" (a tenant's catalog) -------------------------------------
 
 
 def known_kind(kind):
@@ -558,7 +558,7 @@ def load_upload_into_change_set(kind: str, change_set_id: int, upload_number: in
     return call_core(ctx, work)
 
 
-# --- Databricks (design/operations/databricks.md) ------------------------------------------------------------------
+# --- Databricks -------------------------------------------------------------------------------------------------------
 
 
 def secret(name):

@@ -207,7 +207,7 @@ def test_on_azure_storage_uses_the_app_services_own_identity_unless_a_client_id_
     assert [parse_qs(urlparse(url).query).get("client_id") for url in asked] == [None, ["client-1"]]
 
 
-# --- Tenants, projects and the tenant lock (design/operations/shared.md) ------------------------------------------
+# --- Tenants, projects and the tenant lock ------------------------------------------------------------------------
 
 CARA = "00000000-0000-4000-8000-000000000004"
 
@@ -261,7 +261,7 @@ def test_the_lock_tools_release_your_own_and_override_someone_elses(mcp, monkeyp
     assert tool("check_tenant_lock") == {"tenant_code": "ACME", "is_locked": False}
 
 
-# --- Change sets through MCP (design/operations/change-sets.md) --------------------------------------------------
+# --- Change sets through MCP --------------------------------------------------------------------------------------
 
 SF_ACCOUNT = {"tenant_code": "ACME", "system_code": "SALESFORCE_CRM", "connection_code": "salesforce_crm",
               "object_schema": "salesforce", "object_name": "Account", "is_active": True, "is_locked": False}
