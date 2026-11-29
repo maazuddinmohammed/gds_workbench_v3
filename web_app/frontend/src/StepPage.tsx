@@ -10,6 +10,7 @@ import { Records, tableKey, useRecords } from "./Records";
 import type { Row } from "./Records";
 import { EnrichmentView } from "./Enrichment";
 import { ProfilingView } from "./Profiling";
+import { RelationshipsView } from "./Relationships";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
 import { LockNote } from "./proto";
@@ -36,33 +37,6 @@ type StepDef = {
 };
 
 
-function RelationshipsView({ ctx, picks, setPicks, version }: ViewProps) {
-  const scope = useRecords(ctx, "project_input_scope", version);
-  const links = useRecords(ctx, "analysis_result", version);
-  const from = (l: Row) => `${l.from_object_schema}.${l.from_object_name}`;
-  const rows = scope
-    .filter((s) => s.is_active)
-    .map((s) => ({ ...s, links: links.filter((l) => l.is_active && from(l) === tableKey(s)).length }));
-  return (
-    <div className="atlas-two-columns">
-      <section className="detail-section">
-        <header><h2>Tables</h2><span>pick some, or Run for all</span></header>
-        <Records rows={rows} rowKey={tableKey} selected={picks} onSelect={setPicks} columns={["object_name", "links"]}
-          labels={{ object_name: "Table", links: "Links from it" }} />
-      </section>
-      <section className="detail-section">
-        <header><h2>Links</h2></header>
-        <Records
-          rows={links.map((l) => ({ ...l, from: `${l.from_object_name}.${l.from_attribute_name}`, to: `${l.to_object_name}.${l.to_attribute_name}` }))}
-          rowKey={(l) => `${l.from}>${l.to}`}
-          columns={["from", "to", "relationship_kind", "inferred_cardinality", "validation_result"]}
-          labels={{ relationship_kind: "Kind", inferred_cardinality: "Cardinality", validation_result: "Validation" }}
-          empty="No links yet."
-        />
-      </section>
-    </div>
-  );
-}
 
 function SubjectAreasView({ ctx, detail, version }: ViewProps) {
   const areas = useRecords(ctx, "subject_area", version);
@@ -265,6 +239,7 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI finds the links between scope tables, table by table: which column points at which key. It needs columns marked as keys by column enrichment.",
     actions: [{ workflow: "analysis", label: "Run Relationships" }],
     pick: { kind: "tables" },
+    ownBar: true,
     View: RelationshipsView,
   },
   "subject-areas": {
