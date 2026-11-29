@@ -154,8 +154,8 @@ current rows plus history as a valid union. Tried with Luna on GRDM prompts 5 an
 rescored run: 9 areas instead of 18, and only small code tables sit in several; 0 of 77 Gold mappings are invalid SQL
 (5 of 90 before), and Gold links now lose 6 points from model to mapping (18 before); holdings, firm actions,
 restrictions, devices and submissions are facts. Fact or dimension is 76% (80%); 8 of its misses are GRDM's setup
-tables, kept as dimensions on purpose. Weaker: in the 21-table Employee area Luna left 5 history tables unmodeled,
-so Silver table coverage is 94% (100%) and Silver columns 93% (99%).
+tables, kept as dimensions on purpose. Weaker: Luna left 5 tables unmodeled, 4 history tables of the 21-table Employee
+area and 1 response table, so Silver table coverage is 94% (100%) and Silver columns 93% (99%).
 
 ## Next
 
@@ -360,7 +360,7 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 10. The GRDM samples are made up table by table, so a column and the key it points at show different values; the
    relationships step rightly rejects such links. Tonight's test projects cleared them from the relationships step on.
    Real samples, or none, give a truer test.
-11. For Maaz to decide: in a 21-table subject area, Luna finished the Silver Run without modeling 5 history tables.
+11. For Maaz to decide: in a 21-table subject area, Luna finished the Silver Run without modeling 4 history tables.
    One line in the Silver prompt, "before you answer, check that every area table feeds an entity", may fix it.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
