@@ -26,8 +26,9 @@ The AI turns applied mappings into the SQL for one code file. The SQL only gives
 the merge, history, surrogate key and the other audit columns, is the orchestrator's job.
 
 **How it runs.** The person picks an entity and the systems the file covers, one or several, and names the file or
-keeps the suggested name, such as `employee_workday_hr.sql`. Python does not choose for them. It is one shot, with
-no samples and no tools, because the mappings already fix everything the SQL may touch: one AI call per file. The
+keeps the suggested name: the entity's name as it is, then the system when the file covers one, such as
+`Employee_WORKDAY_HR.sql`, or `Employee.sql` for several systems (Nov 29, Maaz). Python does not choose for them.
+It is one shot, with no samples and no tools, because the mappings already fix everything the SQL may touch: one AI call per file. The
 SQL is saved to `*_code` and `*_code_system`. The Run is refused if a picked mapping is not applied, or the file is
 locked.
 

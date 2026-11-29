@@ -72,7 +72,7 @@ def test_the_starter_sql_carries_every_mapping_field(s):
     mapped(s)
     _, _, label, inputs = step_run(s, "operational_code", {"code_files": [ACCOUNT]})
     starter = inputs["starter_sql"]
-    assert label == "account_sap_erp.sql"
+    assert label == "Account_SAP_ERP.sql"
     assert "CREATE OR REPLACE TEMPORARY VIEW temp_account_sap_erp AS (" in starter
     for line in answer("operational_mapping")["attributes"]:
         assert line["operational_attribute_mapping_transformation"] in starter

@@ -17,8 +17,8 @@ entity and system would load that system's data twice.
 **What happens.** The review shows a warning naming the entity, the system and both files. The person checks it
 and either fixes it or applies anyway.
 
-**Example.** User has `user_crm.sql` for CRM and `user_erp.sql` for ERP: fine. `user_all.sql` and
-`user_crm.sql` both listing CRM: warning.
+**Example.** User has `User_CRM.sql` for CRM and `User_ERP.sql` for ERP: fine. `User.sql` and `User_CRM.sql` both
+listing CRM: warning.
 
 ### CODE-002 · The SQL only reads, and parses
 *Blocks Apply · Approved*
