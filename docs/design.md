@@ -610,8 +610,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Scope** is the prototype's: In scope and Inactive tabs, pick rows to lock, unlock, deactivate or activate them,
   and Add Tables (Source or Bronze, the prototype's Tenant and System pickers, a search on schema, table or system,
   50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
-  Source, the data lake for Bronze); the System picker lists the tenant's systems for that zone (`GET
-  /api/tenants/{t}/systems`). Each makes a draft that opens on the review page; the old list of changes not saved yet
+  Source, the data lake for Bronze); the System picker lists the tenant's own systems (`GET
+  /api/tenants/{t}/systems`, the data lake left out), for both zones. Each makes a draft that opens on the review page; the old list of changes not saved yet
   (with Undo) is gone. Left out for now: the quick view.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
@@ -648,6 +648,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   filter and each Run's overview, log, AI usage and draft; it opens on a Run just started and follows it until it ends. A Run's own page shows the same
   detail. Detail pages have a Back link. Still to come: each list's own columns and filters as the prototype draws
   them, quick views, and editing by hand.
+- **A Bronze table's System is its source system** (Nov 29, Maaz; the prototype shows it so): the system of the Source
+  table it was ingested from, by the ingestion lineage (`SOURCE_SYSTEM` in `core/catalog.py`, the one piece of SQL the
+  catalog list, the scope list and the prompts share). A copy with no lineage keeps the data lake's. The row key still
+  names the connection's system (`system_code`), so drafts are unchanged; the lists carry `source_system_code`.
 - **Tables** (Nov 29, Maaz): each column is as wide as its content needs, and nothing runs into the next column. Codes
   never break; a long name may split once, at the underscore nearest its middle; text wraps; a table still too wide
   scrolls sideways. Every heading has a capital on each word ("Entity Name"), Metadata's too ("Tenant Code"), and the

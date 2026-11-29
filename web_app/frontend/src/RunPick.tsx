@@ -34,7 +34,7 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
       title: "Tables for this Run", head: ["Table", "System", "Zone", "Columns", pick.lockPart ? "Lock" : "Batch column"],
       lines: scope.map((t) => {
         const off = locked.has(tableKey(t)) ? "Locked. A Run leaves a locked row as saved." : undefined;
-        return { key: tableKey(t), off, cells: [`${t.object_schema}.${t.object_name}`, t.system_code, t.zone_code, t.column_count,
+        return { key: tableKey(t), off, cells: [`${t.object_schema}.${t.object_name}`, t.source_system_code, t.zone_code, t.column_count,
           pick.lockPart ? (off ? "Locked · left as saved" : "Open") : (t.batch_attribute_name ?? "None")] };
       }),
       request: (keys) => ({ tables: keys.map((k) => { const [object_schema, object_name] = split(k); return { object_schema, object_name }; }) }),

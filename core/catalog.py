@@ -21,6 +21,18 @@ ZONE_ORDER = ("source", "bronze", "silver", "gold")  # the order zones are liste
 SCOPE_ZONES = ("source", "bronze")  # SCOPE-001
 
 
+# The system a table's rows come from: a Bronze copy's is the system of the table it was ingested from (ingestion
+# lineage), and the data lake's own for a copy without lineage. Joined as `src_sys` to a query whose table is `o`.
+SOURCE_SYSTEM = """
+  LEFT JOIN LATERAL (
+       SELECT ss.system_code FROM core.ingestion_object_mapping AS m
+         JOIN core.object AS so ON so.object_id = m.source_object_id
+         JOIN core.connection AS sc ON sc.connection_id = so.connection_id
+         JOIN core.system AS ss ON ss.system_id = sc.system_id
+        WHERE m.target_object_id = o.object_id AND m.is_active
+        ORDER BY m.ingestion_object_mapping_id LIMIT 1) AS src_sys ON TRUE"""
+
+
 @dataclass(frozen=True)
 class CatalogTable:
     """One table of the catalog, as shown in the table list."""
@@ -35,7 +47,8 @@ class CatalogTable:
     is_global: bool  # the table belongs to a global tenant, not to the tenant you asked about
     connection_tenant_code: str  # the tenant of the connection the table sits on; first field of its row key
     connection_code: str  # where the table sits
-    system_code: str
+    system_code: str  # the system of the connection it sits on; part of its row key
+    source_system_code: str  # the system its rows come from (SOURCE_SYSTEM): for a Bronze copy, its source's
     is_active: bool  # false if the table or its connection is switched off
     can_scope: bool  # SCOPE-001 and SCOPE-002: this tenant's projects may put it in scope
 
@@ -92,22 +105,27 @@ def list_tables(
             "limit": PAGE_SIZE,
             "offset": (page - 1) * PAGE_SIZE,
         }
-        matching = """
+        matching = (
+            """
                  FROM core.object AS o
                  JOIN core.tenant AS st ON st.tenant_id = o.source_tenant_id
                  JOIN reference.zone AS z ON z.zone_id = o.zone_id
                  JOIN reference.object_type AS ot ON ot.object_type_id = o.object_type_id
                  JOIN core.connection AS c ON c.connection_id = o.connection_id
                  JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id
-                 JOIN core.system AS s ON s.system_id = c.system_id
+                 JOIN core.system AS s ON s.system_id = c.system_id"""
+            + SOURCE_SYSTEM
+            + """
                 WHERE (st.tenant_id = %(tenant_id)s OR (st.tenant_visibility = 'global' AND st.is_active))
                   AND (%(zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(zones)s::text[]))
                   AND (%(scope_zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(scope_zones)s::text[]))
                   AND (%(include_switched_off)s OR (o.is_active AND c.is_active))
-                  AND (%(system_code)s::text IS NULL OR lower(s.system_code) = lower(%(system_code)s))
+                  AND (%(system_code)s::text IS NULL
+                       OR lower(coalesce(src_sys.system_code, s.system_code)) = lower(%(system_code)s))
                   AND (%(search)s::text IS NULL
-                       OR strpos(lower(o.object_schema || '.' || o.object_name || ' ' || s.system_code),
-                                 lower(%(search)s)) > 0)"""
+                       OR strpos(lower(o.object_schema || '.' || o.object_name || ' ' || s.system_code || ' '
+                                       || coalesce(src_sys.system_code, '')), lower(%(search)s)) > 0)"""
+        )
 
         cur.execute("SELECT count(*) AS total" + matching, params)
         total = cur.fetchone()["total"]
@@ -116,6 +134,7 @@ def list_tables(
                       ot.object_type_code, st.tenant_id AS source_tenant_id, st.tenant_code AS source_tenant_code,
                       st.tenant_name AS source_tenant_name, st.tenant_visibility AS source_tenant_visibility,
                       ct.tenant_code AS connection_tenant_code, c.connection_code, s.system_code,
+                      coalesce(src_sys.system_code, s.system_code) AS source_system_code,
                       o.is_active AND c.is_active AS is_active"""
             + matching
             + """
@@ -142,6 +161,7 @@ def _to_table(row, tenant_id):
         connection_tenant_code=row["connection_tenant_code"],
         connection_code=row["connection_code"],
         system_code=row["system_code"],
+        source_system_code=row["source_system_code"],
         is_active=row["is_active"],
         can_scope=is_scope_zone(row["zone_code"])
         and is_scope_tenant(row["source_tenant_id"], row["source_tenant_visibility"], tenant_id),

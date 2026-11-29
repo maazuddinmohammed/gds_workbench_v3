@@ -97,7 +97,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
                              onChange={() => toggle(rowKey(t))} />
                     </td>
                     <td><strong>{t.source_tenant_code}</strong></td>
-                    <td><strong>{t.system_code}</strong></td>
+                    <td><strong>{t.source_system_code}</strong></td>
                     <td>{t.object_schema}</td>
                     <td>
                       <span className="scope-object-name"><strong>{brk(t.object_name)}</strong></span>
@@ -142,14 +142,14 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
   const inScope = new Set(scope.filter((t) => t.is_active).map(rowKey));
 
   useEffect(() => { api<typeof systems>("GET", `/api/tenants/${ctx.tenant.tenant_id}/systems`).then(setSystems).catch(ctx.showError); }, []);
-  useEffect(() => { setPage(1); setSystem(""); }, [zone]);
+  useEffect(() => setPage(1), [zone]);
   useEffect(() => setPage(1), [search, system]);
   useEffect(() => {
     const query = new URLSearchParams({ zones: zone, page: String(page), search, ...(system ? { system_code: system } : {}) });
     api<TablePage>("GET", `/api/tenants/${ctx.tenant.tenant_id}/tables?${query}`).then(setResult).catch(ctx.showError);
   }, [zone, search, system, page]);
-  // Source tables sit on the tenant's own systems; Bronze copies on the data lake's.
-  const zoneSystems = systems.filter((s) => (s.system_type_code === "DATA_LAKE") === (zone === "bronze")).map((s) => s.system_code);
+  // A Bronze copy sits on the data lake but comes from one of the tenant's own systems, so both zones pick from those.
+  const ownSystems = systems.filter((s) => s.system_type_code !== "DATA_LAKE").map((s) => s.system_code);
   const lake = ctx.tenant.data_lake_connection?.tenant_code;
 
   const pick = (t: CatalogTable) =>
@@ -191,7 +191,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
             <span>System</span>
             <select value={system} onChange={(e) => setSystem(e.target.value)}>
               <option value="">All systems</option>
-              {zoneSystems.map((s) => <option key={s} value={s}>{s}</option>)}
+              {ownSystems.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
           <label className="atlas-pick-field atlas-pick-search">
@@ -240,7 +240,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
                       <input className="project-review-checkbox" type="checkbox" aria-label={already ? "Already in scope" : "Select"}
                              checked={already || picks.has(t.object_id)} disabled={already} onChange={() => pick(t)} />
                     </td>
-                    <td>{t.system_code}</td>
+                    <td>{t.source_system_code}</td>
                     <td>{t.connection_code}</td>
                     <td>{t.object_schema}</td>
                     <th scope="row">{brk(t.object_name)}{already && <span className="atlas-chip is-muted">In scope</span>}</th>

@@ -88,7 +88,8 @@ export type CatalogTable = {
   is_global: boolean;
   connection_tenant_code: string;
   connection_code: string;
-  system_code: string;
+  system_code: string; // the connection's system: part of the row key
+  source_system_code: string; // the system its rows come from: for a Bronze copy, its source's (ingestion lineage)
   is_active: boolean;
   can_scope: boolean;
 };
@@ -106,6 +107,7 @@ export type ScopeTable = {
   table_is_active: boolean;
   batch_attribute_name: string | null;
   column_count: number;
+  source_system_code: string; // the system its rows come from: for a Bronze copy, its source's (ingestion lineage)
 };
 export type ScopeRecord = {
   tenant_code: string;

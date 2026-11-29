@@ -68,6 +68,15 @@ def test_system_filter(cat):
     assert cat.erp_source not in ids(list_tables(cat.conn, cat.eve, cat.erp, system_code="GDS_US"))
 
 
+def test_a_bronze_copy_comes_from_its_sources_system_once_the_lineage_says_so(cat):
+    assert by_id(list_tables(cat.conn, cat.eve, cat.erp))[cat.erp_bronze].source_system_code == "GDS_US"
+    cat.conn.execute("INSERT INTO core.ingestion_object_mapping (source_object_id, target_object_id) VALUES (%s, %s)",
+                     (cat.erp_source, cat.erp_bronze))
+    bronze = by_id(list_tables(cat.conn, cat.eve, cat.erp))[cat.erp_bronze]
+    assert (bronze.system_code, bronze.source_system_code) == ("GDS_US", "ERP_DB")  # the row key keeps the lake's
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, system_code="erp_db")) == [cat.erp_source, cat.erp_bronze]
+
+
 def test_unknown_zone_is_refused(cat):
     with pytest.raises(ValueError, match="platinum"):
         list_tables(cat.conn, cat.eve, cat.erp, zones=["platinum"])

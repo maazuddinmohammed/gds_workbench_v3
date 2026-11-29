@@ -23,7 +23,7 @@ export function ContextPage({ ctx, group }: { ctx: Ctx; group?: string }) {
   const groups = useRecords(ctx, "context_group", seen);
   const records = useRecords(ctx, "context_record", seen);
   const scope = useScope(ctx, seen);
-  const systems = [...new Set(scope.map((t) => t.system_code))].sort();
+  const systems = [...new Set(scope.map((t) => t.source_system_code))].sort();
   const notesOf = (name: unknown) => records.filter((n) => n.context_group_name === name);
   const g = groups.find((x) => x.context_group_name === group);
   return group
