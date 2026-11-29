@@ -246,12 +246,14 @@ export function ActivityPanel({ ctx, title, workflows, runId, onPick, onEnded, o
 }) {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [seen, setSeen] = useState(0);
+  const [state, setState] = useState("all");
   useEffect(() => {
     api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs?limit=500`)
       .then((all) => setRuns(all.filter((r) => workflows.includes(r.project_workflow))))
       .catch(ctx.showError);
   }, [ctx.projectId, workflows.join(), seen, runId]);
-  const picked = runId ?? runs[0]?.run_id ?? null;
+  const shown = runs.filter((r) => state === "all" || r.run_status === state);
+  const picked = runId ?? shown[0]?.run_id ?? null;
   return (
     <aside className="workflow-activity-panel" aria-label={`${title} activity`}>
       <header className="workflow-activity-heading">
@@ -264,10 +266,16 @@ export function ActivityPanel({ ctx, title, workflows, runId, onPick, onEnded, o
       <div className="workflow-activity-body">
         <section className="workflow-run-monitor">
           <div className="workflow-run-monitor-body">
+            <label className="workflow-run-state-filter">
+              <span>Run state</span>
+              <select value={state} onChange={(e) => setState(e.target.value)}>
+                {[["all", "All states"], ["running", "Running"], ["completed", "Completed"], ["stopped", "Stopped"], ["failed", "Failed"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
             <div className="workflow-run-monitor-layout">
               <div className="workflow-run-browser">
                 <ol className="workflow-recent-runs">
-                  {runs.map((r) => (
+                  {shown.map((r) => (
                     <li key={r.run_id}>
                       <button className={r.run_id === picked ? "is-selected" : ""} type="button" onClick={() => onPick(r.run_id)}>
                         <span>
@@ -284,7 +292,7 @@ export function ActivityPanel({ ctx, title, workflows, runId, onPick, onEnded, o
               <div className="workflow-run-monitor-detail">
                 {picked !== null
                   ? <RunDetail key={picked} ctx={ctx} runId={picked} onEnded={() => { setSeen((n) => n + 1); onEnded(); }} />
-                  : <div className="surface-state compact">No Run yet for {title}. Press Run on the page to start one.</div>}
+                  : <div className="surface-state compact">{runs.length ? "No Run in this state." : `No Run yet for ${title}. Press Run on the page to start one.`}</div>}
               </div>
             </div>
           </div>

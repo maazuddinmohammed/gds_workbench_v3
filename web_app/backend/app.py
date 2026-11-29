@@ -104,12 +104,13 @@ def tables(
     include_switched_off: bool = False,
     page: int = 1,
     search: str | None = None,
+    system_code: str | None = None,
     user=Depends(signed_in),
     conn=Depends(database),
 ):
     return catalog.list_tables(
         conn, user.principal_id, tenant_id, zones=zones, scope_only=scope_only,
-        include_switched_off=include_switched_off, page=page, search=search,
+        include_switched_off=include_switched_off, page=page, search=search, system_code=system_code,
     )
 
 

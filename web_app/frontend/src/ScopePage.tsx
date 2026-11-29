@@ -134,16 +134,23 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
 function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable[]; onClose: () => void; onAdd: (picks: CatalogTable[]) => void }) {
   const [zone, setZone] = useState<"source" | "bronze">("source");
   const [search, setSearch] = useState("");
+  const [system, setSystem] = useState("");
+  const [systems, setSystems] = useState<{ system_code: string; system_type_code: string }[]>([]);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<TablePage | null>(null);
   const [picks, setPicks] = useState<Map<number, CatalogTable>>(new Map());
   const inScope = new Set(scope.filter((t) => t.is_active).map(rowKey));
 
-  useEffect(() => setPage(1), [zone, search]);
+  useEffect(() => { api<typeof systems>("GET", `/api/tenants/${ctx.tenant.tenant_id}/systems`).then(setSystems).catch(ctx.showError); }, []);
+  useEffect(() => { setPage(1); setSystem(""); }, [zone]);
+  useEffect(() => setPage(1), [search, system]);
   useEffect(() => {
-    const query = new URLSearchParams({ zones: zone, page: String(page), search });
+    const query = new URLSearchParams({ zones: zone, page: String(page), search, ...(system ? { system_code: system } : {}) });
     api<TablePage>("GET", `/api/tenants/${ctx.tenant.tenant_id}/tables?${query}`).then(setResult).catch(ctx.showError);
-  }, [zone, search, page]);
+  }, [zone, search, system, page]);
+  // Source tables sit on the tenant's own systems; Bronze copies on the data lake's.
+  const zoneSystems = systems.filter((s) => (s.system_type_code === "DATA_LAKE") === (zone === "bronze")).map((s) => s.system_code);
+  const lake = ctx.tenant.data_lake_connection?.tenant_code;
 
   const pick = (t: CatalogTable) =>
     setPicks((now) => { const next = new Map(now); if (next.has(t.object_id)) next.delete(t.object_id); else next.set(t.object_id, t); return next; });
@@ -173,6 +180,20 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
               ))}
             </div>
           </div>
+          <label className="atlas-pick-field">
+            <span>Tenant</span>
+            <select disabled value={zone === "source" ? ctx.tenant.tenant_code : lake ?? ""}>
+              <option value={ctx.tenant.tenant_code}>{ctx.tenant.tenant_name}</option>
+              {lake && <option value={lake}>{lake} · data lake</option>}
+            </select>
+          </label>
+          <label className="atlas-pick-field">
+            <span>System</span>
+            <select value={system} onChange={(e) => setSystem(e.target.value)}>
+              <option value="">All systems</option>
+              {zoneSystems.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
           <label className="atlas-pick-field atlas-pick-search">
             <span>Search</span>
             <input type="search" placeholder="Schema, table or system" value={search} autoComplete="off" onChange={(e) => setSearch(e.target.value)} />

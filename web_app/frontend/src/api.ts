@@ -57,6 +57,7 @@ export type Tenant = {
   tenant_visibility: "global" | "private";
   is_data_lake: boolean;
   tenant_metadata_version: number;
+  data_lake_connection: { system_code: string; tenant_code: string; connection_code: string } | null;
   is_metadata_locked: boolean;
   role: Role;
   permissions: Permission[];

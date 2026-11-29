@@ -62,7 +62,7 @@ def is_scope_tenant(source_tenant_id, source_tenant_visibility, project_tenant_i
 
 def list_tables(
     conn, principal_id, tenant_id, zones=None, scope_only=False, include_switched_off=False, page=1, search=None,
-    via_mcp=False,
+    system_code=None, via_mcp=False,
 ):
     """The tables of `tenant_id` and of every active global tenant, one page of 50 at a time.
 
@@ -70,7 +70,8 @@ def list_tables(
     - `zones`: a list of zone codes, for example ["source", "bronze"]; None for all zones;
     - `scope_only`: only the tables this tenant's projects may put in scope;
     - `include_switched_off`: also the tables that are switched off, or whose connection is;
-    - `search`: only tables whose schema, name or system holds this text, case ignored.
+    - `search`: only tables whose schema, name or system holds this text, case ignored;
+    - `system_code`: only the tables on this system.
     `page` starts at 1. A page past the end is empty.
     """
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
@@ -86,6 +87,7 @@ def list_tables(
             # scope-only is just the SCOPE-001 zone check. If SCOPE-002 changes, change this filter with it.
             "scope_zones": list(SCOPE_ZONES) if scope_only else None,
             "search": (search or "").strip() or None,
+            "system_code": system_code or None,
             "zone_order": list(ZONE_ORDER),
             "limit": PAGE_SIZE,
             "offset": (page - 1) * PAGE_SIZE,
@@ -102,6 +104,7 @@ def list_tables(
                   AND (%(zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(zones)s::text[]))
                   AND (%(scope_zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(scope_zones)s::text[]))
                   AND (%(include_switched_off)s OR (o.is_active AND c.is_active))
+                  AND (%(system_code)s::text IS NULL OR lower(s.system_code) = lower(%(system_code)s))
                   AND (%(search)s::text IS NULL
                        OR strpos(lower(o.object_schema || '.' || o.object_name || ' ' || s.system_code),
                                  lower(%(search)s)) > 0)"""
