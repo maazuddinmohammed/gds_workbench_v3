@@ -1,0 +1,87 @@
+"""Tests for metadata change sets (core/change_sets.py, kind "metadata"): a draft that changes a tenant's catalog, its
+checks and its Apply, which moves the tenant's metadata version.
+
+The catalog comes from the `cat` fixture in conftest.py: ERP owns `sap.VBAK` on its own connection `erp_db` and its
+Bronze table `bronze_erp.orders` on the lake connection `gds_us` of GDS. Ben is made a Developer in ERP here.
+"""
+
+from types import SimpleNamespace
+
+import pytest
+
+from core import change_sets
+from core.problems import Refused
+
+VBAK = {"tenant_code": "ERP", "system_code": "ERP_DB", "connection_code": "erp_db", "object_schema": "sap", "object_name": "VBAK"}
+ORDERS = {"tenant_code": "GDS", "system_code": "GDS_US", "connection_code": "gds_us", "object_schema": "bronze_erp",
+          "object_name": "orders"}
+
+
+@pytest.fixture
+def m(cat):
+    conn, demo = cat.conn, cat.demo
+    conn.execute("""INSERT INTO security.tenant_principal_access (tenant_id, principal_id, tenant_role, granted_by_principal_id)
+                    VALUES (%s, %s, 'developer', %s)""", (cat.erp, demo.ben, demo.sam))
+    demo.lock(cat.erp, demo.ben)
+    return SimpleNamespace(cat=cat, conn=conn, ben=demo.ben, erp=cat.erp)
+
+
+def draft(m, documents, title="Catalog"):
+    return change_sets.make_draft(m.conn, m.ben, m.erp, documents, title)
+
+
+def check(m, change_set_id):
+    return [(p.rule_id, p.record) for p in change_sets.validate(m.conn, m.ben, change_set_id, kind="metadata")]
+
+
+def version(m):
+    return m.conn.execute("SELECT tenant_metadata_version FROM core.tenant WHERE tenant_id = %s", (m.erp,)).fetchone()[0]
+
+
+def test_a_metadata_draft_adds_a_column_and_describes_a_table_and_apply_moves_the_metadata_version(m):
+    before = version(m)
+    column = VBAK | {"attribute_name": "VBELN", "attribute_ordinal_position": 1, "attribute_data_type": "STRING",
+                     "is_natural_key": True}
+    table = VBAK | {"object_description": "Sales order headers."}
+    change_set_id = draft(m, {"object": [table], "attribute": [column]})
+    counts = change_sets.get_change_set(m.conn, m.ben, change_set_id, kind="metadata")["counts"]
+    assert counts == {"object": {"added": 0, "changed": 1, "switched_off": 0, "unchanged": 0},
+                      "attribute": {"added": 1, "changed": 0, "switched_off": 0, "unchanged": 0}}
+    assert change_sets.apply(m.conn, m.ben, change_set_id, kind="metadata") == []
+    assert version(m) == before + 1
+    [saved] = change_sets.read_records(m.conn, m.ben, m.erp, "attribute")
+    assert (saved["object_name"], saved["attribute_name"], saved["is_natural_key"]) == ("VBAK", "VBELN", True)
+    tables = {t["object_name"]: t for t in change_sets.read_records(m.conn, m.ben, m.erp, "object")}
+    assert tables["VBAK"]["object_description"] == "Sales order headers." and tables["orders"]["zone_code"] == "bronze"
+
+
+def test_change_set_007_a_metadata_draft_built_on_an_older_version_is_refused(m):
+    first = draft(m, {"object": [VBAK | {"object_description": "One."}]})
+    second = draft(m, {"object": [ORDERS | {"object_description": "Two."}]})
+    assert change_sets.apply(m.conn, m.ben, first, kind="metadata") == []
+    assert [p.rule_id for p in change_sets.apply(m.conn, m.ben, second, kind="metadata")] == ["CHANGE-SET-007"]
+
+
+def test_change_set_011_a_locked_catalog_takes_no_metadata_draft(m):
+    m.conn.execute("UPDATE core.tenant SET is_metadata_locked = TRUE WHERE tenant_id = %s", (m.erp,))
+    with pytest.raises(Refused) as info:
+        draft(m, {"object": [VBAK | {"object_description": "Locked."}]})
+    assert info.value.rule_id == "CHANGE-SET-011"
+
+
+def test_change_set_003_a_column_of_a_table_the_tenant_does_not_own_is_unknown(m):
+    shared = ORDERS | {"object_schema": "bronze_shared", "object_name": "calendar", "attribute_name": "day",
+                       "attribute_ordinal_position": 1, "attribute_data_type": "DATE"}
+    assert check(m, draft(m, {"attribute": [shared]})) == [("CHANGE-SET-003", 0)]
+
+
+def test_catalog_002_a_new_source_table_on_another_tenants_connection_is_stopped(m):
+    stray = ORDERS | {"object_schema": "sap", "object_name": "KNA1", "zone_code": "Source", "object_type_code": "table"}
+    assert check(m, draft(m, {"object": [stray]})) == [("CATALOG-002", 0)]
+    own = VBAK | {"object_name": "KNA1", "zone_code": "source", "object_type_code": "table"}
+    assert check(m, draft(m, {"object": [own]})) == []
+
+
+def test_a_draft_holds_the_parts_of_a_project_or_of_a_catalog_not_both(m):
+    with pytest.raises(ValueError, match="not both"):
+        change_sets.well_formed({"object": [VBAK], "project_input_scope": [VBAK]})

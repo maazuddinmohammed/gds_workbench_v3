@@ -1,12 +1,13 @@
 """The rules a draft is checked against once its records are saved (docs/rules/), one function per rule ID.
 
-`core/change_sets.py` saves a draft's records on the project, then calls `check`: each rule reads the project as it
-would be after Apply and returns (part, row id, message) for every row that breaks it. A rule runs only when the draft
+`core/change_sets.py` saves a draft's records, then calls `check`: each rule reads the project (or, for a metadata
+draft, the tenant's catalog) as it would be after Apply and returns (part, row id, message) for every row that breaks
+it. A rule runs only when the draft
 has records in one of the parts it is about (RULE_PARTS), so a draft that takes a table out of scope is stopped if a
 subject area still uses it, while an enrichment draft is not held up by a model rule. A problem names the record that
 touched the row, when one did.
 
-The checks on the whole draft and on each record (CHANGE-SET-001, 002, 003, 005, 012 and 013) are in
+The checks on the whole draft and on each record (CHANGE-SET-001, 002, 003, 005, 007, 012 and 013) are in
 core/change_sets.py, next to the code that reads the records.
 """
 
@@ -50,6 +51,21 @@ def check(cur, project_id, parts, touched):
 def _rows(cur, sql, project_id, **params):
     cur.execute(sql, {"project_id": project_id, **params})
     return cur.fetchall()
+
+
+# --- Catalog (docs/rules/catalog.md): these take the tenant whose catalog a metadata draft changes ------------------
+
+
+def catalog_002(cur, tenant_id):
+    """CATALOG-002: a Source table's source tenant is its connection's tenant."""
+    cur.execute("""SELECT o.object_id AS id, o.object_schema || '.' || o.object_name AS name, c.connection_code,
+                          ct.tenant_code AS owner
+                     FROM core.object AS o JOIN core.connection AS c ON c.connection_id = o.connection_id
+                     JOIN core.tenant AS ct ON ct.tenant_id = c.tenant_id JOIN reference.zone AS z ON z.zone_id = o.zone_id
+                    WHERE o.source_tenant_id = %s AND o.is_active AND lower(btrim(z.zone_code)) = 'source'
+                      AND c.tenant_id <> o.source_tenant_id""", (tenant_id,))
+    return [("object", r["id"], f"{r['name']} is a Source table on {r['connection_code']}, which belongs to {r['owner']}: "
+                                "a Source table sits on a connection of its own tenant.") for r in cur.fetchall()]
 
 
 # --- Scope (docs/rules/scope.md) ------------------------------------------------------------------------------------
@@ -651,6 +667,7 @@ def _parts(*names):
 
 # Which parts each rule is about: it runs when a draft has records in one of them.
 RULE_PARTS = {
+    catalog_002: ("object",),
     scope_001: ("project_input_scope",),
     scope_002: ("project_input_scope",),
     scope_005: ("project_input_scope",),
