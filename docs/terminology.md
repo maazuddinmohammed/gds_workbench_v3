@@ -12,16 +12,18 @@ If a new term comes up, add it here.
 | core | The Python folder `core/` with all the logic. Everything else calls it. |
 | Web app | Browser pages plus the FastAPI backend. Runs as a Databricks App. |
 | MCP server | Server that gives AI tools (Copilot and others) their tools. Runs on Azure App Service. Also serves the Bridge. |
-| Plugin | Skills (text instructions for the AI) plus the MCP address. Installed in VS Code. |
-| Skill | One instruction file in the plugin for one step, for example "Silver model". |
+| Plugin | The Atlas plugin: skills (text instructions for the AI), the MCP address, the helper script and the Local Workbench, in `plugin/`. Installed in VS Code for Copilot, or in Claude Code. |
+| Skill | One instruction file in the plugin, `skills/<name>/SKILL.md`: `atlas` (start here), `atlas-steps` (a project step in the files) and `atlas-metadata` (the tenant's catalog). |
 | Bridge | How project files move between laptop and server without passing through the AI: **pull**, **check**, **push**. There are two ways in, using the same MCP tools and the same storage path: the Terminal Bridge and the Extension Bridge. |
 | Terminal Bridge | The AI runs short commands in a terminal (the helper script) to pull and push. Works with any AI tool that has the MCP connection. |
-| Extension Bridge | A lean VS Code extension with Pull, Check and Push buttons, signed in through VS Code. |
-| Helper script | Small script shipped with the plugin, with two commands: pull and push. It only moves files; no rules and no sign-in of its own. |
+| Extension Bridge | The Atlas Bridge extension for VS Code (`bridge/`): Pull, Push (which checks) and Open Local Workbench, signed in through VS Code. |
+| Helper script | `atlas.py`, shipped with the plugin: pull, push and view (the Local Workbench). It only moves and shows files; no rules and no sign-in of its own. |
 | Upload link, download link | Short-lived signed links to Azure storage that the MCP server hands out, so files go between laptop and storage directly. Pull gives a download link, push an upload link. |
 | Local Workbench | One HTML page that shows the pulled project folder and the problems the server sent back at the last load. View only; no rules of its own. |
 | Snapshot | The zip a pull downloads: one project's files, or one tenant's metadata, at one version. The MCP tool `create_snapshot` makes it. |
 | Local files | The snapshot unpacked on the laptop: `.rows` files to read, `.jsonl` files (one database row per line) and `.sql` files to edit. Layout in `design/vscode/bridge.md`. |
+| Snapshot folder | The folder a pull fills, `<tenant>-<project>/` or `<tenant>-metadata/`, inside the working folder. Holds `snapshot.zip` (the clean copy) and `problems.json` (the last check, which also names the change set the folder pushes into). |
+| Working folder | The folder a person opens in VS Code to work with Atlas. Its snapshot folders sit in it, next to the person's own files. |
 | Step runner | The part of the web app that does a Run: prepares the context, calls the AI (one shot or tool based), checks, makes a draft. |
 | Prompt builder | The one place in `core/` that puts a prompt together, including which context goes into it. |
 | Foundry | Azure AI Foundry, where the web app's AI models come from. |

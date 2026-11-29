@@ -26,6 +26,7 @@ Read these to follow the code. Each file has one diagram and a few short lists.
 | `workflows/` | [validation.md](workflows/validation.md) | Checks that test the loaded tables |
 | `vscode/` | [agent-notes.md](vscode/agent-notes.md) | Agent context: shared knowledge for AI sessions in VS Code |
 | `vscode/` | [bridge.md](vscode/bridge.md) | The snapshot folder: what the AI pulls, reads, edits and pushes |
+| `vscode/` | [plugin.md](vscode/plugin.md) | The plugin's skills and MCP address, the helper script, the Local Workbench and the extension |
 | `operations/` | [README.md](operations/README.md) | One line per operation, and the exact input and output of all 20 MCP tools |
 
 ## How each file is laid out

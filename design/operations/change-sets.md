@@ -458,4 +458,8 @@ Output
   against Azure**: there is no storage account locally, so only the zip logic is tested. The helper script and
   Extension Bridge are not built; the other parts' files (tables, models, mappings) come part by part.
 - Apply does not yet compare the reviewed upload number with the one the change set holds.
+- Nov 29: locally a folder stands in for storage (`GDS_LOCAL_STORAGE_FOLDER`), so pull and push work end to end on
+  this computer. A push's storage name has the day its change set started, so a load on a later day finds it.
+  `validate_change_set` and `apply_change_set` fill in `file` and `line` for a pushed change set, from the upload,
+  matched by each record's row key. A line the load cannot read comes back as the tool's error, naming file and line.
 
