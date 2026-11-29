@@ -117,7 +117,12 @@ set answers list only the parts that change. Tried end to end on this Mac agains
 Claude Code model run and everything on Azure are not tried.
 Nov 29, afternoon: every step was run through the plugin on a ten-table GRDM project (scope to validation checks)
 and scored with the KPI guide, as good as the prompt work on the same tables or better; the code starter and the
-validation pass condition are now in the snapshot. A fresh agent run needs the `claude` CLI signed in on the Mac.
+validation pass condition are now in the snapshot. Then fresh Claude Code sessions (Sonnet), each with only the plugin
+and a plain request, did every step on the ten tables and on all 93 GRDM tables (about 80 minutes), plus explaining
+the model, Context, settings and metadata (describe and register a table); each pull now carries `_codes.rows`. Full
+GRDM, against the prompt work's full run: relationships 79% (64%), Silver links 86% (71%), Gold columns 99% (89%);
+weaker on fact or dimension (69%, 80%) and Gold links at the mapping stage (28%, 49%), where a history union is
+written as two FROM blocks that are not SQL. Both come from the shared prompts.
 Nov 29, afternoon: the KPI extraction was checked by hand against v2's code and the snapshots. Four small extraction
 fixes moved the scores by a few points at most. Link recall now counts each link by the column it joins on, not by
 pair of tables (Maaz), which had flattered the prompt work. Rescored, the prompt work's Silver links are 71% (was 81%),
@@ -318,9 +323,11 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 3. Try `execute_databricks_sql` on a real workspace, with item 4's connection values.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
-5. Try the Atlas plugin for real (built Nov 29, `plugin/README.md`): Copilot in VS Code on the local server (build
-   with `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links, the extension's Microsoft sign-in).
-   Claude Code on Azure needs a client ID registered for it in Entra; decide whether that is wanted.
+5. Try the Atlas plugin with Copilot in VS Code (built Nov 29, `plugin/README.md`; Claude Code with it is proven
+   locally): on the local server (build with `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links,
+   the extension's Microsoft sign-in). Claude Code on Azure needs a client ID registered for it in Entra; decide
+   whether that is wanted. Prompt fixes the plugin runs point at: how a mapping writes a union of current rows and
+   history as SQL, and the Gold prompt's fact or dimension judgment.
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).
