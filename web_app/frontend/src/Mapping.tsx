@@ -135,7 +135,7 @@ function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes }: Props
   const targets = attributes.filter((a) => a.is_active && !a.is_surrogate_key)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
   const why = x.is_locked ? "This mapping is locked. Unlock it first." : whyNoChange(ctx);
-  const codeOf = `#/step/code/${encodeURIComponent(ent(m, x))}`;
+  const codeOf = "#/step/code";
   return (
     <div className="mapping-workspace">
       <article className="workflow-detail-page mapping-detail-page mapping-object-detail">
