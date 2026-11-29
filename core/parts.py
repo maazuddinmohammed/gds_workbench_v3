@@ -634,4 +634,60 @@ def _pipeline_parts():
     ]
 
 
-METADATA_PARTS = {part.name: part for part in _catalog_parts() + _pipeline_parts()}
+ZONE = f"(SELECT zone_id FROM reference.zone WHERE {same('zone_code', 'zone_code')})"
+PROCESS_GROUP_VALUES = ("process_group_description", "process_group_dependency_order", "is_active")
+
+
+def _process_parts():
+    """Process groups (the tenant's, by system, zone and name) and their processes (by order, location and
+    executable). A process names the connection it runs on with `process_` fields and its table with `table_` ones."""
+    connection = f"""(SELECT c.connection_id FROM core.connection AS c JOIN core.tenant AS t USING (tenant_id)
+                       JOIN core.system AS s ON s.system_id = c.system_id
+                      WHERE {same('t.tenant_code', 'process_tenant_code')} AND {same('s.system_code', 'process_system_code')}
+                        AND {same('c.connection_code', 'process_connection_code')})"""
+    process_group = f"""(SELECT g.process_group_id FROM core.process_group AS g WHERE g.tenant_id = %(tenant_id)s
+                          AND g.system_id = {system()} AND g.zone_id = {ZONE}
+                          AND {same('g.process_group_name', 'process_group_name')})"""
+    return [
+        Part(
+            "process_group", "core.process_group", "process_group_id",
+            key={"tenant_id": TENANT, "system_id": (("system_code",), system()), "zone_id": (("zone_code",), ZONE),
+                 "process_group_name": (("process_group_name",), "btrim(%(process_group_name)s)")},
+            refs={"copy_group_id": (("copy_group_name",), group("copy"))},
+            values=PROCESS_GROUP_VALUES,
+            read=f"""SELECT g.process_group_id AS id, s.system_code, lower(btrim(z.zone_code)) AS zone_code,
+                            g.process_group_name, cg.copy_group_name, {', '.join(f'g.{v}' for v in PROCESS_GROUP_VALUES)}
+                       FROM core.process_group AS g JOIN core.system AS s ON s.system_id = g.system_id
+                       JOIN reference.zone AS z ON z.zone_id = g.zone_id
+                       JOIN core.copy_group AS cg ON cg.copy_group_id = g.copy_group_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), g.process_group_dependency_order, lower(g.process_group_name)""",
+        ),
+        Part(
+            "process", "core.process", "process_id",
+            key={"process_group_id": (("system_code", "zone_code", "process_group_name"), process_group),
+                 "process_execution_order": (("process_execution_order",), "%(process_execution_order)s::int"),
+                 "process_location": (("process_location",), "%(process_location)s"),
+                 "process_executable": (("process_executable",), "%(process_executable)s")},
+            refs={"connection_id": (("process_tenant_code", "process_system_code", "process_connection_code"), connection),
+                  "object_id": (table_fields("table_"), tenant_table("table_")),
+                  "process_type_id": (("process_type_name",), reference_by_name("process_type"))},
+            values=("is_active",),
+            read=f"""SELECT p.process_id AS id, s.system_code, lower(btrim(z.zone_code)) AS zone_code, g.process_group_name,
+                            p.process_execution_order, p.process_location, p.process_executable,
+                            pt.tenant_code AS process_tenant_code, ps.system_code AS process_system_code,
+                            pc.connection_code AS process_connection_code, {lineage_read('tbl', 'table_')},
+                            ty.process_type_name, p.is_active
+                       FROM core.process AS p JOIN core.process_group AS g USING (process_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id JOIN reference.zone AS z ON z.zone_id = g.zone_id
+                       JOIN core.connection AS pc ON pc.connection_id = p.connection_id
+                       JOIN core.tenant AS pt ON pt.tenant_id = pc.tenant_id JOIN core.system AS ps ON ps.system_id = pc.system_id
+                       {lineage_joins('tbl', 'p.object_id')}
+                       JOIN reference.process_type AS ty ON ty.process_type_id = p.process_type_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.process_group_name), p.process_execution_order""",
+        ),
+    ]
+
+
+METADATA_PARTS = {part.name: part for part in _catalog_parts() + _pipeline_parts() + _process_parts()}
