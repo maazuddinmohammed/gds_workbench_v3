@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from core import rules
-from core.access import CHANGE, READ, require
+from core.access import CHANGE, MANAGE_TENANT, READ, require
 from core.catalog import SOURCE_SYSTEM, ZONE_ORDER
 from core.problems import NotFound, Refused
 
@@ -80,6 +80,17 @@ def create_project(conn, principal_id, tenant_id, project_name, project_descript
     except psycopg.errors.UniqueViolation:
         raise ValueError(f"This tenant already has a project called {name}.") from None
     return project_id
+
+
+def set_project_lock(conn, principal_id, project_id, is_locked, via_mcp=False):
+    """Lock or unlock a project (CHANGE-SET-004 then stops or lets every change to it), saved at once on Tenant
+    Access. Needs MANAGE_TENANT and not the tenant lock (ACCESS-002), so a Tenant Admin can always unlock it."""
+    row = conn.execute("SELECT tenant_id FROM project.project WHERE project_id = %s AND is_active", (project_id,)).fetchone()
+    if row is None:
+        raise NotFound("ACCESS-001", "Project not found.")
+    require(conn, principal_id, row[0], MANAGE_TENANT, project_id=project_id, via_mcp=via_mcp)
+    conn.execute("""UPDATE project.project SET is_locked = %s, updated_time = CURRENT_TIMESTAMP,
+                           updated_by = CURRENT_USER WHERE project_id = %s""", (is_locked, project_id))
 
 
 def find_project(conn, principal_id, tenant_id, project_name, via_mcp=False):

@@ -75,7 +75,7 @@ export function App() {
         setTenantId((now) => (me.tenants.some((t) => t.tenant_id === now) ? now : (me.tenants[0]?.tenant_id ?? null)));
       })
       .catch(showError);
-  }, []);
+  }, [saved]); // after a change too, as Tenant Access may lock the catalog
 
   useEffect(() => {
     if (tenantId === null) return;
