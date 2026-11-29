@@ -80,6 +80,15 @@ the Run dialog choosing what a Run works on. Notes is now Context. Settings, Met
 until saving them is decided. What the prototype shows that v3 does not store yet is left out (listed in
 `design.md`: Updated times, related tables, a mapping line's default record and source attributes).
 
+**Nov 29, Maaz's review (PRs #47 to #55):** Home leaves the data lake out of Systems; every table's columns fit their
+content (long names split once at an underscore), headings have a capital on each word, and Source tenant is Tenant;
+a Bronze table's System is its source system, from the ingestion lineage (`SOURCE_SYSTEM`); the load order gives
+entities that can load together the same number (More → Update load order); attribute sources open in their own row;
+a mapping line shows its Source attributes and Edit; the code prompts leave the starter's comments out. Waiting on
+Maaz: Default record on mapping lines (new field, or kept in the logic), how Settings save, Create Project, Tenant
+Access editing; drafts 97 and 98 (new load orders), 99 (code from the new prompt) and 100 (sample Context) on GRDM
+project 1 for him to review and apply.
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
