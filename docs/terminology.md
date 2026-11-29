@@ -91,7 +91,7 @@ If a new term comes up, add it here.
 | Related table | A table outside the subject area at the other end of a link from one of the area's tables. Given to the Run with only its keys and linking columns, marked as related. |
 | Related entity | An entity outside the area's own that the area's entities link to, or that is built from a related table. Given to a model Run as one short line. |
 | Foreign key candidate | A column that points at another record, such as Contact.AccountId. Marked in attribute enrichment (`is_foreign_key_candidate`). |
-| Context | A requirement, rule or decision written for a project (v2: Context Record; table `context_record`). Each has a number (`#3`), unique in its context group. Called Note until Nov 29, when Maaz chose the prototype's words. |
+| Context | A requirement, rule or decision written for a project (v2: Context Record; table `context_record`). Each has a number (`#3`), unique in its context group; it stays a number, not a short code (Nov 29, Maaz). Called Note until Nov 29, when Maaz chose the prototype's words. |
 | Context group | A named set of context with one type, for one system or the whole project (table `context_group`). |
 | Context type | What context is for, like Silver model requirements or Agent. Decides which steps read it (table `context_type`, from the seed). |
 | House standards | How this project writes things: trim text, how a lookup is joined, the batch filter. Kept as starter context. Naming and audit columns are project settings. |
