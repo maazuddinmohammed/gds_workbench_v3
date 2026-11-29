@@ -53,9 +53,10 @@ Some files only, for example new starter prompts after a prompt change: `uv run 
 name the files, `uv run scripts/db_install.py 02_agent_provider_model.sql`. Seed files and prompts are safe to run
 again; install files are not (they make tables).
 
-The seed lists five AI models. A deployment calls only the two Foundry OpenAI models, `gpt-6.1-sol` and `gpt-6-luna`
-(v2's deployment names), so a full install switches off the other three (Claude on Foundry and the two OpenAI API
-models, which are for testing on your computer). The Run dialog shows only Sol and Luna.
+The seed lists five AI models. A deployment calls only the two Foundry OpenAI models, `gpt-6.2-sol` and
+`gpt-6-luna`, which must be the Foundry deployment names exactly. A full install switches off the other three (Claude
+on Foundry and the two OpenAI API models, which are for testing on your computer), so the Run dialog shows only Sol
+and Luna.
 
 ## 2. MCP server (App Service)
 

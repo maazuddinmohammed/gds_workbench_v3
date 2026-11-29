@@ -28,7 +28,8 @@ MERGE INTO reference.agent_model AS t
 USING (
     SELECT p.agent_provider_id, s.*
       FROM (VALUES
-        ('foundry_openai', 'gpt-6.1-sol', 'OpenAI GPT-6.1 Sol',
+        -- GPT-6.2 Sol replaces 6.1 Sol on Foundry (Nov 29, Maaz); its prices are 6.1 Sol's until checked.
+        ('foundry_openai', 'gpt-6.2-sol', 'OpenAI GPT-6.2 Sol',
          '["default", "low", "medium", "high", "xhigh", "max"]'::jsonb,
          2.00::numeric, 0.10::numeric, 2.50::numeric, 10.00::numeric),
         ('foundry_openai', 'gpt-6-luna', 'OpenAI GPT-6 Luna',
