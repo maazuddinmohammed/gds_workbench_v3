@@ -96,7 +96,8 @@ for the call that takes the tenant lock itself.
 
 ## Decided when we build it
 
-- Who creates lanes and tenants, and who edits global prompts.
+- Decided Nov 29 (Maaz): lanes, tenants and people come from the separate load processes, not the app. A global
+  prompt is changed by a Super Admin only (PROMPT-002).
 - Decided Nov 29 (Maaz): the admin page is Tenant Access, as the prototype draws it (roles, MCP access, catalog and
   project locks, with `MANAGE_TENANT`); a new prompt version needs `CHANGE`, setting a step's default prompt needs
   `MANAGE_TENANT`; creating a project needs `CHANGE` and saves directly.

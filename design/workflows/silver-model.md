@@ -129,7 +129,7 @@ what changes. It may change only entities it was shown in full (RUN-007).
 | `operational_entity_type_code` | one of the entity types |
 | `operational_entity_definition`, `operational_entity_grain` | what it holds, and what one row means |
 | `is_merged` | `false` for one row per system, `true` for one row across all systems |
-| `sources` | its complete list of source tables, each with a note and `is_driving_source`: the table the entity takes its rows from, one for each source system (Nov 29, Maaz); the others are joined to it |
+| `sources` | its complete list of source tables, each with a note and `is_driving_source`: the table the entity takes its rows from, usually one for each source system, more for a union (Nov 29, Maaz); the others are joined to it |
 
 Its attributes follow in one or more `save_attributes` calls:
 

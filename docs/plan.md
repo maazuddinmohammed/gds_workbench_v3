@@ -412,14 +412,12 @@ PGPASSWORD=... uv run scripts/db_install.py "host=... dbname=... user=... sslmod
   when a table names a batch column), `environment_code` (dev if left out), the SQL policy checked with `sqlglot`
   (approved Nov 21). Not carried over: refusing to profile columns that need masking (masking is the ingestion
   process's job). v2 had hidden checks like that one; v3 builds only Approved rules.
-- Deletes and cleanup in the catalog and in projects: how a person removes things safely, probably a space on the
-  Tenant Admin page. To discuss (Nov 20, Maaz).
+- Deletes and cleanup in the catalog and in projects: with extracts, in the V2 release (Nov 29, Maaz).
 - Admin page per tenant: members, MCP access, catalog lock, project locks (Nov 20, Maaz).
 
 - Page layout and navigation for many pages: its own design step before the second page is built (Nov 21, Maaz).
 - Exports (Excel or CSV of mappings, analysis, the data dictionary): parked, not in v1 (Nov 28, Maaz).
-- v2's Optimize (a second Run that reviews the whole model across subject areas): not decided; not in v1 unless
-  Maaz brings it back.
+- v2's Optimize (a second Run that reviews the whole model across subject areas): left out of v1 (Nov 29, Maaz).
 - Making a new prompt in the web app, or only new versions of the seeded ones: decided when the Prompts page is built.
 - Rename "Note" to "context record" (context group, context type) in every doc (Maaz, Nov 27): its own small step.
 

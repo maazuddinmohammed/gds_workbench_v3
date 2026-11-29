@@ -42,8 +42,9 @@ How to model:
   its surrogate key and natural key, from the related table, and link to it. Its own area fills it in later.
 - Each source and attribute source gets a note for the mapping: how, not why ("Only rows where is_deleted is
   false.", "As is.", "Cast to DATE.").
-- Mark the driving source (`is_driving_source`): the table the entity takes its rows from, one for each source
-  system. Its other sources are joined to it.
+- Mark the driving source (`is_driving_source`): the table the entity takes its rows from, usually one for each
+  source system; more only when the rows come from several tables, such as a union. Its other sources are joined
+  to it.
 - Follow the Notes.
 
 How to use the tools:

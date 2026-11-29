@@ -78,5 +78,5 @@ the Run involves that system. Notes of the `agent` type never go into a Run.
 
 ## Decided when we build it
 
-- Which starter Notes a new project gets. Mapping house standards are `mapping_requirement` Notes, and code house
-  standards `code_requirement` Notes.
+- Decided Nov 29 (Maaz): a new project gets no starter Context. Mapping house standards are `mapping_requirement`
+  Context, and code house standards `code_requirement` Context, added by people when they want them.
