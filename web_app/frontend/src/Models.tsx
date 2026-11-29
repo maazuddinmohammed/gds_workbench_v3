@@ -71,8 +71,13 @@ export function modelView(m: M) {
     const q = entities.find((e) => name(e) === quick);
     function loadOrder(el: HTMLElement) {
       el.closest("details")?.removeAttribute("open");
-      api<{ change_set_id: number | null }>("POST", `/api/projects/${ctx.projectId}/load-order/${m}`)
-        .then((r) => (r.change_set_id ? ctx.go(`#/change-set/${r.change_set_id}`) : ctx.showError(new Error("The load order is already up to date."))))
+      api<{ change_set_id: number | null; loop: string[] }>("POST", `/api/projects/${ctx.projectId}/load-order/${m}`)
+        .then((r) => {
+          const loop = r.loop.length ? ` These link to each other in a loop, so they load last, by name: ${r.loop.join(", ")}.` : "";
+          if (!r.change_set_id) return ctx.tell(`The load order is already up to date.${loop}`);
+          ctx.tell(`Load order worked out from the links: parents first, and entities with the same number load at the same time. Review the draft to apply it.${loop}`);
+          ctx.go(`#/change-set/${r.change_set_id}`);
+        })
         .catch(ctx.showError);
     }
     const why = whyNoChange(ctx);
@@ -85,8 +90,8 @@ export function modelView(m: M) {
           <details className="workflow-command-menu">
             <summary className="button button-secondary button-small">More{DOWN}</summary>
             <div className="workflow-command-menu-content">
-              <button className="button button-secondary button-small" type="button" disabled={!!why} title={why || "Parents first, worked out from the links"}
-                      onClick={(e) => loadOrder(e.currentTarget)}>Work out the load order</button>
+              <button className="button button-secondary button-small" type="button" disabled={!!why} title={why || "Works the load order out from the links: parents first, and entities that can load at the same time share a number. Makes a draft."}
+                      onClick={(e) => loadOrder(e.currentTarget)}>Update load order</button>
             </div>
           </details>
           {bar.refresh}{bar.run}

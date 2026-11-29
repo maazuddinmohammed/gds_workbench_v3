@@ -30,6 +30,7 @@ export type Ctx = {
   go: (hash: string) => void;
   refresh: () => void; // read the project again, after an Apply
   showError: (e: unknown) => void;
+  tell: (text: string) => void; // a short note on what an action did; it goes after a few seconds
 };
 
 function useHash() {
@@ -53,11 +54,17 @@ export function App() {
   const [lock, setLock] = useState<Lock | null>(null);
   const [open, setOpen] = useState<"lock" | "menu" | null>(null);
   const [navCollapsed, setNavCollapsed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; stop: boolean } | null>(null);
   const [page, ...args] = useHash();
 
   function showError(e: unknown) {
-    setError(e instanceof ApiError || e instanceof Error ? e.message : String(e));
+    setToast({ text: e instanceof ApiError || e instanceof Error ? e.message : String(e), stop: true });
+  }
+
+  function tell(text: string) {
+    const shown = { text, stop: false };
+    setToast(shown);
+    setTimeout(() => setToast((t) => (t === shown ? null : t)), 8000);
   }
 
   useEffect(() => {
@@ -93,7 +100,7 @@ export function App() {
   useEffect(() => setOpen(null), [page, args.join("/")]); // a new page closes the lock panel and the menu
 
   const tenant = tenants.find((t) => t.tenant_id === tenantId);
-  if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
+  if (!user || !tenant) return <div className="atlas-toast is-stop">{toast?.text ?? "Loading…"}</div>;
   if (page === "entry")
     return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
   const inProject = !["home", "metadata", "access", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
@@ -109,6 +116,7 @@ export function App() {
     go: (hash) => (window.location.hash = hash),
     refresh: () => setSaved((n) => n + 1),
     showError,
+    tell,
   };
   const current = page === "step" ? `step/${args[0]}` : page;
   const pages = (
@@ -148,11 +156,13 @@ export function App() {
       ) : (
         <main className="workspace">{pages}</main>
       )}
-      {open === "lock" && <LockDialog ctx={ctx} onLock={(next) => { setLock(next); setError(null); }} onClose={() => setOpen(null)} />}
+      {open === "lock" && <LockDialog ctx={ctx} onLock={(next) => { setLock(next); setToast(null); }} onClose={() => setOpen(null)} />}
       {open === "menu" && <UserMenu ctx={ctx} />}
-      {error && (
-        <div className="atlas-toast is-stop" role="status" onClick={() => setError(null)}>
-          {error}
+      {toast && (
+        <div id="atlas-toast">
+          <div className={`atlas-toast${toast.stop ? " is-stop" : ""}`} role="status" onClick={() => setToast(null)}>
+            {toast.text}
+          </div>
         </div>
       )}
     </div>
