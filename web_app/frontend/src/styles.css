@@ -32,4 +32,6 @@ thead th { text-transform: capitalize !important; }
 .workflow-table-scroll .modeled-entity-ledger :is(th, td):last-child,
 .modeled-detail-page .entity-detail-attributes :is(th, td):last-child { text-align: left; }
 .code-generation-table-scroll :is(th, td):last-child { width: auto; }
+/* Context: the group details sit a little lower, apart from the table (Nov 29, Maaz). */
+.context-records-workspace > .detail-disclosure { margin-top: 1.75rem; }
 .row-actions { display: inline-flex; align-items: center; gap: 0.9rem; white-space: nowrap; }
