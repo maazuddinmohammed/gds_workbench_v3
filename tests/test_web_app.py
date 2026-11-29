@@ -75,6 +75,7 @@ ROUTES = [
     ("GET", "/api/projects/{project_id}/records/{part}", None, "read"),
     ("POST", "/api/projects/{project_id}/change-sets", {"title": "x", "documents": SCOPE_DOC}, "change"),
     ("GET", "/api/tenants/{tenant_id}/change-sets", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/metadata-change-sets", None, "read"),
     ("GET", "/api/change-sets/{kind}/{change_set_id}", None, "read"),
     ("GET", "/api/change-sets/{kind}/{change_set_id}/changes", None, "read"),
     ("GET", "/api/change-sets/{kind}/{change_set_id}/problems", None, "read"),

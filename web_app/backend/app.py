@@ -239,7 +239,7 @@ def records(project_id: int, part: str, user=Depends(signed_in), conn=Depends(da
     return change_sets.read_records(conn, user.principal_id, project_id, part, with_times=True)
 
 
-# --- Change sets (design/operations/change-sets.md). Only project change sets are built so far. -------------------
+# --- Change sets (design/operations/change-sets.md): kind "project" or "metadata" (a tenant's catalog) ---------------
 
 
 class NewDraft(BaseModel):
@@ -259,28 +259,35 @@ def list_change_sets(tenant_id: int, project_id: int | None = None, status: str 
     return change_sets.list_change_sets(conn, user.principal_id, tenant_id, project_id, status)
 
 
-def project_kind(kind: str):
-    if kind != "project":
-        raise ValueError("Only project change sets are built so far.")
+@app.get("/api/tenants/{tenant_id}/metadata-change-sets")
+def list_metadata_change_sets(tenant_id: int, status: str | None = None, user=Depends(signed_in),
+                              conn=Depends(database)):
+    return change_sets.list_metadata_change_sets(conn, user.principal_id, tenant_id, status)
+
+
+def known_kind(kind: str):
+    if kind not in change_sets.KINDS:
+        raise ValueError('A change set is of kind "project" or "metadata".')
+    return kind
 
 
 @app.get("/api/change-sets/{kind}/{change_set_id}")
 def get_change_set(kind: str, change_set_id: int, user=Depends(signed_in), conn=Depends(database)):
-    project_kind(kind)
-    return change_sets.get_change_set(conn, user.principal_id, change_set_id)
+    known_kind(kind)
+    return change_sets.get_change_set(conn, user.principal_id, change_set_id, kind=kind)
 
 
 @app.get("/api/change-sets/{kind}/{change_set_id}/changes")
 def list_changes(kind: str, change_set_id: int, part: str, change: str | None = None, page: int = 1,
                  user=Depends(signed_in), conn=Depends(database)):
-    project_kind(kind)
-    return change_sets.list_changes(conn, user.principal_id, change_set_id, part, change, page)
+    known_kind(kind)
+    return change_sets.list_changes(conn, user.principal_id, change_set_id, part, change, page, kind=kind)
 
 
 @app.get("/api/change-sets/{kind}/{change_set_id}/problems")
 def problems(kind: str, change_set_id: int, user=Depends(signed_in), conn=Depends(database)):
-    project_kind(kind)
-    found = change_sets.validate(conn, user.principal_id, change_set_id)
+    known_kind(kind)
+    found = change_sets.validate(conn, user.principal_id, change_set_id, kind=kind)
     return {"can_apply": not any(p.level == "blocks_apply" for p in found), "problems": found}
 
 
@@ -292,21 +299,21 @@ class TakeOut(BaseModel):
 @app.post("/api/change-sets/{kind}/{change_set_id}/take-out")
 def take_out(kind: str, change_set_id: int, body: TakeOut, user=Depends(signed_in), conn=Depends(database)):
     """Take one record out of a draft during review (C9)."""
-    project_kind(kind)
-    return {"problems": change_sets.take_out(conn, user.principal_id, change_set_id, body.part, body.record)}
+    known_kind(kind)
+    return {"problems": change_sets.take_out(conn, user.principal_id, change_set_id, body.part, body.record, kind=kind)}
 
 
 @app.post("/api/change-sets/{kind}/{change_set_id}/apply")
 def apply(kind: str, change_set_id: int, user=Depends(signed_in), conn=Depends(database)):
-    project_kind(kind)
-    found = change_sets.apply(conn, user.principal_id, change_set_id)
+    known_kind(kind)
+    found = change_sets.apply(conn, user.principal_id, change_set_id, kind=kind)
     return {"applied": not found, "problems": found}
 
 
 @app.post("/api/change-sets/{kind}/{change_set_id}/reject")
 def reject(kind: str, change_set_id: int, user=Depends(signed_in), conn=Depends(database)):
-    project_kind(kind)
-    found = change_sets.reject(conn, user.principal_id, change_set_id)
+    known_kind(kind)
+    found = change_sets.reject(conn, user.principal_id, change_set_id, kind=kind)
     return {"rejected": not found, "problems": found}
 
 
