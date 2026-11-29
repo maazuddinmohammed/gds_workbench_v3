@@ -12,7 +12,7 @@ import {
   LockBadge, lockWord, makeDraft, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { latest, whyNoChange } from "./ui";
+import { brk, latest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const LAYER = { operational: { name: "Silver", page: "silver", key: "Silver key" }, dimensional: { name: "Gold", page: "gold", key: "Gold key" } };
@@ -219,7 +219,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
         <Ledger cols={6} cls="entity-detail-attributes" head={<><th>Attribute</th><th>Data type</th><th>Nullable</th><th>Role</th><th>Status</th><th>Lock</th></>}>
           {attrs.map((a) => (
             <tr key={String(a[`${m}_attribute_name`])}>
-              <td><strong>{String(a[`${m}_attribute_name`])}</strong></td><td>{String(a[`${m}_attribute_data_type`])}</td>
+              <td><strong>{brk(a[`${m}_attribute_name`])}</strong></td><td>{String(a[`${m}_attribute_data_type`])}</td>
               <td>{a.is_nullable ? "Yes" : "No"}</td><td><RoleChip role={role(a)} /></td><td>{onOff(a.is_active)}</td><td>{lockWord(a.is_locked)}</td>
             </tr>
           ))}
@@ -232,7 +232,7 @@ function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: R
             <tr key={sourceKey(s)}>
               <td>{m === "operational" ? system.get(tableKey(s)) : "—"}</td>
               <td>{String(m === "operational" ? s.object_schema : s.operational_entity_schema_name)}</td>
-              <td><strong>{String(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
+              <td><strong>{brk(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
               <td className="modeled-source-rationale">{String(s[`${m}_entity_source_note`] ?? "—")}</td>
               <td>{onOff(s.is_active)}</td>
               <td>

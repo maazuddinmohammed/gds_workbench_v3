@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Row } from "./Records";
-import { RefreshButton } from "./ui";
+import { brk, RefreshButton } from "./ui";
 
 const GROUP_LABEL: Record<string, string> = { reference: "Reference", foundational: "Foundational", tables: "Tables", operational: "Operational" };
 const pascal = (k: string) => k.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
@@ -27,7 +27,7 @@ function Sheet({ rows, onOpen }: { rows: Row[]; onOpen?: (r: Row) => void }) {
           <tbody>
             {shown.map((r, i) => (
               <tr key={i}>
-                {cols.map((c) => <td key={c} className={c.endsWith("description") ? "physical-grid-description" : ""}>{cell(r[c])}</td>)}
+                {cols.map((c) => <td key={c} className={c.endsWith("description") ? "physical-grid-description" : ""}>{brk(cell(r[c]))}</td>)}
                 {onOpen && <td className="metadata-row-actions"><button className="text-action" type="button" onClick={() => onOpen(r)}>View columns</button></td>}
               </tr>
             ))}

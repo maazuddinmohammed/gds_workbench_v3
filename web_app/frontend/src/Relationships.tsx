@@ -6,7 +6,7 @@ import { useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import { Check, CheckAll, Commandbar, FilterClear, FilterSelect, FilterToggle, Ledger, lockWord, onOff, SelectionBar, toggled } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { num } from "./ui";
+import { brk, num } from "./ui";
 
 const key = (r: Row) => `${r.from_object_schema}.${r.from_object_name}.${r.from_attribute_name}>${r.to_object_schema}.${r.to_object_name}.${r.to_attribute_name}`;
 const words = (v: unknown) => String(v ?? "").replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
@@ -54,8 +54,8 @@ export function RelationshipsView({ ctx, version, bar }: ViewProps) {
           {list.map((r) => (
             <tr key={key(r)}>
               <td><Check on={picked.has(key(r))} onChange={() => setPicked(toggled(picked, key(r)))} /></td>
-              <td>{String(r.from_object_schema)}</td><td><strong>{String(r.from_object_name)}</strong></td><td>{String(r.from_attribute_name)}</td>
-              <td>{String(r.to_object_schema)}</td><td><strong>{String(r.to_object_name)}</strong></td><td>{String(r.to_attribute_name)}</td>
+              <td>{String(r.from_object_schema)}</td><td><strong>{brk(r.from_object_name)}</strong></td><td>{brk(r.from_attribute_name)}</td>
+              <td>{String(r.to_object_schema)}</td><td><strong>{brk(r.to_object_name)}</strong></td><td>{brk(r.to_attribute_name)}</td>
               <td>{words(r.relationship_kind)}</td><td>{words(r.inferred_cardinality)}</td>
               {A(count(r.validation_source_non_null_count))}{A(count(r.validation_target_non_null_count))}
               {A(count(r.validation_source_missing_target_count))}{A(count(r.validation_unused_target_count))}

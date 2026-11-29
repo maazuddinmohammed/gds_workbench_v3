@@ -11,7 +11,7 @@ import {
   LockBadge, LockNote, lockWord, QuickButton, QuickView, QvDef, QvFacts, QvList, quiet, SelectionBar, toggled, yn,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { whyNoChange } from "./ui";
+import { brk, whyNoChange } from "./ui";
 
 const enrichmentRecord = (t: ScopeTable, saved?: Row): Row =>
   saved ?? { object_schema: t.object_schema, object_name: t.object_name, is_locked: false, is_active: true };
@@ -67,7 +67,7 @@ export function EnrichmentView(props: ViewProps) {
               <tr key={k}>
                 <td className="selection-cell"><Check on={picks.has(k)} onChange={() => setPicks(toggled(picks, k))} /></td>
                 <td>{t.object_schema}</td>
-                <td><a className="text-action" href={`#/step/enrichment/${k}`}><strong>{t.object_name}</strong></a></td>
+                <td><a className="text-action" href={`#/step/enrichment/${k}`}><strong>{brk(t.object_name)}</strong></a></td>
                 <td className="enrichment-description">{e?.object_definition ? String(e.object_definition) : quiet("No definition")}</td>
                 <td className="enrichment-description">{e?.object_grain ? String(e.object_grain) : quiet("No grain")}</td>
                 <td>{t.zone_code}</td>
@@ -133,7 +133,7 @@ function EnrichmentTable({ ctx, table: t, saved, columns }: ViewProps & { table:
             return (
               <tr key={c.attribute_name}>
                 <td className="selection-cell">{e && <Check on={picked.has(c.attribute_name)} onChange={() => setPicked(toggled(picked, c.attribute_name))} />}</td>
-                <td><strong>{c.attribute_name}</strong></td>
+                <td><strong>{brk(c.attribute_name)}</strong></td>
                 <td>{c.attribute_ordinal_position}</td>
                 <td>{c.attribute_data_type}</td>
                 <td>{e?.attribute_inferred_data_type ? String(e.attribute_inferred_data_type) : quiet("Not inferred")}</td>

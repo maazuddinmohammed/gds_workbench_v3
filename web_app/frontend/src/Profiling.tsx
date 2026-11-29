@@ -8,7 +8,7 @@ import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import { Commandbar, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, latest, num } from "./ui";
+import { Badge, brk, latest, num } from "./ui";
 
 type Column = { attribute_name: string; attribute_ordinal_position: number; attribute_data_type: string };
 const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${Math.round(Number(v) * 100) / 100}%`);
@@ -54,7 +54,7 @@ export function ProfilingView(props: ViewProps) {
                 <td><strong>{t.source_tenant_code}</strong></td>
                 <td><strong>{t.system_code}</strong></td>
                 <td>{t.object_schema}</td>
-                <td><strong>{t.object_name}</strong></td>
+                <td><strong>{brk(t.object_name)}</strong></td>
                 <td>{mine.length ? `${mine.length} columns` : "Not profiled"}</td>
                 <td>{mine.length ? n(mine[0].row_count) : "—"}</td>
                 <td>{latest(mine)}</td>
@@ -97,7 +97,7 @@ function ColumnProfiles({ ctx, table: t, profiles }: ViewProps & { table: ScopeT
             const p = profile.get(c.attribute_name)!;
             return (
               <tr key={c.attribute_name}>
-                <th className="profile-evidence-name">{c.attribute_name}</th>
+                <th className="profile-evidence-name">{brk(c.attribute_name)}</th>
                 {num_(c.attribute_ordinal_position)}
                 <td className="profile-evidence-wrap">{c.attribute_data_type}</td>
                 <td className="profile-evidence-wrap">{String(inferred.get(c.attribute_name) ?? "—")}</td>
@@ -115,7 +115,7 @@ function ColumnProfiles({ ctx, table: t, profiles }: ViewProps & { table: ScopeT
                 head={<><th>Column</th><th>Sample values</th></>}>
           {shown.filter((c) => (profile.get(c.attribute_name)!.sample_values as unknown[] | null)?.length).map((c) => (
             <tr key={c.attribute_name}>
-              <td><strong>{c.attribute_name}</strong></td>
+              <td><strong>{brk(c.attribute_name)}</strong></td>
               <td>{(profile.get(c.attribute_name)!.sample_values as unknown[]).map(String).join(" · ")}</td>
             </tr>
           ))}
