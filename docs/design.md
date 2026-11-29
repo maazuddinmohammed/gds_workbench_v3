@@ -619,6 +619,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
+- **Context** (Nov 29): the app uses the prototype's word for what was called Notes: context, context group, context
+  type (`docs/terminology.md`; the tables were always `context_record` and `context_group`). The page is the
+  prototype's: the context groups (Create group), then one group's context (Add context, Edit, Edit group, the bulk
+  bar), each a draft. Older design files still say Notes; they mean the same thing.
 - **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
   refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
   Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft

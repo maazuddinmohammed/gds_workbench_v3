@@ -23,7 +23,7 @@ If a new term comes up, add it here.
 | Snapshot | The zip a pull downloads: one project's files, or one tenant's metadata, at one version. The MCP tool `create_snapshot` makes it. |
 | Local files | The snapshot unpacked on the laptop: `.rows` files to read, `.jsonl` files (one database row per line) and `.sql` files to edit. Layout in `design/vscode/bridge.md`. |
 | Step runner | The part of the web app that does a Run: prepares the context, calls the AI (one shot or tool based), checks, makes a draft. |
-| Prompt builder | The one place in `core/` that puts a prompt together, including which Notes go into it. |
+| Prompt builder | The one place in `core/` that puts a prompt together, including which context goes into it. |
 | Foundry | Azure AI Foundry, where the web app's AI models come from. |
 
 ## People and access
@@ -91,10 +91,10 @@ If a new term comes up, add it here.
 | Related table | A table outside the subject area at the other end of a link from one of the area's tables. Given to the Run with only its keys and linking columns, marked as related. |
 | Related entity | An entity outside the area's own that the area's entities link to, or that is built from a related table. Given to a model Run as one short line. |
 | Foreign key candidate | A column that points at another record, such as Contact.AccountId. Marked in attribute enrichment (`is_foreign_key_candidate`). |
-| Note | A requirement, rule or decision written for a project (v2: Context Record; table `context_record`). Each has a Note number (`#3`), unique in its Note group. |
-| Note group | A named set of Notes with one type, for one system or the whole project (table `context_group`). |
-| Note type | What a Note is for, like Silver model requirements or Agent. Decides which steps read it (table `context_type`, from the seed). |
-| House standards | How this project writes things: trim text, how a lookup is joined, the batch filter. Kept as starter Notes. Naming and audit columns are project settings. |
+| Context | A requirement, rule or decision written for a project (v2: Context Record; table `context_record`). Each has a number (`#3`), unique in its context group. Called Note until Nov 29, when Maaz chose the prototype's words. |
+| Context group | A named set of context with one type, for one system or the whole project (table `context_group`). |
+| Context type | What context is for, like Silver model requirements or Agent. Decides which steps read it (table `context_type`, from the seed). |
+| House standards | How this project writes things: trim text, how a lookup is joined, the batch filter. Kept as starter context. Naming and audit columns are project settings. |
 
 ## Models, mapping and code
 
@@ -180,7 +180,7 @@ If a new term comes up, add it here.
 |---|---|
 | Atlas, Atlas Platform, Atlas MCP | GDS Workbench, web app, MCP server |
 | Object / Attribute (physical) | Table / Column (table names stay `object` / `attribute`) |
-| Context Record, Context Group | Note |
+| Context Record, Context Group | Context, context group |
 | Analysis Result | Relationship |
 | Project Input Scope | Scope |
 | Snapshot | Snapshot (the zip); getting it is a Pull |

@@ -43,7 +43,7 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
 
   const rows: [string, React.ReactNode, React.ReactNode[]][] = [
     ["Scope", coverage(`${num(n.project_input_scope)} tables`), ready(n.project_input_scope, "scope", "Scope")],
-    ["Notes", coverage(`${num(n.context_record)} Notes`), ready(n.context_record, "notes", "Notes")],
+    ["Context", coverage(`${num(n.context_record)} context`), ready(n.context_record, "context", "Context")],
     ["Profiling", coverage(`${num(n.attribute_profile)} columns measured`), live("step/profiling", "Profiling")],
     ["Enrichment", coverage(`${num(n.object_enrichment)} of ${num(n.project_input_scope)} tables`), live("step/enrichment", "Enrichment")],
     ["Relationships", coverage(`${num(n.analysis_result)} found`), live("step/relationships", "Relationships")],

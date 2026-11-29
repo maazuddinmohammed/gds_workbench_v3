@@ -10,7 +10,7 @@ import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from 
 import { HomePage } from "./HomePage";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
 import { ReviewPage } from "./Review";
-import { NotesPage } from "./NotesPage";
+import { ContextPage } from "./ContextPage";
 import { PromptPage, PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
 import { STEPS, StepPage } from "./StepPage";
@@ -121,7 +121,7 @@ export function App() {
         <>
           {page === "overview" && <OverviewPage ctx={ctx} />}
           {page === "scope" && <ScopePage ctx={ctx} />}
-          {page === "notes" && <NotesPage ctx={ctx} group={args[0] && decodeURIComponent(args[0])} />}
+          {page === "context" && <ContextPage ctx={ctx} group={args[0] && decodeURIComponent(args[0])} />}
           {page === "run" && <RunPage ctx={ctx} runId={Number(args[0])} />}
           {page === "step" && STEPS[args[0]] && <StepPage key={args[0]} ctx={ctx} stepKey={args[0]} detail={args[1]} />}
         </>
