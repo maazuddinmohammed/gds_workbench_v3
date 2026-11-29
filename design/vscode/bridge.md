@@ -140,5 +140,13 @@ linked to its file and line, as the files are on disk.
   definition, subject areas) and then, after a blank line, every subject area (name, definition, table count);
   `_link-columns.rows` is every column marked natural key, surrogate key or foreign key candidate; each model's
   `_entities.rows` is every active entity (schema, name, type, load order, attribute count, definition). The README
-  says to read them first, and lists every `.jsonl` file with its parts and fields from `core/parts.py`. A file of several parts names each line's
+  says to read them first, and lists every `.jsonl` file with its parts and fields from `core/parts.py`.
+- The metadata snapshot (Nov 29): `snapshot.create(..., kind="metadata")` for a tenant. `tables/<tenant>.<system>.<connection>/`
+  holds a `.jsonl` per table of the tenant (its first line names the table; then the `object` line, its `attribute`
+  lines, and the `ingestion_object_mapping` and `ingestion_attribute_mapping` lines that load it, with their `source_`
+  and `target_` names) and an `_tables.rows`; `operational/<system>/copy_groups/<name>.jsonl`, `member_groups/` and
+  `process_groups/<zone>.<name>.jsonl` hold each group with its copies, members or processes; `_connections.rows`
+  lists the connections and their table counts. gds.json carries `metadata_version`; a push built on an older one is
+  CHANGE-SET-007. GRDM's catalog (228 tables, 5,403 columns, 114 lineages, 2,643 column pairs) pulls in 0.2 s and
+  pushes back with no change. A file of several parts names each line's
   part in `"part"`; a file of one part does not. A push stops at a `.jsonl` file the server does not read.
