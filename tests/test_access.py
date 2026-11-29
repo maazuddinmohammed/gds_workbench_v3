@@ -5,7 +5,7 @@ The demo rows come from the `demo` fixture in conftest.py.
 
 import pytest
 
-from core.access import CHANGE, MANAGE_TENANT, READ, require
+from core.access import CHANGE, MANAGE_TENANT, READ, list_members, require
 from core.problems import NotFound, Refused
 
 
@@ -179,3 +179,12 @@ def test_change_set_011_locked_catalog_leaves_project_work_alone(demo):
 def test_tenant_admin_can_unlock_a_locked_project_without_the_lock(demo):
     demo.conn.execute("UPDATE project.project SET is_locked = TRUE WHERE project_id = %s", (demo.retail,))
     require(demo.conn, demo.cara, demo.contoso, MANAGE_TENANT, project_id=demo.retail)
+
+
+def test_a_tenant_admin_lists_the_members_and_a_developer_is_refused(demo):
+    members = list_members(demo.conn, demo.cara, demo.contoso)
+    assert [(m["principal_display_name"], m["tenant_role"], m["mcp_access_enabled"], m["is_active"]) for m in members] == [
+        ("Asha", "viewer", False, True), ("Ben", "developer", True, True), ("Cara", "tenant_admin", False, True), ("Ina", "developer", False, False)]
+    with pytest.raises(Refused) as refused:
+        list_members(demo.conn, demo.ben, demo.contoso)
+    assert refused.value.rule_id == "ACCESS-002"

@@ -56,6 +56,7 @@ const NAV = [
   ["projects", "Projects", "Projects", "projects"],
   ["change-sets", "Change Sets", "Changes", "changes"],
   ["prompts", "Prompts", "Prompts", "prompts"],
+  ["access", "Tenant Access", "Access", "access"],
 ] as const;
 
 export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: string; collapsed: boolean; onToggle: () => void }) {
@@ -72,7 +73,7 @@ export function Sidebar({ ctx, page, collapsed, onToggle }: { ctx: Ctx; page: st
         </button>
       </div>
       <nav id="workspace-navigation-links">
-        {NAV.map(([key, label, short, icon]) => (
+        {NAV.filter(([key]) => key !== "access" || ctx.tenant.permissions.includes("MANAGE_TENANT")).map(([key, label, short, icon]) => (
           <a key={key} aria-label={label} data-short-label={short} title={label} href={`#/${key}`}
              className={`nav-item${page === key || page === key.replace(/s$/, "") ? " is-active active" : ""}`}>
             <Icon name={icon} />
