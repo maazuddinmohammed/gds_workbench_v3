@@ -84,10 +84,19 @@ until saving them is decided. What the prototype shows that v3 does not store ye
 content (long names split once at an underscore), headings have a capital on each word, and Source tenant is Tenant;
 a Bronze table's System is its source system, from the ingestion lineage (`SOURCE_SYSTEM`); the load order gives
 entities that can load together the same number (More → Update load order); attribute sources open in their own row;
-a mapping line shows its Source attributes and Edit; the code prompts leave the starter's comments out. Waiting on
-Maaz: Default record on mapping lines (new field, or kept in the logic), how Settings save, Create Project, Tenant
-Access editing; drafts 97 and 98 (new load orders), 99 (code from the new prompt) and 100 (sample Context) on GRDM
-project 1 for him to review and apply.
+a mapping line shows its Source attributes and Edit; the code prompts leave the starter's comments out. The review
+drafts were applied (as 97, 102, 103 and 104).
+
+**Nov 29, Maaz's decisions (PRs #57 to #64):** Context lists groups under their type; Settings, the project's name and
+description, audit columns and AI defaults save through a change set; Create Project saves directly; a tenant copies
+a prompt and saves versions of its own, and a Tenant Admin sets the default; Tenant Access changes roles, MCP access
+and the locks. The Default record stays in the transformation logic.
+
+**Nov 29, the project snapshot (PRs #65 to #70):** every file of `design/vscode/bridge.md`: `settings.jsonl`,
+`scope.jsonl`, `context_records/<type>.jsonl`, `subject-areas.jsonl`, `relationships.jsonl`, each table's `.rows` and
+`.jsonl`, each Silver and Gold entity's folder (`entity`, `mapping`, `validation` and `.sql`), the `_` overviews and
+the README. A push reads every `.jsonl` and `.sql` back; GRDM project 1 goes round with no change. Open: who edits
+global prompts; whether Tenant Access adds and removes people.
 
 ## Next
 
@@ -270,7 +279,8 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 3. Write the SQL policy of `execute_databricks_sql` as rules, with ACCESS-010's `sql_access_enabled`, then build it.
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
-5. The rest of the Bridge: the other parts' files in the snapshot, the helper script, the Extension Bridge, 4d.
+5. The rest of the Bridge: the metadata snapshot, the helper script, the Extension Bridge, 4d. (The project
+   snapshot's files are built, Nov 29.)
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. Who edits global prompts is still open.
    Settings, name and description save through a change set (Nov 29, Maaz); the page edits all of them.
