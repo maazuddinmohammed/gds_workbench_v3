@@ -17,7 +17,9 @@ flowchart TD
     MCP -- "yes, or from the web app" --> ROLE{"4. Role has the permission?<br/>(ACCESS-002)"}
     ROLE -- no --> NO
     ROLE -- yes --> CHG{"Is it a change?"}
-    CHG -- no --> DO["Go ahead"]
+    CHG -- no --> SQL{"7. Your own SQL on Databricks:<br/>SQL access on? (ACCESS-010)"}
+    SQL -- no --> NO
+    SQL -- "yes, or not that tool" --> DO["Go ahead"]
     CHG -- yes --> LOCK{"5. You hold the tenant lock?<br/>(ACCESS-003)"}
     LOCK -- no --> NO
     LOCK -- yes --> SWITCH{"6. Catalog or project<br/>switched to read-only?<br/>(CHANGE-SET-004, 011)"}
@@ -55,7 +57,7 @@ Admin on the admin page.
 | Switch | Level | Where it is stored | What it does |
 |---|---|---|---|
 | MCP access | one user in one tenant | `security.tenant_principal_access.mcp_access_enabled` | allows MCP tools and the Bridge for that person in that tenant; needed by every role, Super Admins always have it |
-| SQL access | one user in one tenant | `security.tenant_principal_access.sql_access_enabled` (new column, added with the SQL tool) | allows `execute_databricks_sql` for that person in that tenant; off by default, Super Admins always have it (ACCESS-010) |
+| SQL access | one user in one tenant | `security.tenant_principal_access.sql_access_enabled` | allows `execute_databricks_sql` for that person in that tenant; off by default, Super Admins always have it (ACCESS-010) |
 | Catalog lock | tenant | `core.tenant.is_metadata_locked` | makes the tenant's catalog read-only |
 | Project lock | project | `project.project.is_locked` | makes one project read-only |
 
@@ -87,7 +89,7 @@ for the call that takes the tenant lock itself.
   5. for `CHANGE`, the user holds the tenant lock (ACCESS-003), except when the call is taking the lock itself;
   6. for `CHANGE` with a project, the project is not locked (CHANGE-SET-004); for `CHANGE` without a project
      (a catalog change), the catalog is not locked (CHANGE-SET-011). Neither applies to taking the lock.
-  7. for the one tool that runs a person's own SQL on Databricks, SQL access is on (ACCESS-010). Built with that tool.
+  7. for the one tool that runs a person's own SQL on Databricks, SQL access is on (ACCESS-010; `running_sql=True`).
 - Routes never check roles or locks themselves; they only call `require`. A route that forgets it is caught by
   a test that every route calls it.
 - `MANAGE_TENANT` does not need the tenant lock, so a Tenant Admin can always unlock a project or the catalog.

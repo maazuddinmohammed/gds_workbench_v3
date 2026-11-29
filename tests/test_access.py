@@ -1,4 +1,4 @@
-"""Tests for core/access.py: the pass and fail examples of ACCESS-001 to 004, CHANGE-SET-004 and 011.
+"""Tests for core/access.py: the pass and fail examples of ACCESS-001 to 004 and 010, CHANGE-SET-004 and 011.
 
 The demo rows come from the `demo` fixture in conftest.py.
 """
@@ -149,6 +149,34 @@ def test_access_004_outsider_gets_not_found_before_mcp_refusal(demo):
     refused("ACCESS-001", lambda: require(demo.conn, demo.olly, demo.contoso, READ, via_mcp=True), NotFound)
 
 
+# --- ACCESS-010 · Running SQL on Databricks through MCP needs SQL access in that tenant ------------------------------
+
+
+def sql_access(demo, email, on):
+    set_member(demo.conn, demo.cara, demo.contoso, email, sql_access_enabled=on)
+
+
+def test_access_010_mcp_access_alone_does_not_run_sql(demo):
+    require(demo.conn, demo.ben, demo.contoso, READ, via_mcp=True)
+    refused("ACCESS-010", lambda: require(demo.conn, demo.ben, demo.contoso, READ, via_mcp=True, running_sql=True))
+    sql_access(demo, "ben@contoso.com", True)
+    require(demo.conn, demo.ben, demo.contoso, READ, via_mcp=True, running_sql=True)
+
+
+def test_access_010_any_role_with_both_switches_runs_sql(demo):
+    set_member(demo.conn, demo.cara, demo.contoso, "asha@contoso.com", mcp_access_enabled=True, sql_access_enabled=True)
+    assert require(demo.conn, demo.asha, demo.contoso, READ, via_mcp=True, running_sql=True).role == "viewer"
+
+
+def test_access_010_sql_access_without_mcp_access_is_refused_by_access_004(demo):
+    sql_access(demo, "cara@contoso.com", True)
+    refused("ACCESS-004", lambda: require(demo.conn, demo.cara, demo.contoso, READ, via_mcp=True, running_sql=True))
+
+
+def test_access_010_super_admin_always_has_sql_access(demo):
+    require(demo.conn, demo.sam, demo.contoso, READ, via_mcp=True, running_sql=True)
+
+
 # --- CHANGE-SET-004 and 011 · Locked projects and catalogs cannot change -------------------------------------------
 
 
@@ -196,14 +224,17 @@ def test_a_tenant_admin_lists_the_members_and_a_developer_is_refused(demo):
 
 
 def roles(demo):
-    return {m["principal_display_name"]: (m["tenant_role"], m["mcp_access_enabled"]) for m in list_members(demo.conn, demo.cara, demo.contoso)}
+    return {m["principal_display_name"]: (m["tenant_role"], m["mcp_access_enabled"], m["sql_access_enabled"])
+            for m in list_members(demo.conn, demo.cara, demo.contoso)}
 
 
 def test_a_tenant_admin_changes_a_role_and_mcp_access_without_the_lock(demo):
     set_member(demo.conn, demo.cara, demo.contoso, " BEN@contoso.com", tenant_role="viewer")
-    assert roles(demo)["Ben"] == ("viewer", True)  # MCP access left as it was
+    assert roles(demo)["Ben"] == ("viewer", True, False)  # MCP and SQL access left as they were
     set_member(demo.conn, demo.cara, demo.contoso, "ben@contoso.com", mcp_access_enabled=False)
-    assert roles(demo)["Ben"] == ("viewer", False)
+    assert roles(demo)["Ben"] == ("viewer", False, False)
+    set_member(demo.conn, demo.cara, demo.contoso, "ben@contoso.com", sql_access_enabled=True)
+    assert roles(demo)["Ben"] == ("viewer", False, True)
     refused("ACCESS-002", lambda: require(demo.conn, demo.ben, demo.contoso, CHANGE))  # the new role counts at once
 
 
@@ -212,7 +243,7 @@ def test_only_a_tenant_admin_changes_members_and_only_members_of_the_tenant(demo
     refused("ACCESS-001", lambda: set_member(demo.conn, demo.cara, demo.contoso, "nobody@contoso.com", tenant_role="viewer"), NotFound)
     with pytest.raises(ValueError):
         set_member(demo.conn, demo.cara, demo.contoso, "asha@contoso.com", tenant_role="architect")
-    assert roles(demo)["Asha"] == ("viewer", False)
+    assert roles(demo)["Asha"] == ("viewer", False, False)
 
 
 def test_the_catalog_lock_stops_catalog_changes_until_a_tenant_admin_opens_it(demo):

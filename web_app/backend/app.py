@@ -145,12 +145,14 @@ class MemberChange(BaseModel):
     principal_email: str
     tenant_role: str | None = None
     mcp_access_enabled: bool | None = None
+    sql_access_enabled: bool | None = None
 
 
 @app.put("/api/tenants/{tenant_id}/members")
 def change_member(tenant_id: int, body: MemberChange, user=Depends(signed_in), conn=Depends(database)):
-    """A member's role or MCP access, saved at once (Tenant Access; MANAGE_TENANT, no tenant lock)."""
-    access.set_member(conn, user.principal_id, tenant_id, body.principal_email, body.tenant_role, body.mcp_access_enabled)
+    """A member's role, MCP access or SQL access, saved at once (Tenant Access; MANAGE_TENANT, no tenant lock)."""
+    access.set_member(conn, user.principal_id, tenant_id, body.principal_email, body.tenant_role, body.mcp_access_enabled,
+                      body.sql_access_enabled)
     return {"changed": True}
 
 
