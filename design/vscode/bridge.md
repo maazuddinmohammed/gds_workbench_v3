@@ -129,6 +129,12 @@ linked to its file and line, as the files are on disk.
   `context_records/<context type>.jsonl` (its groups, then their records), `subject-areas.jsonl` (areas, then their
   tables), `relationships.jsonl`, and for each active scope table `tables/<schema>/<table>.rows` (the table and its
   columns with type, position, meta data mark, profile counts and samples, as `core/blocks.py` writes them for Runs)
-  and `.jsonl` (its first line names the table; then the table's enrichment and one line per column). On a push the
-  lines after a file's first line take its names, and an empty line (every value null) is skipped. A file of several parts names each line's
+  and `.jsonl` (its first line names the table; then the table's enrichment and one line per column), and the
+  Silver and Gold folders, one per entity: `entity.jsonl` (the entity, its attributes in order, its entity and
+  attribute sources, its links), `mapping.jsonl` (each source system's mapping, its lines, and an empty line for each
+  attribute not mapped yet), `validation.jsonl` (each system's group and checks) and each code file's `.sql`. Each
+  `.jsonl` starts with a line naming the entity; a `.sql` takes its entity from the folder's files and its file name
+  from its own. Which systems a code file covers is not in the folder: a Run sets it. On a push the lines after a
+  file's first line take its names, and an empty line (every value null) is skipped. GRDM project 1 pulled and
+  pushed back unchanged: 879 files, 30 parts, no change. A file of several parts names each line's
   part in `"part"`; a file of one part does not. A push stops at a `.jsonl` file the server does not read.

@@ -167,3 +167,56 @@ def test_a_scope_table_has_rows_to_read_and_enrichment_to_edit_with_empty_lines_
 def test_a_name_a_file_cannot_hold_becomes_an_underscore_and_its_code():
     assert snapshot.file_name("sales/orders v1") == "sales_2forders_20v1"
     assert snapshot.file_name("kics_entity_v1") == "kics_entity_v1"
+
+
+ENTITY = {"operational_entity_schema_name": "silver_sales", "operational_entity_name": "SalesOrder"}
+SILVER_ORDER = {
+    "operational_entity": [ENTITY | {"operational_entity_definition": "A sales order.", "operational_entity_grain": "One row per order."}],
+    "operational_attribute": [
+        ENTITY | {"operational_attribute_name": "SalesOrderID", "operational_attribute_data_type": "BIGINT",
+                  "operational_attribute_ordinal_position": 1, "is_surrogate_key": True, "is_nullable": False},
+        ENTITY | {"operational_attribute_name": "SalesOrderNumber", "operational_attribute_data_type": "STRING",
+                  "operational_attribute_ordinal_position": 2, "is_natural_key": True, "is_nullable": False},
+        ENTITY | {"operational_attribute_name": "OrderDate", "operational_attribute_data_type": "DATE",
+                  "operational_attribute_ordinal_position": 3, "is_nullable": True}],
+    "operational_entity_source": [ENTITY | {"object_schema": "sap", "object_name": "VBAK"}],
+    "operational_object_mapping": [ENTITY | {"system_code": "SAP_ERP", "operational_object_mapping_tables": [
+        {"alias": "v", "role": "source", "object_schema": "sap", "object_name": "VBAK"}]}],
+    "operational_attribute_mapping": [ENTITY | {"system_code": "SAP_ERP", "operational_attribute_name": "SalesOrderNumber",
+                                                "operational_attribute_mapping_transformation": "v.VBELN as it is."}],
+    "operational_code": [ENTITY | {"operational_file_name": "sales_order_sap_erp.sql", "operational_code_text": "SELECT 1"}],
+}
+
+
+def test_a_silver_entity_has_a_folder_with_its_entity_mapping_validation_and_code(d):
+    assert change_sets.apply(d.conn, d.ben, change_sets.make_draft(d.conn, d.ben, d.sales, SILVER_ORDER, "SalesOrder")) == []
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    folder = "silver/silver_sales/SalesOrder"
+    entity = [json.loads(line) for line in found[f"{folder}/entity.jsonl"].splitlines()]
+    assert entity[0] == {"file": "entity"} | ENTITY
+    assert [line["part"] for line in entity[1:]] == ["operational_entity", "operational_attribute", "operational_attribute",
+                                                    "operational_attribute", "operational_entity_source"]
+    mapping = [json.loads(line) for line in found[f"{folder}/mapping.jsonl"].splitlines()]
+    assert [(line["part"], line.get("operational_attribute_name"), line.get("operational_attribute_mapping_transformation"))
+            for line in mapping[1:]] == [("operational_object_mapping", None, None),
+                                         ("operational_attribute_mapping", "SalesOrderNumber", "v.VBELN as it is."),
+                                         ("operational_attribute_mapping", "OrderDate", None)]  # an empty line to fill in
+    assert found[f"{folder}/validation.jsonl"] == json.dumps({"file": "validation"} | ENTITY) + "\n"
+    assert found[f"{folder}/sales_order_sap_erp.sql"] == "SELECT 1"
+
+    mapping[3]["operational_attribute_mapping_transformation"] = "v.AUDAT as a date."
+    found[f"{folder}/mapping.jsonl"] = "".join(json.dumps(line) + "\n" for line in mapping)
+    found[f"{folder}/sales_order_sap_erp.sql"] = "SELECT v.VBELN AS SalesOrderNumber FROM sap.VBAK AS v"
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Map the date, write the SQL")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
+    assert counts["operational_attribute_mapping"] == {"added": 1, "changed": 0, "switched_off": 0, "unchanged": 1}
+    assert counts["operational_code"]["changed"] == 1 and counts["operational_entity"]["unchanged"] == 1
+
+
+def test_a_sql_file_outside_an_entity_folder_stops_the_load(d):
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data) | {"silver/stray.sql": "SELECT 1"}
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Stray SQL")
+    with pytest.raises(ValueError, match="silver/stray.sql"):
+        snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
