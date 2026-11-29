@@ -57,6 +57,7 @@ ACME-Sales/
 │           ├── entity.jsonl      the entity, its sources, attributes and links
 │           ├── mapping.jsonl     its mapping for each source system
 │           ├── validation.jsonl  its validation checks for each source system
+│           ├── code-starter.txt  the starter SQL a code Run completes, from the mapping, to read (Nov 29)
 │           └── sales_order.sql
 ├── gold/                       same as silver/
 ├── snapshot.zip                clean copy, never pushed
@@ -149,6 +150,10 @@ linked to its file and line, as the files are on disk.
   Run takes (the tenant's default, else the global one, `prompts.default_version`), headed by the context files the
   step reads (`prompts.NOTE_TYPES`). The plugin's skills send the AI there, so VS Code and the web app follow the same
   conventions and a tenant's own prompt changes both (`design/vscode/plugin.md`).
+- What a Run adds by itself is in the files too (Nov 29, found by running every step through the plugin): each entity
+  folder with an applied mapping has `code-starter.txt`, the starter SQL `core/code.py` builds for a code Run, and the
+  validation prompts' files name the pass condition a Run gives every check (`validation.PASS_CONDITION`). Neither is
+  pushed.
 - The metadata snapshot (Nov 29): `snapshot.create(..., kind="metadata")` for a tenant. `tables/<tenant>.<system>.<connection>/`
   holds a `.jsonl` per table of the tenant (its first line names the table; then the `object` line, its `attribute`
   lines, and the `ingestion_object_mapping` and `ingestion_attribute_mapping` lines that load it, with their `source_`

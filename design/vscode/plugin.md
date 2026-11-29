@@ -120,5 +120,9 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
   ACME Sales; the extension's Pull, Push (a broken line, then a fixed push into the same change set) and Open Local
   Workbench inside VS Code 1.148; `claude plugin validate`, and Claude Code loading the three skills and the MCP
   server. VS Code 1.148's own code reads `.claude-plugin/plugin.json`, `skills/` and an `http` server in `.mcp.json`.
+- Every step run through the plugin (Nov 29, afternoon), from scope to validation checks, on the ten Holding tables of
+  GRDM, then scored with `evaluation/guide.md`: as good as the prompt work's web Runs on the same tables or better
+  (relationships 85% against 68%, Silver links 100% against 94%). The run found two things a web Run adds by itself,
+  now in the files: the code step's starter SQL (`code-starter.txt`) and the validation checks' pass condition.
 - Not tried: Copilot itself using the plugin (it needs a person signed in to Copilot), a Claude Code model run (its
   CLI was not signed in), and everything on Azure (sign-in from the extension, storage links).

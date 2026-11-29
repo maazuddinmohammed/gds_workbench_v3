@@ -21,7 +21,7 @@ In this order: each step builds on what the steps before it saved.
 | Silver model | `prompts/operational.md` | an area's tables, `relationships.jsonl`, `silver/` | `silver/<schema>/<Entity>/entity.jsonl` |
 | Gold model | `prompts/dimensional.md` | `silver/`, `gold/` | `gold/<schema>/<Entity>/entity.jsonl` |
 | Mapping | `prompts/operational_mapping.md`, `prompts/dimensional_mapping.md` | the entity's `entity.jsonl` and its sources | the entity's `mapping.jsonl` |
-| Load SQL | `prompts/operational_code.md`, `prompts/dimensional_code.md` | the entity's `mapping.jsonl` | the entity's `.sql` file |
+| Load SQL | `prompts/operational_code.md`, `prompts/dimensional_code.md` | the entity's `code-starter.txt` and `mapping.jsonl` | the entity's `.sql` file |
 | Validation checks | `prompts/operational_validation.md`, `prompts/dimensional_validation.md` | the entity's `mapping.jsonl` | the entity's `validation.jsonl` |
 
 A new entity gets its own folder, like the others: its first line names it, as in any other `entity.jsonl`.

@@ -115,6 +115,9 @@ check, Open Local Workbench), plain JavaScript. `scripts/build.py plugin` and `b
 (`prompts/<step>.md`), so the skills hold no modeling rules of their own. Problems name their file and line; change
 set answers list only the parts that change. Tried end to end on this Mac against a local MCP server; Copilot itself, a
 Claude Code model run and everything on Azure are not tried.
+Nov 29, afternoon: every step was run through the plugin on a ten-table GRDM project (scope to validation checks)
+and scored with the KPI guide, as good as the prompt work on the same tables or better; the code starter and the
+validation pass condition are now in the snapshot. A fresh agent run needs the `claude` CLI signed in on the Mac.
 
 **Nov 29, overnight: the eight AI steps' prompts rewritten and scored (Claude; decisions for Maaz to check are in
 `design.md`, "Prompts", and in the design files of each step):** a prompt is now sent as it is written: its system

@@ -60,7 +60,8 @@ on its own, with absolute paths and the link in double quotes (`python` in place
 2. If the folder's `problems.json` names a change set that is still `draft` or `receiving`, push into it again with
    `start_change_set_upload`. Otherwise `start_change_set`, with a title saying what the change does.
 3. The helper's push with the upload link, then `load_upload_into_change_set`. A refused load says why: a file and
-   line it cannot read, or that the project has moved on (pull again and redo the changes on top).
+   line it cannot read, or that the project has moved on (pull again and redo the changes on top). The change set
+   stays open: once the files are right, push into it again with `start_change_set_upload`, never a second one.
 4. `validate_change_set`, and save its whole answer as `problems.json` in the snapshot folder.
 5. Fix every problem that blocks Apply (each names its rule, file and line) and push again. A warning may stay when
    the person accepts it.
