@@ -1,5 +1,6 @@
 // Home, as the prototype draws it: four tiles (projects, drafts waiting, the Run going, the metadata version), the
-// tenant lock with its actions, and the systems that hold the tenant's tables.
+// tenant lock with its actions, and the systems that hold the tenant's tables. The data lake is left out: its tables
+// are the tenant's Bronze copies, which come from the tenant's own systems (Nov 29, Maaz).
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -19,7 +20,8 @@ export function HomePage({ ctx, projects }: { ctx: Ctx; projects: Project[] }) {
   const t = ctx.tenant.tenant_id;
   useEffect(() => {
     api<ChangeSetRow[]>("GET", `/api/tenants/${t}/change-sets?status=draft`).then(setDrafts).catch(ctx.showError);
-    api<System[]>("GET", `/api/tenants/${t}/systems`).then(setSystems).catch(ctx.showError);
+    api<System[]>("GET", `/api/tenants/${t}/systems`)
+      .then((rows) => setSystems(rows.filter((s) => s.system_type_code !== "DATA_LAKE"))).catch(ctx.showError);
     // One Run at a time per tenant (RUN-003): find it in the projects' newest Runs.
     Promise.all(projects.map((p) => api<RunSummary[]>("GET", `/api/projects/${p.project_id}/runs?limit=1`)))
       .then((lists) => setGoing(lists.flat().find((r) => r.run_status === "running") ?? null))
