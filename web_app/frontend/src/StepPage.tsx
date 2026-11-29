@@ -1,28 +1,29 @@
-// One page per workflow step, from one frame: what the step is, Run for what you picked, the step's latest Runs with
-// their drafts, and what is saved now. Each step adds only its own view (what you pick and what is listed).
+// One page per workflow step. The frame owns what every step shares (the Run dialog, the Activity panel, banners of
+// waiting drafts) and hands the pieces to the step's own page, which draws itself as the prototype does.
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { RunSummary } from "./api";
-import { Records, tableKey, useRecords } from "./Records";
-import type { Row } from "./Records";
 import { EnrichmentView } from "./Enrichment";
 import { ProfilingView } from "./Profiling";
 import { RelationshipsView } from "./Relationships";
 import { SubjectAreasView } from "./SubjectAreas";
 import { modelView } from "./Models";
 import { MappingView } from "./Mapping";
+import { CodeView } from "./Code";
+import { ValidationView } from "./Validation";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
-import { LockNote } from "./proto";
-import { DetailHeader, RefreshButton, whyNoChange } from "./ui";
+import { RefreshButton, whyNoChange } from "./ui";
 
 type Layer = "operational" | "dimensional";
 type Action = { workflow: string; label: string; short?: string; title?: string };
 /** The pieces of a step's command bar that the frame owns: Activity, refresh, Run, and banners of waiting drafts. */
-export type Bar = { activity: ReactNode; refresh: ReactNode; run: ReactNode; drafts: ReactNode };
+export type Bar = { activity: ReactNode; refresh: ReactNode; run: ReactNode; drafts: ReactNode;
+  runFor: (keys: string[]) => void; // opens the Run dialog with only these chosen (a row's "Run again")
+};
 export type ViewProps = {
   ctx: Ctx; detail?: string; picks: Set<string>; setPicks: (p: Set<string>) => void; version: number; layer: Layer;
   setLayer: (l: Layer) => void; bar: Bar;
@@ -31,82 +32,11 @@ export type ViewProps = {
 type StepDef = {
   title: string;
   about: string;
-  layered?: boolean; // one page for Silver and Gold, with a switch
   noAI?: boolean; // profiling: queries only
   actions: Action[]; // in a layered step, {layer} in a workflow is the layer; short is its name in the Run menu
-  ownBar?: boolean; // the view draws its own command bar, as the prototype's page does
   pick: Pick; // what a Run works on, chosen in the Run dialog
   View: (props: ViewProps) => React.ReactNode;
 };
-
-
-
-
-
-
-function entityKeyOf(m: Layer) {
-  return (r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
-}
-
-
-function layeredView(page: string, part: string, Detail: (p: { ctx: Ctx; m: Layer; entity: string; version: number }) => React.ReactNode) {
-  return function LayeredView({ ctx, detail, picks, setPicks, version, layer: m }: ViewProps) {
-    const entities = useRecords(ctx, `${m}_entity`, version);
-    const done = useRecords(ctx, `${m}_${part}`, version);
-    const key = entityKeyOf(m);
-    if (detail) return <Detail ctx={ctx} m={m} entity={detail} version={version} />;
-    return (
-      <section className="detail-section">
-        <Records
-          rows={entities.filter((e) => e.is_active).map((e) => ({ ...e, done: done.filter((d) => key(d) === key(e) && d.is_active).length }))}
-          rowKey={key}
-          selected={picks}
-          onSelect={setPicks}
-          onOpen={(e) => ctx.go(`#/step/${page}/${key(e)}`)}
-          columns={[`${m}_entity_name`, `${m}_entity_schema_name`, `${m}_entity_definition`, "done"]}
-          labels={{ [`${m}_entity_name`]: "Entity", [`${m}_entity_schema_name`]: "Schema", [`${m}_entity_definition`]: "Definition", done: part.replaceAll("_", " ") }}
-          empty="No entities yet: build the model first."
-        />
-      </section>
-    );
-  };
-}
-
-
-function CodeDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity: string; version: number }) {
-  const files = useRecords(ctx, `${m}_code`, version).filter((r) => entityKeyOf(m)(r) === entity);
-  return (
-    <>
-      {files.map((f) => (
-        <section className="detail-section" key={String(f[`${m}_file_name`])}>
-          <DetailHeader back="#/step/code" label="Code" title={entity} sub={String(f[`${m}_file_name`])} />
-          <pre>{String(f[`${m}_code_text`])}</pre>
-        </section>
-      ))}
-      {files.length === 0 && <p className="muted">No code for {entity} yet.</p>}
-    </>
-  );
-}
-
-function ValidationDetail({ ctx, m, entity, version }: { ctx: Ctx; m: Layer; entity: string; version: number }) {
-  const groups = useRecords(ctx, `${m}_validation_group`, version).filter((r) => entityKeyOf(m)(r) === entity);
-  const checks = useRecords(ctx, `${m}_validation_check`, version).filter((r) => entityKeyOf(m)(r) === entity);
-  return (
-    <>
-      {groups.map((g) => (
-        <section className="detail-section" key={String(g.system_code)}>
-          <DetailHeader back="#/step/validation" label="Validation" title={entity} sub={`Checks for ${String(g.system_code)}`} />
-          <p className="muted">{String(g[`${m}_validation_group_description`] ?? "")}</p>
-          <Records rows={checks.filter((c) => c.system_code === g.system_code)} rowKey={(r) => String(r[`${m}_validation_check_name`])}
-            columns={[`${m}_validation_check_name`, "validation_category_code", "validation_severity", `${m}_validation_check_description`, "validation_query_sql"]}
-            labels={{ [`${m}_validation_check_name`]: "Check", validation_category_code: "Category", validation_severity: "Severity", [`${m}_validation_check_description`]: "Catches", validation_query_sql: "Query" }} />
-        </section>
-      ))}
-      {groups.length === 0 && <p className="muted">No checks for {entity} yet.</p>}
-    </>
-  );
-}
-
 
 export const STEPS: Record<string, StepDef> = {
   profiling: {
@@ -115,7 +45,6 @@ export const STEPS: Record<string, StepDef> = {
     noAI: true,
     actions: [{ workflow: "profiling", label: "Run Profiling" }],
     pick: { kind: "tables" },
-    ownBar: true,
     View: ProfilingView,
   },
   enrichment: {
@@ -126,7 +55,6 @@ export const STEPS: Record<string, StepDef> = {
       { workflow: "attribute_enrichment", label: "Run Enrichment · Columns", short: "Columns", title: "Definition, keys and PII flags for each column" },
     ],
     pick: { kind: "tables", lockPart: "object_enrichment" },
-    ownBar: true,
     View: EnrichmentView,
   },
   relationships: {
@@ -134,7 +62,6 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI finds the links between scope tables, table by table: which column points at which key. It needs columns marked as keys by column enrichment.",
     actions: [{ workflow: "analysis", label: "Run Relationships" }],
     pick: { kind: "tables" },
-    ownBar: true,
     View: RelationshipsView,
   },
   "subject-areas": {
@@ -142,7 +69,6 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI groups the scope tables into business areas. Each area then gets its own Silver and Gold Run.",
     actions: [{ workflow: "subject_area", label: "Run Subject Areas" }],
     pick: { kind: "none" },
-    ownBar: true,
     View: SubjectAreasView,
   },
   silver: {
@@ -150,7 +76,6 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI builds the operational model for one subject area, working with tools: entities, attributes, where each comes from, and links. Apply one area before running the next.",
     actions: [{ workflow: "operational", label: "Run Silver Model" }],
     pick: { kind: "area" },
-    ownBar: true,
     View: modelView("operational"),
   },
   gold: {
@@ -158,33 +83,28 @@ export const STEPS: Record<string, StepDef> = {
     about: "The AI builds facts and dimensions for one subject area from its Silver entities, working with tools.",
     actions: [{ workflow: "dimensional", label: "Run Gold Model" }],
     pick: { kind: "area" },
-    ownBar: true,
     View: modelView("dimensional"),
   },
   mapping: {
     title: "Mapping",
     about: "The AI writes how each source system loads each entity: rows to keep, joins, and one line per attribute. One Run maps the picked entities for every system they have a source in.",
-    layered: true,
     actions: [{ workflow: "{layer}_mapping", label: "Run {Layer} Mapping" }],
     pick: { kind: "entities", field: "mappings", done: "object_mapping", doneWord: "Mappings now" },
-    ownBar: true,
     View: MappingView,
   },
   code: {
     title: "Code",
     about: "The AI completes the SQL of one code file per entity from its applied mappings: one temporary view per system, then one final SELECT.",
-    layered: true,
     actions: [{ workflow: "{layer}_code", label: "Run {Layer} Code" }],
     pick: { kind: "entities", field: "code_files", done: "code", doneWord: "SQL files now" },
-    View: layeredView("code", "code", CodeDetail),
+    View: CodeView,
   },
   validation: {
     title: "Validation",
     about: "The AI writes checks on each entity's loaded table for each system, from the applied mapping, never from the code. Each check counts the rows that break it.",
-    layered: true,
     actions: [{ workflow: "{layer}_validation", label: "Run {Layer} Validation" }],
     pick: { kind: "entities", field: "mappings", done: "validation_group", doneWord: "Check groups now" },
-    View: layeredView("validation", "validation_group", ValidationDetail),
+    View: ValidationView,
   },
 };
 
@@ -198,6 +118,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [layer, setLayer] = useState<Layer>("operational");
   const [starting, setStarting] = useState<Action | null>(null);
+  const [preset, setPreset] = useState<string[] | undefined>();
   const [activity, setActivity] = useState(false);
   const [watched, setWatched] = useState<number | null>(null);
   const actions = step.actions.map((a) => ({ ...a, workflow: a.workflow.replace("{layer}", layer),
@@ -214,7 +135,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   const waiting = runs.filter((r) => r.project_change_set_status === "draft");
   const runButton = (a: Action, cls: string, text: string) => (
     <button key={a.workflow} className={cls} type="button" disabled={!!why} title={why || a.title}
-            onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setStarting(a); }}>
+            onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setPreset(undefined); setStarting(a); }}>
       {text}
     </button>
   );
@@ -234,6 +155,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
           <div className="workflow-command-menu-content">{actions.map((a) => runButton(a, "button button-secondary button-small", a.short ?? a.label))}</div>
         </details>
       )),
+    runFor: (keys) => { setPreset(keys); setStarting(actions[0]); },
     drafts: waiting.map((r) => (
       <div key={r.run_id} className="atlas-banner is-draft">
         <span className="atlas-banner-dot" aria-hidden="true" />
@@ -244,36 +166,10 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   };
   return (
     <>
-      {step.ownBar ? (
-        <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} setLayer={setLayer} bar={bar} />
-      ) : (
-        <div className="workflow-command-center">
-          <header className="workflow-commandbar project-section-toolbar">
-            <h1 className="project-section-title sr-only">{step.title}</h1>
-            <div className="workflow-command-context">
-              {step.layered ? (
-                <div className="mapping-layer-header">
-                  <nav className="target-layer-switch" aria-label="Layer">
-                    {(["operational", "dimensional"] as Layer[]).map((l) => (
-                      <a key={l} href={`#/step/${stepKey}`} className={layer === l ? "is-active" : ""}
-                         onClick={(e) => { e.preventDefault(); setLayer(l); setPicks(new Set()); }}>
-                        {l === "operational" ? "Silver" : "Gold"}
-                      </a>
-                    ))}
-                  </nav>
-                  <span>{layer === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span>
-                </div>
-              ) : <LockNote ctx={ctx} />}
-            </div>
-            <div className="workflow-command-actions">{bar.activity}{bar.refresh}{bar.run}</div>
-          </header>
-          {bar.drafts}
-          <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} setLayer={setLayer} bar={bar} />
-        </div>
-      )}
+      <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} setLayer={setLayer} bar={bar} />
       {starting && (
         <RunDialog ctx={ctx} workflow={starting.workflow} label={starting.label} about={step.about} noAI={step.noAI}
-                   pick={step.pick} layer={layer}
+                   pick={step.pick} layer={layer} preset={preset}
                    waitingDraft={waiting[0]?.project_change_set_id ?? null}
                    onClose={() => setStarting(null)}
                    onStarted={(id) => { setStarting(null); setWatched(id); setActivity(true); setVersion((v) => v + 1); }} />

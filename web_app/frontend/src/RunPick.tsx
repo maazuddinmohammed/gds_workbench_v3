@@ -65,13 +65,15 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
 }
 
 /** The picker; it reports the Run's request, or null while nothing is chosen. */
-export function RunPick({ ctx, pick, layer, onRequest }: { ctx: Ctx; pick: Pick; layer: Layer; onRequest: (r: Record<string, unknown> | null, words: string) => void }) {
+export function RunPick({ ctx, pick, layer, preset, onRequest }: {
+  ctx: Ctx; pick: Pick; layer: Layer; preset?: string[]; onRequest: (r: Record<string, unknown> | null, words: string) => void;
+}) {
   const [spec, setSpec] = useState<Spec | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   useEffect(() => {
     load(ctx, pick, layer).then((s) => {
       setSpec(s);
-      setChosen(new Set(s && !s.one ? s.lines.filter((l) => !l.off).map((l) => l.key) : []));
+      setChosen(new Set(preset ?? (s && !s.one ? s.lines.filter((l) => !l.off).map((l) => l.key) : [])));
     }).catch(ctx.showError);
   }, [pick.kind, layer]);
   useEffect(() => {

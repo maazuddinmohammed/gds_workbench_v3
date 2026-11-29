@@ -24,13 +24,14 @@ type RunDialogProps = {
   about: string;
   pick: Pick; // what the Run works on, chosen here
   layer: "operational" | "dimensional";
+  preset?: string[]; // chosen to start with, in place of all
   noAI?: boolean; // profiling: queries only, so batch IDs and an environment instead of a model
   waitingDraft: number | null;
   onStarted: (runId: number) => void;
   onClose: () => void;
 };
 
-export function RunDialog({ ctx, workflow, label, about, pick, layer, noAI, waitingDraft, onStarted, onClose }: RunDialogProps) {
+export function RunDialog({ ctx, workflow, label, about, pick, layer, preset, noAI, waitingDraft, onStarted, onClose }: RunDialogProps) {
   const [models, setModels] = useState<Model[]>([]);
   const [modelId, setModelId] = useState<number | "">("");
   const [request, setRequest] = useState<Record<string, unknown> | null>(null);
@@ -121,7 +122,7 @@ export function RunDialog({ ctx, workflow, label, about, pick, layer, noAI, wait
               <a href={`#/change-set/${waitingDraft}`} className="button button-secondary button-small">Review it first</a>
             </div>
           )}
-          <RunPick ctx={ctx} pick={pick} layer={layer} onRequest={(r, words) => { setRequest(r); setPicked(words); }} />
+          <RunPick ctx={ctx} pick={pick} layer={layer} preset={preset} onRequest={(r, words) => { setRequest(r); setPicked(words); }} />
           {pick.kind === "none" && <p className="atlas-run-all">This Run works on {picked}. There is nothing to choose.</p>}
           <footer className="dialog-actions">
             <p>{why || `One Run at a time in ${ctx.tenant.tenant_name}. The Run log shows each stage as it happens.`}</p>
