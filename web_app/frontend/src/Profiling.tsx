@@ -116,7 +116,7 @@ function ColumnProfiles({ ctx, table: t, profiles }: ViewProps & { table: ScopeT
           {shown.filter((c) => (profile.get(c.attribute_name)!.sample_values as unknown[] | null)?.length).map((c) => (
             <tr key={c.attribute_name}>
               <td><strong>{brk(c.attribute_name)}</strong></td>
-              <td>{(profile.get(c.attribute_name)!.sample_values as unknown[]).map(String).join(" · ")}</td>
+              <td>{(profile.get(c.attribute_name)!.sample_values as unknown[]).map(String).join(" | ")}</td>
             </tr>
           ))}
         </Ledger>
