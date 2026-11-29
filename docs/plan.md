@@ -73,6 +73,13 @@ dialog, Activity panel), Projects, Change Sets, the review page, Prompts and Not
 Still to come on the web pages: each step list's own columns and filters as the prototype draws them, quick views,
 editing by hand, and the pages of features not built yet (Home, Metadata, Settings, Tenant Access).
 
+**Nov 29 (PRs #32 to #43):** every page is now the prototype's own (Maaz: "exactly the same"): Home, Metadata,
+Projects, Change Sets, Prompts and Tenant Access in the sidebar; Overview, Settings, Scope, Context and every step page
+on the ribbon, each with its columns, filters, quick view, bulk bar, detail pages and hand edits (each a draft), and
+the Run dialog choosing what a Run works on. Notes is now Context. Settings, Metadata and Tenant Access are read only
+until saving them is decided. What the prototype shows that v3 does not store yet is left out (listed in
+`design.md`: Updated times, related tables, a mapping line's default record and source attributes).
+
 ## Next
 
 Nov 21: ACCESS-004, SCOPE-002, CHANGE-SET-007 and CHANGE-SET-011 approved; the metadata version and catalog lock
