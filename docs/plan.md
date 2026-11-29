@@ -271,8 +271,9 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
 5. The rest of the Bridge: the other parts' files in the snapshot, the helper script, the Extension Bridge, 4d.
-6. Decide who may save prompt versions and set defaults (5.3, 5.4), and whether settings save through a change set;
-   then the project settings page, creating a project, and the admin page.
+6. Decide who may save prompt versions and set defaults (5.3, 5.4); then creating a project and the admin page.
+   Settings save through a change set (Nov 29, Maaz); the page edits them, except name, description, audit columns
+   and AI defaults.
 7. A tool Run stopped part way (rate limit, max turns) can leave an entity with no attributes, and its draft then
    cannot be applied until a person takes those records out. Decide whether the draft should leave out such entities.
 8. Not built yet: splitting a mapping of more than 100 attributes, a reason column for unmapped attributes (the reason

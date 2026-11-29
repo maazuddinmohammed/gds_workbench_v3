@@ -58,8 +58,15 @@ def save_draft(conn, project_id, principal_id, documents, title, source, base_ve
                 VALUES (%s, 'draft', %s, %s, %s, %s{', %s' * len(columns)})
                 RETURNING project_change_set_id""",
             (project_id, title, source, base_version, principal_id,
-             *[Jsonb(records) for records in documents.values()]),
+             *[stored(part, records) for part, records in documents.items()]),
         ).fetchone()[0]
+
+
+def stored(part, records):
+    """A part's records as the change set keeps them: a list, or for a one-row part its one record ({} for none)."""
+    if PARTS[part].one_row:
+        return Jsonb(records[0] if records else {})
+    return Jsonb(records)
 
 
 def validate(conn, principal_id, change_set_id, via_mcp=False):
@@ -173,9 +180,10 @@ def take_out(conn, principal_id, change_set_id, part, record, via_mcp=False):
         records = draft["documents"].get(part) or []
         if not 0 <= record < len(records):
             raise ValueError(f"{part} has no record {record}")
-        cur.execute(f"""UPDATE application.project_change_set SET {part}_document = {part}_document - %s,
+        left = "'{}'::jsonb" if PARTS[part].one_row else f"{part}_document - %(record)s"
+        cur.execute(f"""UPDATE application.project_change_set SET {part}_document = {left},
                                updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
-                         WHERE project_change_set_id = %s""", (record, change_set_id))
+                         WHERE project_change_set_id = %(id)s""", {"record": record, "id": change_set_id})
     return []
 
 
@@ -415,7 +423,8 @@ def _load(cur, change_set_id, for_update=False):
     return {"project_id": row["project_id"], "tenant_id": row["tenant_id"], "project_version": row["project_version"],
             "status": row["project_change_set_status"], "source": row["project_change_set_source"],
             "base_project_version": row["base_project_version"],
-            "documents": {name: row[f"{name}_document"] for name in PARTS if row[f"{name}_document"]}}
+            "documents": {name: [doc] if part.one_row else doc
+                          for name, part in PARTS.items() if (doc := row[f"{name}_document"])}}
 
 
 def _summary(conn, change_set_id):
@@ -459,6 +468,8 @@ def well_formed(documents):
             raise ValueError(f"unknown part {part_name!r}")
         if not isinstance(records, list) or not records:
             raise ValueError(f"{part_name}: records must be a non-empty list")
+        if part.one_row and len(records) != 1:
+            raise ValueError(f"{part_name}: the project has one, so give one record")
         for index, record in enumerate(records):
             if not isinstance(record, dict):
                 raise ValueError(f"{part_name} record {index} must be an object")

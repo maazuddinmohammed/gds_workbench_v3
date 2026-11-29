@@ -12,6 +12,8 @@ Each part says, in data, how its records become rows:
 - `values`: columns copied as they are, written only when the field is in the record. So a record that leaves a
   field out keeps the saved value, and a missing record changes nothing (design/vscode/bridge.md).
 - `read`: the SQL that lists the project's saved rows as records, with the row's id as `id`.
+- `one_row`: the project has one such row (its settings), so the change set keeps the one record as an object
+  (CHANGE-SET-009); everywhere else it is a list of one record, like every part.
 
 `core/change_sets.py` does the rest the same way for every part. The parts are listed parents first, which is the
 order Apply saves them in.
@@ -29,6 +31,7 @@ class Part:
     values: tuple
     read: str
     refs: dict = None  # column -> (record fields, SQL expression)
+    one_row: bool = False
 
     @property
     def key_fields(self):
@@ -93,8 +96,18 @@ LOCK = ("is_locked", "is_active")
 TABLE_NAMES = "o.object_schema, o.object_name"
 
 
+SETTINGS = ("operational_schemas", "dimensional_schemas", "operational_entity_scd_type", "dimensional_entity_scd_type",
+            "operational_naming_instructions", "dimensional_naming_instructions", "operational_audit_columns",
+            "dimensional_audit_columns", "is_sample_storage_allowed", "sample_size", "subject_area_target_column_count")
+
+
 def _scope_parts():
     return [
+        Part(
+            "project_config", "project.project_config", "project_config_id",
+            key={"project_id": PROJECT}, values=SETTINGS, one_row=True,
+            read=f"SELECT project_config_id AS id, {', '.join(SETTINGS)} FROM project.project_config WHERE project_id = %(project_id)s",
+        ),
         Part(
             "project_input_scope", "project.project_input_scope", "project_input_scope_id",
             key={"project_id": PROJECT,
