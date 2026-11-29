@@ -234,7 +234,8 @@ Output
 
 - The version is read from `gds.json` in the upload. If the project (or the tenant's metadata) has moved on since
   the snapshot, the load is refused and nothing changes.
-- Worked out: `counts`, one entry for each list of records the upload touches.
+- Worked out: `counts`, one entry for each list of records that has something added, changed or switched off (Nov
+  29: a push sends every file, so the lists left as they are would bury the change; `get_change_set` does the same).
 - A file that cannot be read stops the whole load. The error names the file and what is wrong with it.
 - For metadata the answer has `metadata_change_set_id`, `metadata_change_set_status` and `base_metadata_version`.
 
@@ -335,6 +336,7 @@ Output for metadata
 - The version now sits next to the version the change set was built on. If they differ, it can no longer be applied.
 - The lock (`is_locked` or `is_metadata_locked`) is the other usual reason a change set cannot be applied.
 - It does not return problems. That is `validate_change_set`.
+- Its `counts` leave out the lists where nothing is added, changed or switched off (Nov 29).
 
 ### `list_change_set_changes`
 

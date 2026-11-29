@@ -336,8 +336,14 @@ def problems_answer(conn, kind, change_set_id, found):
     return answer
 
 
+def changes_only(counts):
+    """The counts of the parts something happens to: a push sends every file, so most parts are only unchanged."""
+    return {part: c for part, c in counts.items() if c["added"] or c["changed"] or c["switched_off"]}
+
+
 def change_set_summary(kind, summary):
-    return {"kind": kind, **{k: (utc(v) if k.endswith("_time") else v) for k, v in summary.items()}}
+    return {"kind": kind, **{k: (utc(v) if k.endswith("_time") else changes_only(v) if k == "counts" else v)
+                             for k, v in summary.items()}}
 
 
 def owner_of(conn, user, kind, tenant_code, project_name):
@@ -358,10 +364,10 @@ def validate_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
 
     def work(conn, user):
         found = change_sets.validate(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
-        summary = change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
-        return {"kind": kind, f"{kind}_change_set_id": change_set_id,
-                f"{kind}_change_set_status": summary[f"{kind}_change_set_status"],
-                "upload_number": None, "can_apply": not any(p.level == "blocks_apply" for p in found),
+        status, upload_number = conn.execute(f"SELECT {kind}_change_set_status, upload_number FROM application.{kind}_change_set "
+                                             f"WHERE {kind}_change_set_id = %s", (change_set_id,)).fetchone()
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id, f"{kind}_change_set_status": status,
+                "upload_number": upload_number, "can_apply": not any(p.level == "blocks_apply" for p in found),
                 "problems": problems_answer(conn, kind, change_set_id, found)}
 
     return call_core(ctx, work)
@@ -544,7 +550,7 @@ def load_upload_into_change_set(kind: str, change_set_id: int, upload_number: in
         summary = snapshot.load(conn, user.principal_id, change_set_id, upload_number, data, via_mcp=True, kind=kind)
         return {"kind": kind, f"{kind}_change_set_id": change_set_id,
                 f"{kind}_change_set_status": summary[f"{kind}_change_set_status"], "upload_number": upload_number,
-                f"base_{kind}_version": summary[f"base_{kind}_version"], "counts": summary["counts"]}
+                f"base_{kind}_version": summary[f"base_{kind}_version"], "counts": changes_only(summary["counts"])}
 
     return call_core(ctx, work)
 
