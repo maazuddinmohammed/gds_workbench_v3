@@ -41,7 +41,7 @@ class Access:
 
 
 def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=False, taking_lock=False,
-            outside_catalog=False):
+            outside_catalog=False, running_sql=False):
     """Check that a user may do something in a tenant, or raise `NotFound` / `Refused` naming the rule.
 
     - `permission` is READ, CHANGE or MANAGE_TENANT.
@@ -50,6 +50,7 @@ def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=
     - `taking_lock` is True only when the call is taking the tenant lock itself, which cannot need the lock.
     - `outside_catalog` is True for a change that is neither a project's nor the catalog's (creating a project,
       saving a tenant's prompt), so no read-only switch applies.
+    - `running_sql` is True only for the tool that runs a person's own SQL on Databricks (ACCESS-010).
 
     Returns an `Access` with the user's role in the tenant.
     """
@@ -78,6 +79,10 @@ def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=
                 change_set_004(project)
             elif not outside_catalog:
                 change_set_011(tenant)
+
+        # 7. SQL access, only for running a person's own SQL on Databricks.
+        if running_sql:
+            access_010(user, tenant, member)
 
     return Access(principal_id=principal_id, tenant_id=tenant_id, role=role, project_id=project_id)
 
@@ -267,6 +272,15 @@ def access_004(user, tenant, member):
         )
 
 
+def access_010(user, tenant, member):
+    """ACCESS-010: running your own SQL on Databricks through MCP needs SQL access in that tenant. Super Admins always
+    have it."""
+    if user["is_super_admin"]:
+        return
+    if member is None or not member["sql_access_enabled"]:
+        raise Refused("ACCESS-010", f"You do not have SQL access in {tenant['tenant_name']}. Ask a Tenant Admin.")
+
+
 def change_set_004(project):
     """CHANGE-SET-004: a locked project cannot change."""
     if project["is_locked"]:
@@ -303,7 +317,7 @@ def _load_tenant(cur, tenant_id):
 
 def _load_membership(cur, tenant_id, principal_id):
     cur.execute(
-        """SELECT tenant_role, mcp_access_enabled FROM security.tenant_principal_access
+        """SELECT tenant_role, mcp_access_enabled, sql_access_enabled FROM security.tenant_principal_access
             WHERE tenant_id = %s AND principal_id = %s""",
         (tenant_id, principal_id),
     )
@@ -331,12 +345,13 @@ def _load_tenant_lock(cur, tenant_id):
 
 
 def list_members(conn, principal_id, tenant_id, via_mcp=False):
-    """The tenant's people for Tenant Access: each member with role, MCP access and whether they are active, by name.
+    """The tenant's people for Tenant Access: each member with role, MCP and SQL access and whether they are active, by name.
     Super Admins are left out: they reach every tenant. Needs MANAGE_TENANT (ACCESS-002), as the page does."""
     require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            """SELECT p.principal_display_name, p.principal_email, a.tenant_role, a.mcp_access_enabled, p.is_active
+            """SELECT p.principal_display_name, p.principal_email, a.tenant_role, a.mcp_access_enabled,
+                      a.sql_access_enabled, p.is_active
                  FROM security.tenant_principal_access AS a JOIN security.principal AS p USING (principal_id)
                 WHERE a.tenant_id = %s AND NOT p.is_super_admin ORDER BY lower(p.principal_display_name)""",
             (tenant_id,),
@@ -346,22 +361,23 @@ def list_members(conn, principal_id, tenant_id, via_mcp=False):
 
 # --- Tenant Access: what a Tenant Admin changes, saved at once (Nov 29, Maaz) ----------------------------------------
 # Each needs MANAGE_TENANT and not the tenant lock (ACCESS-002), so a Tenant Admin can always unlock. The user load
-# adds the people; here a member's role and MCP access change, and the catalog lock switches.
+# adds the people; here a member's role, MCP access and SQL access change, and the catalog lock switches.
 
 
-def set_member(conn, principal_id, tenant_id, principal_email, tenant_role=None, mcp_access_enabled=None, via_mcp=False):
-    """Change a member's role, MCP access, or both; a value left as None stays. The member is named by email."""
+def set_member(conn, principal_id, tenant_id, principal_email, tenant_role=None, mcp_access_enabled=None,
+               sql_access_enabled=None, via_mcp=False):
+    """Change a member's role, MCP access or SQL access; a value left as None stays. The member is named by email."""
     require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
     if tenant_role is not None and tenant_role not in ROLE_PERMISSIONS:
         raise ValueError(f"A role is one of {', '.join(ROLE_PERMISSIONS)}.")
     cur = conn.execute(
         """UPDATE security.tenant_principal_access AS a
               SET tenant_role = coalesce(%s, a.tenant_role), mcp_access_enabled = coalesce(%s, a.mcp_access_enabled),
-                  updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
+                  sql_access_enabled = coalesce(%s, a.sql_access_enabled), updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
              FROM security.principal AS p
             WHERE p.principal_id = a.principal_id AND a.tenant_id = %s AND NOT p.is_super_admin
               AND lower(btrim(p.principal_email)) = lower(btrim(%s))""",
-        (tenant_role, mcp_access_enabled, tenant_id, principal_email),
+        (tenant_role, mcp_access_enabled, sql_access_enabled, tenant_id, principal_email),
     )
     if cur.rowcount == 0:
         raise NotFound("ACCESS-001", f"{principal_email} is not a member of this tenant.")

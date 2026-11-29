@@ -32,6 +32,7 @@ CREATE TABLE security.tenant_principal_access (
     principal_id               BIGINT NOT NULL,
     tenant_role                VARCHAR(30) NOT NULL,
     mcp_access_enabled         BOOLEAN NOT NULL DEFAULT FALSE, -- needed for MCP and the Bridge, for every role; Super Admins always have it
+    sql_access_enabled         BOOLEAN NOT NULL DEFAULT FALSE, -- needed for execute_databricks_sql (ACCESS-010); Super Admins always have it
     granted_by_principal_id    BIGINT NOT NULL,
     granted_time               TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_time               TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

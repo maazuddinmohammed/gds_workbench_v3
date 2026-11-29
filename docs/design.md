@@ -77,7 +77,8 @@ The operations and the exact input and output of every MCP tool are in `design/o
   else's).
 - **Profiling**: one list of batch IDs per Run for the tables that name a batch column, `environment_code` (`dev` if
   left out), and the Run applies its own change set at the end. No masking check; that is ingestion's job.
-- **`execute_databricks_sql`**: v2's SQL policy, checked with `sqlglot` (package approved), at most 50 rows, values
+- **`execute_databricks_sql`**: one statement that reads (Nov 29, Maaz; v2 took 25, see `databricks.md`), checked
+  with `sqlglot` (package approved), named by `tenant_code` and `environment_code` only, at most 50 rows, values
   returned as they are, and its own per-person switch (ACCESS-010, Approved).
 - **No hidden checks from v2.** When v2 is read for how something worked, its ideas are taken, not its unasked guards.
 - **New columns, each added with the step that uses it**: `upload_number` on both change set tables (step 4c) and

@@ -1,6 +1,6 @@
-// Tenant Access, as the prototype draws it: the tenant's people with role and MCP access, the metadata catalog lock,
-// and each project's lock. A Tenant Admin changes them here, saved at once without the tenant lock (Nov 29, Maaz;
-// ACCESS-002). The user load adds the people. SQL access comes with the SQL tool (ACCESS-010).
+// Tenant Access, as the prototype draws it: the tenant's people with role, MCP access and SQL access (ACCESS-010), the
+// metadata catalog lock, and each project's lock. A Tenant Admin changes them here, saved at once without the tenant
+// lock (Nov 29, Maaz; ACCESS-002). The user load adds the people.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -9,9 +9,8 @@ import type { Project } from "./api";
 import { Ledger, Tabs } from "./proto";
 import { RefreshButton } from "./ui";
 
-type Member = { principal_display_name: string; principal_email: string; tenant_role: string; mcp_access_enabled: boolean; is_active: boolean };
+type Member = { principal_display_name: string; principal_email: string; tenant_role: string; mcp_access_enabled: boolean; sql_access_enabled: boolean; is_active: boolean };
 const ROLE: Record<string, string> = { viewer: "Viewer", developer: "Developer", tenant_admin: "Tenant Admin" };
-const SQL_LATER = "SQL access comes with the SQL tool (ACCESS-010).";
 
 const Switch = ({ on, label, words = ["On", "Off"], onChange, title }: {
   on: boolean; label: string; words?: [string, string]; onChange?: (on: boolean) => void; title?: string;
@@ -55,7 +54,8 @@ export function TenantAccessPage({ ctx, projects }: { ctx: Ctx; projects: Projec
               </select></td>
               <td><Switch on={m.mcp_access_enabled} label={`MCP access for ${m.principal_display_name}`}
                           onChange={(on) => setMember(m, { mcp_access_enabled: on }, `MCP access for ${m.principal_display_name} is ${on ? "on" : "off"}.`)} /></td>
-              <td><Switch on={false} label={`SQL access for ${m.principal_display_name}`} title={SQL_LATER} /></td>
+              <td><Switch on={m.sql_access_enabled} label={`SQL access for ${m.principal_display_name}`}
+                          onChange={(on) => setMember(m, { sql_access_enabled: on }, `SQL access for ${m.principal_display_name} is ${on ? "on" : "off"}.`)} /></td>
               <td>{m.is_active ? "Active" : "Inactive"}</td>
             </tr>
           ))}

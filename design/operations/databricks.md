@@ -10,7 +10,7 @@ Bridge. Columns and the rules every call gets are in the [README](README.md). Ag
 |---|---|---|---|---|---|
 | X1 | Start a profiling Run: measure the columns of scope tables with queries the server writes, and save the profiles through a change set | Run button on the profiling page **Built** | `start_profiling_run` **Built** | `profiling.start_run`, then `profiling.execute` **Built** | `CHANGE` |
 | X2 | See a profiling Run: status, how far it is, the change set it applied and the new project version | the Run page **Built** | `get_profiling_run` **Built** | `runs.get_run` **Built** | `READ` |
-| X3 | Run a person's own read-only SQL on Databricks | - | `execute_databricks_sql` | `databricks.execute_sql` | `READ` and SQL access (ACCESS-010) |
+| X3 | Run a person's own read-only SQL on Databricks | - | `execute_databricks_sql` **Built** | `databricks.execute_sql` **Built** | `READ` and SQL access (ACCESS-010) |
 
 **Decided (Nov 21, Maaz)**
 
@@ -33,11 +33,12 @@ Bridge. Columns and the rules every call gets are in the [README](README.md). Ag
   (`security.tenant_principal_access.sql_access_enabled`, off by default, set by a Tenant Admin; Super Admins always
   have it). Rule ACCESS-010. The tool is never built without the switch. Any role may use the tool when the switch
   is on, because the switch is the control.
-- **SQL policy, as in v2.** Up to 25 statements. Reads, `SHOW`, `DESCRIBE`, and temporary views or tables without a
-  schema in the name. Every real table must be written as catalog.schema.table. No other statements and no secret
-  functions. The answer is the rows of the last statement, at most 50. The SQL is checked with the `sqlglot`
-  library before anything runs (package approved Nov 21). Each part of this policy still gets written as a rule
-  before it is built.
+- **SQL policy: one statement that reads** (changed Nov 29, Maaz). v2 took up to 25 statements with temporary views,
+  in one session. v3 calls the Statement Execution API, which has no session, so a temporary view would not reach the
+  next statement: one statement per call, with CTEs in place of temporary views. A query, `SHOW` or `DESCRIBE`; every
+  real table written as catalog.schema.table; no secret functions; checked with the `sqlglot` library before anything
+  runs (package approved Nov 21). The rules are DATABRICKS-SQL-001 to 004 (`docs/rules/databricks-sql.md`, Approved
+  Nov 29). The answer is the statement's rows, at most 50.
 - **Values are returned as they are.** v2 also cut long values short; that is left out to keep the code simple.
 
 ## The tools
@@ -126,8 +127,6 @@ query.
 Input
 {
   "tenant_code": "ACME",
-  "system_code": "ERP",
-  "connection_code": "erp_prod",
   "environment_code": "dev",
   "sql": "SELECT status, count(*) AS n FROM acme_prod.bronze_erp.orders GROUP BY status"
 }
@@ -135,22 +134,20 @@ Input
 Output
 {
   "tenant_code": "ACME",
-  "system_code": "ERP",
-  "connection_code": "erp_prod",
   "environment_code": "dev",
-  "statement_count": 1,
   "row_limit": 50,
   "columns": ["status", "n"],
-  "rows": [["OPEN", 1204], ["CLOSED", 88031]],
+  "rows": [["OPEN", "1204"], ["CLOSED", "88031"]],
   "row_count": 2,
   "rows_truncated": false
 }
 ```
 
-- The first three inputs are the row key of one of the tenant's own connections, as in v2. The server finds the
-  tenant's data lake connection and that environment's Databricks values itself. The caller never sees a host or a
-  token.
-- `rows_truncated` says when there were more than 50 rows.
+- The SQL runs on the tenant's data lake connection, with that environment's Databricks values; the server finds
+  them itself and the caller never sees a host or a token. `environment_code` is `dev` if left out. (Nov 29, Maaz:
+  v2 also took a source connection, only to find the tenant; `tenant_code` does that.)
+- Values are as Databricks gives them: the Statement Execution API sends every value as text, or null.
+- `rows_truncated` says when there were more than 50 rows (Databricks' own `row_limit`).
 
 ## Built (Nov 28; decided by Claude overnight, for Maaz to check)
 
@@ -162,6 +159,8 @@ Output
   environment: connection parameters `databricks_host_name`, `databricks_http_path` and `databricks_token`, as v2
   named them. A parameter marked `is_key_vault` holds a secret's name; each app reads the secret from its settings.
   **Not tried against a real workspace**: there is no Databricks locally, and the parameters are not seeded yet.
-- `execute_databricks_sql` is **not built**: its SQL policy is still to be written as rules (Nov 21), and the SQL
-  access switch (ACCESS-010) must come with it.
+- `execute_databricks_sql` (Nov 29): `core/databricks.py`'s `execute_sql` checks SQL access (ACCESS-010) and the rules
+  DATABRICKS-SQL-001 to 003 before it finds the Databricks values (004), then sends the one statement with
+  `row_limit` 50. Tenant Access has the SQL access switch. **Not tried against a real workspace**: the tests stop
+  before anything would be sent.
 

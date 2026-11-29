@@ -281,3 +281,16 @@ def test_a_metadata_change_set_is_checked_and_applied_through_the_same_tools(mcp
     assert (answer["applied"], answer["tenant_metadata_version"]) == (True, version + 1)
     is_error, text = result(mcp.call("get_change_set", {"kind": "catalog", "change_set_id": change_set_id}))
     assert is_error and "project" in text and "metadata" in text
+
+
+def test_execute_databricks_sql_needs_sql_access_then_checks_the_sql_before_databricks(mcp):
+    sql = {"tenant_code": "ACME", "sql": "SELECT count(*) FROM acme.bronze_sap.vbak"}
+    is_error, text = result(mcp.call("execute_databricks_sql", sql))
+    assert is_error and "ACCESS-010: You do not have SQL access" in text
+
+    mcp.conn.execute("UPDATE security.tenant_principal_access SET sql_access_enabled = TRUE "
+                     "WHERE principal_id = %s AND tenant_id = %s", (mcp.ben, mcp.acme))
+    is_error, text = result(mcp.call("execute_databricks_sql", sql | {"sql": "DROP TABLE acme.bronze_sap.vbak"}))
+    assert is_error and "DATABRICKS-SQL-001: DROP is not a read" in text
+    is_error, text = result(mcp.call("execute_databricks_sql", sql))  # the demo data lake has no Databricks values
+    assert is_error and "DATABRICKS-SQL-004:" in text and text.endswith("for dev.")
