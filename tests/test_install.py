@@ -53,15 +53,18 @@ def test_install_check_names_a_workflow_table_without_is_active(conn):
         conn.execute((ROOT / "database" / "install" / "99_verify_install.sql").read_text())
 
 
-def test_db_install_fills_an_empty_database_without_demo_data_and_refuses_a_second_time(monkeypatch):
+def test_db_install_fills_an_empty_database_refuses_a_second_time_and_runs_chosen_files_again(monkeypatch):
     name = "gds_install_test"
     with local_db.connect("postgres") as admin:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         admin.execute(f'CREATE DATABASE "{name}"')
+    for variable, value in {"HOST": local_db.HOST, "PORT": local_db.PORT, "DATABASE": name, "USER": local_db.USER,
+                            "SSLMODE": "disable"}.items():
+        monkeypatch.setattr(db_install, variable, value)
+    monkeypatch.setattr(db_install.getpass, "getpass", lambda prompt: local_db.PASSWORD)
     dsn = f"host={local_db.HOST} port={local_db.PORT} user={local_db.USER} password={local_db.PASSWORD} dbname={name}"
-    monkeypatch.setattr(sys, "argv", ["db_install.py", dsn])
     try:
-        db_install.main()
+        db_install.main([])
 
         with psycopg.connect(dsn) as conn:
             zones = {row[0] for row in conn.execute("SELECT lower(btrim(zone_code)) FROM reference.zone")}
@@ -70,7 +73,19 @@ def test_db_install_fills_an_empty_database_without_demo_data_and_refuses_a_seco
         assert users == 0  # no demo data
 
         with pytest.raises(psycopg.errors.RaiseException, match="Not a clean database"):
-            db_install.main()
+            db_install.main([])
+
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute("DELETE FROM reference.zone WHERE lower(btrim(zone_code)) = 'gold'")
+            conn.execute("DELETE FROM application.prompt_version WHERE prompt_id = (SELECT min(prompt_id) FROM application.prompt)")
+        db_install.main(["04_zone.sql", "prompts"])  # no preflight: it would refuse this database
+
+        with psycopg.connect(dsn) as conn:
+            gold = conn.execute("SELECT count(*) FROM reference.zone WHERE lower(btrim(zone_code)) = 'gold'").fetchone()[0]
+            without_version = conn.execute("""SELECT count(*) FROM application.prompt AS p WHERE NOT EXISTS
+                                                  (SELECT 1 FROM application.prompt_version AS v
+                                                    WHERE v.prompt_id = p.prompt_id)""").fetchone()[0]
+        assert (gold, without_version) == (1, 0)
     finally:
         with local_db.connect("postgres") as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')

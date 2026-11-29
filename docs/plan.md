@@ -399,7 +399,7 @@ uv run pytest                                                                   
 uv run scripts/run_local.py                                                        # web app on http://127.0.0.1:5173, MCP on :8001/mcp (--fresh rebuilds gds_local)
 uv run scripts/build.py mcp                                                        # dist/mcp.zip for the MCP server's App Service
 uv run scripts/build.py web                                                        # dist/web/ for the Databricks App
-PGPASSWORD=... uv run scripts/db_install.py "host=... dbname=... user=... sslmode=require"  # install into an empty database (Azure)
+uv run scripts/db_install.py                                                       # install into an empty database (Azure): set the variables at its top first
 ```
 
 ## How we work
