@@ -644,7 +644,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Context** (Nov 29): the app uses the prototype's word for what was called Notes: context, context group, context
   type (`docs/terminology.md`; the tables were always `context_record` and `context_group`). The page is the
   prototype's: the context groups (Create group), then one group's context (Add context, Edit, Edit group, the bulk
-  bar), each a draft. Older design files still say Notes; they mean the same thing.
+  bar), each a draft. Older design files still say Notes; they mean the same thing. The group list leads with the
+  context type, written once for all its groups, in the order the steps read them (Nov 29, Maaz); a group's page
+  calls each row a Record.
 - **Step pages** take the prototype's frame: a command bar (the lock note, or the Silver and Gold switch; Activity,
   refresh and Run), the banner of a waiting draft, and the records as ledger tables. **Run** opens the prototype's
   Run dialog (model, effort, extra instructions; batch IDs and environment for profiling), which warns when a draft
