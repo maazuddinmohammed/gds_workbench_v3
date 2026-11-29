@@ -166,7 +166,8 @@ The operations and the exact input and output of every MCP tool are in `design/o
 - The web app keeps v2's `GDS_WEB_*` setting names (`GDS_WEB_DATABASE_DSN`, `GDS_WEB_ENVIRONMENT`,
   `GDS_WEB_STATIC_DIR`) and adds none.
 - Web app on Databricks (step 5c, Nov 21): the upload is the folder `dist/web/`. Its `app.yaml` (kept in
-  `web_app/app.yaml`) starts `python app.py` and maps `GDS_WEB_DATABASE_DSN` to v2's App resource `postgres-dsn`, so
+  `web_app/app.yaml`) starts `python app.py` and maps `GDS_WEB_DATABASE_DSN`, `GDS_WEB_FOUNDRY_OPENAI_BASE_URL` and
+  `GDS_WEB_FOUNDRY_API_KEY` to v2's App resources `postgres-dsn`, `foundry-openai-base-url` and `foundry-api-key`, so
   nothing changes on the Databricks App itself. The App installs `requirements.txt` (v2 used `uv run` with its own
   packages; v3 has no package to install, so plain `requirements.txt` is simpler). v2's other App resources stay but
   are not used yet. The backend serves the built page from `static/`; locally Vite serves it instead.

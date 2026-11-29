@@ -1,5 +1,6 @@
 # The Databricks App's start command and settings (step 5c). scripts/build.py copies this file into dist/web/.
-# Setting names are v2's, and postgres-dsn is the App resource v2 already set up, so nothing changes on Databricks.
+# Setting names are v2's, and postgres-dsn, foundry-openai-base-url and foundry-api-key are the App resources v2
+# already set up, so nothing changes on Databricks.
 command:
   - python
   - app.py
@@ -11,3 +12,7 @@ env:
     value: static
   - name: GDS_WEB_DATABASE_DSN
     valueFrom: postgres-dsn
+  - name: GDS_WEB_FOUNDRY_OPENAI_BASE_URL
+    valueFrom: foundry-openai-base-url
+  - name: GDS_WEB_FOUNDRY_API_KEY
+    valueFrom: foundry-api-key

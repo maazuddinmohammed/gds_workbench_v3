@@ -8,10 +8,11 @@ connection is the test's own, rolled back at the end.
 """
 
 import base64
+import io
 import json
 import zipfile
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from urllib.request import url2pathname
 
 import pytest
@@ -187,6 +188,23 @@ def test_a_request_for_another_host_is_turned_away(mcp):
     response = mcp.call("get_project_detail", {"tenant_code": "ACME", "project_name": "Sales"}, host="evil.example.com")
 
     assert response.status_code == 421
+
+
+def test_on_azure_storage_uses_the_app_services_own_identity_unless_a_client_id_is_set(monkeypatch):
+    """As in v2: without GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID the token is the App Service's own identity's."""
+    asked = []
+    monkeypatch.setattr(mcp_app.urllib.request, "urlopen",
+                        lambda request, timeout: asked.append(request.full_url) or io.BytesIO(b'{"access_token": "t"}'))
+    for name, value in {"GDS_ENVIRONMENT": "production", "IDENTITY_ENDPOINT": "http://identity.local/msi/token",
+                        "IDENTITY_HEADER": "h", "GDS_METADATA_SNAPSHOT_STORAGE_CONTAINER": "snapshots",
+                        "GDS_METADATA_SNAPSHOT_STORAGE_ACCOUNT_URL": "https://account.blob.core.windows.net"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID", raising=False)
+    mcp_app.where()["token"]()
+    monkeypatch.setenv("GDS_METADATA_SNAPSHOT_MANAGED_IDENTITY_CLIENT_ID", "client-1")
+    mcp_app.where()["token"]()
+
+    assert [parse_qs(urlparse(url).query).get("client_id") for url in asked] == [None, ["client-1"]]
 
 
 # --- Tenants, projects and the tenant lock (design/operations/shared.md) ------------------------------------------
