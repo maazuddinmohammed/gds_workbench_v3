@@ -13,7 +13,6 @@ import json
 import zipfile
 from datetime import datetime, timezone
 
-from psycopg.types.json import Jsonb
 
 from core import change_sets
 from core.access import CHANGE, READ, require
@@ -117,7 +116,7 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                        base_project_version = %s, {', '.join(f'{p}_document = %s' for p in PARTS)},
                        updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
                  WHERE project_change_set_id = %s""",
-            (upload_number, row["project_version"], *[Jsonb(documents.get(p, [])) for p in PARTS], change_set_id),
+            (upload_number, row["project_version"], *[change_sets.stored(p, documents.get(p, [])) for p in PARTS], change_set_id),
         )
     return change_sets.get_change_set(conn, principal_id, change_set_id, via_mcp=via_mcp)
 

@@ -1,44 +1,93 @@
 // The project's Settings page, as the prototype draws it: name and description, the Silver and Gold schemas, each
-// model's SCD type, naming instructions and audit columns, the sample settings and the subject area size. Read only:
-// whether settings save directly or through a change set is still Maaz's decision, so the form shows what is saved.
+// model's SCD type, naming instructions and audit columns, the sample settings and the subject area size. Save makes a
+// draft of the settings (part project_config), reviewed and applied like any change (Nov 29, Maaz: the version moves,
+// whether the web app or VS Code changed them). The name, description and audit columns are shown, not edited yet.
 
+import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
-import { Ledger } from "./proto";
+import { Ledger, LockNote, makeDraft } from "./proto";
+import { whyNoChange } from "./ui";
 
 type Schema = { schema_name: string; description?: string | null };
 type Audit = { name: string; data_type: string; nullable: boolean; definition: string };
+type M = "operational" | "dimensional";
 const SCD: Record<string, string> = { "": "Not set", type_1: "SCD Type 1 · overwrite changes", type_2: "SCD Type 2 · keep history" };
-const NOT_YET = "Saving settings is not built yet: it waits for the choice of saving directly or through a change set.";
+
+// The fields this page edits, as the form holds them.
+const formOf = (c: Record<string, any>) => ({
+  operational_schemas: (c.operational_schemas ?? []) as Schema[],
+  dimensional_schemas: (c.dimensional_schemas ?? []) as Schema[],
+  operational_entity_scd_type: c.operational_entity_scd_type ?? "",
+  dimensional_entity_scd_type: c.dimensional_entity_scd_type ?? "",
+  operational_naming_instructions: c.operational_naming_instructions ?? "",
+  dimensional_naming_instructions: c.dimensional_naming_instructions ?? "",
+  is_sample_storage_allowed: !!c.is_sample_storage_allowed,
+  sample_size: String(c.sample_size ?? 5),
+  subject_area_target_column_count: String(c.subject_area_target_column_count ?? 800),
+});
+type Form = ReturnType<typeof formOf>;
+
+// The settings record a draft carries: empty text is no value, and a schema row with no name is left out.
+const recordOf = (f: Form) => ({
+  operational_schemas: f.operational_schemas.filter((s) => s.schema_name.trim()),
+  dimensional_schemas: f.dimensional_schemas.filter((s) => s.schema_name.trim()),
+  operational_entity_scd_type: f.operational_entity_scd_type || null,
+  dimensional_entity_scd_type: f.dimensional_entity_scd_type || null,
+  operational_naming_instructions: f.operational_naming_instructions.trim() || null,
+  dimensional_naming_instructions: f.dimensional_naming_instructions.trim() || null,
+  is_sample_storage_allowed: f.is_sample_storage_allowed,
+  sample_size: Number(f.sample_size),
+  subject_area_target_column_count: Number(f.subject_area_target_column_count),
+});
 
 export function SettingsPage({ ctx }: { ctx: Ctx }) {
   const p = ctx.project;
+  const c = p?.project_config ?? {};
+  const [form, setForm] = useState(() => formOf(c));
+  useEffect(() => setForm(formOf(c)), [ctx.projectId, p?.project_version]);
   if (!p) return null;
-  const c = p.project_config ?? {};
+  const why = whyNoChange(ctx);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
   const card = (title: string, n: number | null, body: React.ReactNode, open = true) => (
     <details className="create-project-settings atlas-settings-card" open={open}>
       <summary>{title}{n !== null && <span>{n}</span>}</summary>
       <div className="create-project-fields">{body}</div>
     </details>
   );
-  const schemas = (m: "operational" | "dimensional", name: string) => {
-    const list: Schema[] = c[`${m}_schemas`] ?? [];
+  const schemas = (m: M, name: string) => {
+    const k = `${m}_schemas` as const;
+    const list = form[k];
+    const edit = (i: number, s: Partial<Schema>) => set(k, list.map((x, j) => (j === i ? { ...x, ...s } : x)));
     return card(`${name} schemas`, list.length, (
-      <div className="atlas-schema-list">
-        {list.map((x) => (
-          <div key={x.schema_name} className="atlas-schema-row"><strong>{x.schema_name}</strong><span>{x.description || <span className="field-help">No description</span>}</span></div>
-        ))}
-      </div>
+      <>
+        <div className="atlas-schema-list">
+          {list.map((x, i) => (
+            <div key={i} className="atlas-schema-row">
+              <input aria-label={`${name} schema name`} placeholder="Schema name" value={x.schema_name} readOnly={!!why} onChange={(e) => edit(i, { schema_name: e.target.value })} />
+              <input aria-label={`${name} schema description`} placeholder="Description" value={x.description ?? ""} readOnly={!!why} onChange={(e) => edit(i, { description: e.target.value })} />
+              <button className="text-action" type="button" disabled={!!why} onClick={() => set(k, list.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          ))}
+        </div>
+        <div className="project-schema-add">
+          <button className="button button-secondary button-small" type="button" disabled={!!why} title={why}
+                  onClick={() => set(k, [...list, { schema_name: "", description: "" }])}>Add schema</button>
+        </div>
+      </>
     ));
   };
-  const model = (m: "operational" | "dimensional", name: string) => {
+  const model = (m: M, name: string) => {
     const audit: Audit[] = c[`${m}_audit_columns`] ?? [];
     return card(`${name} model settings`, null, (
       <>
         <label><span>SCD type</span>
-          <select disabled value={c[`${m}_entity_scd_type`] ?? ""}>{Object.entries(SCD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <select disabled={!!why} title={why} value={form[`${m}_entity_scd_type`]} onChange={(e) => set(`${m}_entity_scd_type`, e.target.value)}>
+            {Object.entries(SCD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
           <small className="field-help">{m === "operational" ? "Guides the Silver model and its mapping." : "Guides dimensions and their mapping. Facts keep no history."}</small>
         </label>
-        <label><span>Naming instructions</span><textarea rows={2} readOnly value={c[`${m}_naming_instructions`] ?? ""} />
+        <label><span>Naming instructions</span>
+          <textarea rows={2} readOnly={!!why} value={form[`${m}_naming_instructions`]} onChange={(e) => set(`${m}_naming_instructions`, e.target.value)} />
           <small className="field-help">Read by every {name} model Run. Key names come from here.</small>
         </label>
         <div className="atlas-audit">
@@ -57,33 +106,35 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     <section className="project-settings-page atlas-settings-page">
       <h1 className="project-section-title sr-only">Settings</h1>
       <header className="workspace-toolbar">
-        <div className="workflow-command-context"><span className="lock-context">Read only for now</span></div>
-        <div className="workflow-command-actions"><button className="button button-secondary button-small" type="button" onClick={ctx.refresh}>Refresh saved settings</button></div>
+        <div className="workflow-command-context"><LockNote ctx={ctx} /></div>
+        <div className="workflow-command-actions">
+          <button className="button button-secondary button-small" type="button" onClick={() => { setForm(formOf(c)); ctx.refresh(); }}>Refresh saved settings</button>
+        </div>
       </header>
-      <form className="project-definition-form" onSubmit={(e) => e.preventDefault()}>
+      <form className="project-definition-form" onSubmit={(e) => { e.preventDefault(); makeDraft(ctx, "project_config", [recordOf(form)], "Settings"); }}>
         <fieldset className="create-project-fields">
           <div className="project-definition-identity atlas-settings-card">
-            <label><span>Project name <small>Required</small></span><input readOnly value={p.project_name} /></label>
-            <label><span>Description</span><textarea rows={2} readOnly value={p.project_description ?? ""} /></label>
+            <label><span>Project name <small>Required</small></span><input readOnly value={p.project_name} title="Renaming a project is not built yet." /></label>
+            <label><span>Description</span><textarea rows={2} readOnly value={p.project_description ?? ""} title="Changing the description is not built yet." /></label>
           </div>
           {schemas("operational", "Silver")}{schemas("dimensional", "Gold")}
           {model("operational", "Silver")}{model("dimensional", "Gold")}
           {card("Sample values", null, (
             <>
-              <label className="checkbox-field"><input type="checkbox" disabled checked={!!c.is_sample_storage_allowed} /><span>Sample values may be stored</span></label>
+              <label className="checkbox-field"><input type="checkbox" disabled={!!why} checked={form.is_sample_storage_allowed} onChange={(e) => set("is_sample_storage_allowed", e.target.checked)} /><span>Sample values may be stored</span></label>
               <small className="field-help">Off: samples are fetched for a Run and thrown away after it.</small>
-              <label><span>Sample size</span><input type="number" readOnly value={c.sample_size ?? 5} />
+              <label><span>Sample size</span><input type="number" min={1} max={10} readOnly={!!why} value={form.sample_size} onChange={(e) => set("sample_size", e.target.value)} />
                 <small className="field-help">Real values shown to the AI for each column. Default 5, at most 10.</small></label>
             </>
           ), false)}
           {card("Subject areas", null, (
-            <label><span>Target columns per area</span><input type="number" readOnly value={c.subject_area_target_column_count ?? ""} />
+            <label><span>Target columns per area</span><input type="number" min={1} readOnly={!!why} value={form.subject_area_target_column_count} onChange={(e) => set("subject_area_target_column_count", e.target.value)} />
               <small className="field-help">The Subject Areas Run keeps each area near this many columns.</small></label>
           ), false)}
         </fieldset>
         <footer className="dialog-actions">
-          <p>Version {p.project_version}.</p>
-          <div><button className="button button-primary" type="button" disabled title={NOT_YET}>Save settings</button></div>
+          <p>Editing version {p.project_version}. Save makes a draft to review and apply.</p>
+          <div><button className="button button-primary" type="submit" disabled={!!why} title={why}>Save settings</button></div>
         </footer>
       </form>
     </section>

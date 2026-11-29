@@ -535,3 +535,42 @@ def test_a_record_read_with_its_last_change_goes_back_into_a_draft_without_it(p)
     assert check(p, draft) == []
     unknown = {"context_group": [{"context_group_name": "X", "context_type_code": "no_such_type"}]}
     assert check(p, make_draft(p.conn, p.ben, p.project, unknown, "Bad type")) == [("CHANGE-SET-003", 0)]
+
+
+# --- Project settings: one row per project ------------------------------------------------------------------------
+
+
+def settings_draft(p, **values):
+    return make_draft(p.conn, p.ben, p.project, {"project_config": [values]}, "Settings")
+
+
+def test_settings_are_kept_as_one_record_and_apply_saves_them_on_the_one_row(p):
+    draft = settings_draft(p, operational_schemas=[{"schema_name": "silver_erp"}], sample_size=7)
+    saved = p.conn.execute("SELECT project_config_document FROM application.project_change_set "
+                           "WHERE project_change_set_id = %s", (draft,)).fetchone()[0]
+    assert saved == {"operational_schemas": [{"schema_name": "silver_erp"}], "sample_size": 7}  # CHANGE-SET-009
+    assert apply(p, draft) == []
+    assert apply(p, settings_draft(p, sample_size=9)) == []  # the same row again; the schemas it leaves out stay
+    rows = p.conn.execute("SELECT operational_schemas, sample_size FROM project.project_config WHERE project_id = %s",
+                          (p.project,)).fetchall()
+    assert rows == [([{"schema_name": "silver_erp"}], 9)]
+    assert get_project_detail(p.conn, p.ben, p.project)["project_version"] == 3
+
+
+def test_project_001_is_checked_when_the_settings_change(p):
+    draft = settings_draft(p, operational_schemas=[{"schema_name": "shared"}], dimensional_schemas=[{"schema_name": "Shared"}])
+    assert check(p, draft) == [("PROJECT-001", None)]
+
+
+def test_settings_take_one_record(p):
+    with pytest.raises(ValueError, match="one record"):
+        make_draft(p.conn, p.ben, p.project, {"project_config": [{"sample_size": 5}, {"sample_size": 6}]}, "Two")
+
+
+def test_the_settings_record_can_be_taken_out_of_a_draft(p):
+    from core.change_sets import take_out
+    draft = make_draft(p.conn, p.ben, p.project, {"project_config": [{"sample_size": 6}], "project_input_scope": [BRONZE]},
+                       "Settings and scope")
+    assert take_out(p.conn, p.ben, draft, "project_config", 0) == []
+    assert apply(p, draft) == []
+    assert p.conn.execute("SELECT count(*) FROM project.project_config WHERE project_id = %s", (p.project,)).fetchone()[0] == 0
