@@ -94,6 +94,10 @@ The status goes: receiving (started, nothing loaded), then draft (loaded), then 
   its table with `table_` ones) in `core/parts.py` (`METADATA_PARTS`). Apply moves the tenant's metadata version; a
   locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. A date written as text (`2026-11-29`)
   compares equal to the saved date.
+- Every change set and snapshot MCP tool takes `kind` "metadata" (Nov 29): `create_snapshot` and `start_change_set`
+  then need no `project_name`, the answers carry the `metadata_change_set_` fields and `tenant_metadata_version`, and
+  the storage paths are `pull/<tenant>/_metadata/...` and `push/<tenant>/_metadata/...`, as the tables above say. The
+  web routes `/api/change-sets/{kind}/...` take it too, and `GET /api/tenants/{t}/metadata-change-sets` lists them.
 - A change set has to remember which upload it holds. Both change set tables get one new column, `upload_number`
   (empty until an upload is loaded).
 

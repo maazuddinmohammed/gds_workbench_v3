@@ -38,7 +38,6 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from core import access, change_sets, databricks, profiling, projects, runs, snapshot, storage, tenant_lock
-from core.parts import PARTS
 from core.problems import NotFound, Refused
 
 HERE = Path(__file__).resolve().parent
@@ -297,45 +296,58 @@ def override_tenant_lock(tenant_code: str, ctx: Context) -> dict:
     return call_core(ctx, work)
 
 
-# --- Change sets (design/operations/change-sets.md). Only the project kind is built so far. -----------------------
+# --- Change sets (design/operations/change-sets.md): kind "project" (a project's) or "metadata" (a tenant's catalog) --
 
 
-def project_kind(kind):
-    if kind != "project":
-        raise ToolError("Only kind \"project\" is built so far; metadata change sets come with the metadata snapshot.")
+def known_kind(kind):
+    if kind not in change_sets.KINDS:
+        raise ToolError('kind is "project" or "metadata".')
+    return kind
 
 
-def row_key(conn, change_set_id, problem):
+def row_key(conn, kind, change_set_id, problem):
     """The names of the record a problem is about, so the AI can find it without counting."""
     if problem.part is None or problem.record is None:
         return None
-    document = conn.execute(f"SELECT {problem.part}_document FROM application.project_change_set "
-                            "WHERE project_change_set_id = %s", (change_set_id,)).fetchone()[0]
+    document = conn.execute(f"SELECT {problem.part}_document FROM application.{kind}_change_set "
+                            f"WHERE {kind}_change_set_id = %s", (change_set_id,)).fetchone()[0]
+    document = [document] if isinstance(document, dict) else document  # a one-row part keeps its record as an object
     record = document[problem.record] if problem.record < len(document) else {}
-    return {f: record.get(f) for f in PARTS[problem.part].key_fields}
+    return {f: record.get(f) for f in change_sets.ALL_PARTS[problem.part].key_fields}
 
 
-def problems_answer(conn, change_set_id, found):
+def problems_answer(conn, kind, change_set_id, found):
     return [{"rule_id": p.rule_id, "level": p.level, "message": p.message, "part": p.part, "record": p.record,
-             "row_key": row_key(conn, change_set_id, p), "file": None, "line": None} for p in found]
+             "row_key": row_key(conn, kind, change_set_id, p), "file": None, "line": None} for p in found]
 
 
-def change_set_summary(summary):
-    return {"kind": "project", **{k: (utc(v) if k.endswith("_time") else v) for k, v in summary.items()}}
+def change_set_summary(kind, summary):
+    return {"kind": kind, **{k: (utc(v) if k.endswith("_time") else v) for k, v in summary.items()}}
+
+
+def owner_of(conn, user, kind, tenant_code, project_name):
+    """The project a project change set or snapshot is about, or for metadata the tenant."""
+    tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)
+    if kind == "metadata":
+        return tenant_id
+    if not project_name:
+        raise ToolError("A project change set or snapshot needs project_name.")
+    return projects.find_project(conn, user.principal_id, tenant_id, project_name, via_mcp=True)
 
 
 @server.tool()
 def validate_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
     """Used for: finding out what must be fixed before Apply, problem by problem, each with its rule ID, level
     (blocks_apply or warning), the part and record it is about and that record's row key. Changes nothing."""
-    project_kind(kind)
+    known_kind(kind)
 
     def work(conn, user):
-        found = change_sets.validate(conn, user.principal_id, change_set_id, via_mcp=True)
-        status = change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True)["project_change_set_status"]
-        return {"kind": kind, "project_change_set_id": change_set_id, "project_change_set_status": status,
+        found = change_sets.validate(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
+        summary = change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id,
+                f"{kind}_change_set_status": summary[f"{kind}_change_set_status"],
                 "upload_number": None, "can_apply": not any(p.level == "blocks_apply" for p in found),
-                "problems": problems_answer(conn, change_set_id, found)}
+                "problems": problems_answer(conn, kind, change_set_id, found)}
 
     return call_core(ctx, work)
 
@@ -345,9 +357,9 @@ def get_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
     """Used for: seeing where a change set stands: status, who made it and how (vscode_push, ai_run or web_app_edit),
     the version it was built on next to the project's version now, and for each part how many records add, change,
     switch off or leave a row unchanged. It does not return problems: that is validate_change_set."""
-    project_kind(kind)
+    known_kind(kind)
     return call_core(ctx, lambda conn, user: change_set_summary(
-        change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True)))
+        kind, change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)))
 
 
 @server.tool()
@@ -356,9 +368,9 @@ def list_change_set_changes(kind: str, change_set_id: int, part: str, ctx: Conte
     """Used for: reviewing what will actually change, record by record, before the person says yes. `part` is one
     of the parts get_change_set counts; `change` optionally keeps added, changed or switched_off. Each change has the
     record and, for a changed or switched-off one, what is saved now (`current`). 50 per page."""
-    project_kind(kind)
-    return call_core(ctx, lambda conn, user: {"kind": kind, "project_change_set_id": change_set_id, **change_sets.list_changes(
-        conn, user.principal_id, change_set_id, part, change, page, via_mcp=True)})
+    known_kind(kind)
+    return call_core(ctx, lambda conn, user: {"kind": kind, f"{kind}_change_set_id": change_set_id, **change_sets.list_changes(
+        conn, user.principal_id, change_set_id, part, change, page, via_mcp=True, kind=kind)})
 
 
 @server.tool()
@@ -367,12 +379,15 @@ def list_change_sets(kind: str, tenant_code: str, ctx: Context, project_name: st
     """Used for: finding a change set again, and seeing whether a draft is already waiting before starting another.
     The 5 newest, newest first; `total` says how many match in all. `status` is optional (receiving, draft, applied,
     rejected)."""
-    project_kind(kind)
+    known_kind(kind)
 
     def work(conn, user):
         tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)
-        project_id = projects.find_project(conn, user.principal_id, tenant_id, project_name, via_mcp=True) if project_name else None
-        found = change_sets.list_change_sets(conn, user.principal_id, tenant_id, project_id, status, via_mcp=True)
+        if kind == "metadata":
+            found = change_sets.list_metadata_change_sets(conn, user.principal_id, tenant_id, status, via_mcp=True)
+        else:
+            project_id = projects.find_project(conn, user.principal_id, tenant_id, project_name, via_mcp=True) if project_name else None
+            found = change_sets.list_change_sets(conn, user.principal_id, tenant_id, project_id, status, via_mcp=True)
         return {"kind": kind, "tenant_code": tenant_code, "project_name": project_name, "total": len(found),
                 "change_sets": [{k: (utc(v) if k.endswith("_time") else v) for k, v in c.items()} for c in found[:5]]}
 
@@ -382,17 +397,18 @@ def list_change_sets(kind: str, tenant_code: str, ctx: Context, project_name: st
 @server.tool()
 def apply_change_set(kind: str, change_set_id: int, ctx: Context, upload_number: int | None = None) -> dict:
     """Used for: saving the change set, only after the person said yes in chat. All of it is saved, or nothing; the
-    project version goes up by one. When problems block it, they come back and nothing changes."""
-    project_kind(kind)
+    project (or tenant metadata) version goes up by one. When problems block it, they come back and nothing changes."""
+    known_kind(kind)
 
     def work(conn, user):
-        found = change_sets.apply(conn, user.principal_id, change_set_id, via_mcp=True)
-        summary = change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True)
-        answer = {"kind": kind, "project_change_set_id": change_set_id, "applied": not found,
-                  "project_change_set_status": summary["project_change_set_status"]}
+        found = change_sets.apply(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
+        summary = change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
+        answer = {"kind": kind, f"{kind}_change_set_id": change_set_id, "applied": not found,
+                  f"{kind}_change_set_status": summary[f"{kind}_change_set_status"]}
         if found:
-            return answer | {"problems": problems_answer(conn, change_set_id, found)}
-        return answer | {"project_version": summary["project_version"]}
+            return answer | {"problems": problems_answer(conn, kind, change_set_id, found)}
+        version = "project_version" if kind == "project" else "tenant_metadata_version"
+        return answer | {version: summary[version]}
 
     return call_core(ctx, work)
 
@@ -400,15 +416,15 @@ def apply_change_set(kind: str, change_set_id: int, ctx: Context, upload_number:
 @server.tool()
 def reject_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
     """Used for: clearing away a change set that is not wanted, also one that was started and never loaded."""
-    project_kind(kind)
+    known_kind(kind)
 
     def work(conn, user):
-        found = change_sets.reject(conn, user.principal_id, change_set_id, via_mcp=True)
+        found = change_sets.reject(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
         if found:
-            return {"kind": kind, "project_change_set_id": change_set_id, "rejected": False,
-                    "problems": problems_answer(conn, change_set_id, found)}
-        return {"kind": kind, "project_change_set_id": change_set_id, "rejected": True,
-                "project_change_set_status": "rejected"}
+            return {"kind": kind, f"{kind}_change_set_id": change_set_id, "rejected": False,
+                    "problems": problems_answer(conn, kind, change_set_id, found)}
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id, "rejected": True,
+                f"{kind}_change_set_status": "rejected"}
 
     return call_core(ctx, work)
 
@@ -430,45 +446,54 @@ def where():
             "container": setting("GDS_METADATA_SNAPSHOT_STORAGE_CONTAINER"), "token": token}
 
 
-def push_name(conn, change_set_id, upload_number):
-    tenant, project = conn.execute(
-        """SELECT t.tenant_code, p.project_name FROM application.project_change_set AS cs
-             JOIN project.project AS p USING (project_id) JOIN core.tenant AS t ON t.tenant_id = p.tenant_id
-            WHERE cs.project_change_set_id = %s""", (change_set_id,)).fetchone()
-    return f"push/{tenant}/{project}/{datetime.now().strftime('%Y-%m-%d')}/{change_set_id}/upload-{upload_number}.zip"
+def folder_of(conn, kind, change_set_id):
+    """`<tenant>/<project>`, or `<tenant>/_metadata`: where a change set's pushes sit in storage."""
+    if kind == "metadata":
+        return conn.execute("""SELECT t.tenant_code || '/_metadata' FROM application.metadata_change_set AS cs
+                                 JOIN core.tenant AS t USING (tenant_id) WHERE cs.metadata_change_set_id = %s""",
+                            (change_set_id,)).fetchone()[0]
+    return conn.execute("""SELECT t.tenant_code || '/' || p.project_name FROM application.project_change_set AS cs
+                             JOIN project.project AS p USING (project_id) JOIN core.tenant AS t ON t.tenant_id = p.tenant_id
+                            WHERE cs.project_change_set_id = %s""", (change_set_id,)).fetchone()[0]
+
+
+def push_name(conn, kind, change_set_id, upload_number):
+    return (f"push/{folder_of(conn, kind, change_set_id)}/{datetime.now().strftime('%Y-%m-%d')}/{change_set_id}/"
+            f"upload-{upload_number}.zip")
 
 
 @server.tool()
-def create_snapshot(kind: str, tenant_code: str, project_name: str, ctx: Context) -> dict:
-    """Used for: getting the link the helper script downloads (pull), and noting the version the files are at. The
-    zip holds gds.json, README.md and scope.jsonl so far."""
-    project_kind(kind)
+def create_snapshot(kind: str, tenant_code: str, ctx: Context, project_name: str | None = None) -> dict:
+    """Used for: getting the link the helper script downloads (pull), and noting the version the files are at. A
+    project snapshot needs project_name; a metadata snapshot is the tenant's catalog. The README in the zip lists the
+    files."""
+    known_kind(kind)
 
     def work(conn, user):
-        tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)
-        project_id = projects.find_project(conn, user.principal_id, tenant_id, project_name, via_mcp=True)
-        snapshot_id, version, data = snapshot.create(conn, user.principal_id, project_id, via_mcp=True)
-        name = f"pull/{tenant_code}/{project_name}/{snapshot_id[:10]}/{snapshot_id}.zip"
+        owner_id = owner_of(conn, user, kind, tenant_code, project_name)
+        snapshot_id, version, data = snapshot.create(conn, user.principal_id, owner_id, via_mcp=True, kind=kind)
+        name = f"pull/{tenant_code}/{project_name if kind == 'project' else '_metadata'}/{snapshot_id[:10]}/{snapshot_id}.zip"
         storage.put(where(), name, data)
         link, expires = storage.link(where(), name)
-        return {"kind": kind, "snapshot_id": snapshot_id, "tenant_code": tenant_code, "project_name": project_name,
-                "project_version": version, "download_link": link, "link_expires_time": utc(expires)}
+        names = {"project_name": project_name, "project_version": version} if kind == "project" else {"tenant_metadata_version": version}
+        return {"kind": kind, "snapshot_id": snapshot_id, "tenant_code": tenant_code, **names,
+                "download_link": link, "link_expires_time": utc(expires)}
 
     return call_core(ctx, work)
 
 
 @server.tool()
-def start_change_set(kind: str, tenant_code: str, project_name: str, title: str, ctx: Context) -> dict:
-    """Used for: opening the one change set a push works through, and getting the first upload link."""
-    project_kind(kind)
+def start_change_set(kind: str, tenant_code: str, title: str, ctx: Context, project_name: str | None = None) -> dict:
+    """Used for: opening the one change set a push works through, and getting the first upload link. A project
+    change set needs project_name; a metadata one changes the tenant's catalog."""
+    known_kind(kind)
 
     def work(conn, user):
-        tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)
-        project_id = projects.find_project(conn, user.principal_id, tenant_id, project_name, via_mcp=True)
-        change_set_id = snapshot.start(conn, user.principal_id, project_id, title, via_mcp=True)
-        link, expires = storage.link(where(), push_name(conn, change_set_id, 1), write=True)
-        return {"kind": kind, "project_change_set_id": change_set_id, "project_change_set_title": title,
-                "project_change_set_status": "receiving", "upload_number": 1, "upload_link": link,
+        owner_id = owner_of(conn, user, kind, tenant_code, project_name)
+        change_set_id = snapshot.start(conn, user.principal_id, owner_id, title, via_mcp=True, kind=kind)
+        link, expires = storage.link(where(), push_name(conn, kind, change_set_id, 1), write=True)
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id, f"{kind}_change_set_title": title,
+                f"{kind}_change_set_status": "receiving", "upload_number": 1, "upload_link": link,
                 "link_expires_time": utc(expires)}
 
     return call_core(ctx, work)
@@ -477,12 +502,12 @@ def start_change_set(kind: str, tenant_code: str, project_name: str, title: str,
 @server.tool()
 def start_change_set_upload(kind: str, change_set_id: int, ctx: Context) -> dict:
     """Used for: sending the files again after fixing them, or when a link ran out before it was used."""
-    project_kind(kind)
+    known_kind(kind)
 
     def work(conn, user):
-        number = snapshot.next_upload(conn, user.principal_id, change_set_id, via_mcp=True)
-        link, expires = storage.link(where(), push_name(conn, change_set_id, number), write=True)
-        return {"kind": kind, "project_change_set_id": change_set_id, "upload_number": number, "upload_link": link,
+        number = snapshot.next_upload(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)
+        link, expires = storage.link(where(), push_name(conn, kind, change_set_id, number), write=True)
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id, "upload_number": number, "upload_link": link,
                 "link_expires_time": utc(expires)}
 
     return call_core(ctx, work)
@@ -491,15 +516,15 @@ def start_change_set_upload(kind: str, change_set_id: int, ctx: Context) -> dict
 @server.tool()
 def load_upload_into_change_set(kind: str, change_set_id: int, upload_number: int, ctx: Context) -> dict:
     """Used for: loading the file the helper script put in storage into the change set, all or nothing. Answers in
-    numbers what the push would do. Refused when the files were pulled at an older project version."""
-    project_kind(kind)
+    numbers what the push would do. Refused when the files were pulled at an older version."""
+    known_kind(kind)
 
     def work(conn, user):
-        data = storage.get(where(), push_name(conn, change_set_id, upload_number))
-        summary = snapshot.load(conn, user.principal_id, change_set_id, upload_number, data, via_mcp=True)
-        return {"kind": kind, "project_change_set_id": change_set_id,
-                "project_change_set_status": summary["project_change_set_status"], "upload_number": upload_number,
-                "base_project_version": summary["base_project_version"], "counts": summary["counts"]}
+        data = storage.get(where(), push_name(conn, kind, change_set_id, upload_number))
+        summary = snapshot.load(conn, user.principal_id, change_set_id, upload_number, data, via_mcp=True, kind=kind)
+        return {"kind": kind, f"{kind}_change_set_id": change_set_id,
+                f"{kind}_change_set_status": summary[f"{kind}_change_set_status"], "upload_number": upload_number,
+                f"base_{kind}_version": summary[f"base_{kind}_version"], "counts": summary["counts"]}
 
     return call_core(ctx, work)
 
