@@ -275,7 +275,8 @@ def list_models(conn):
     """The active models and the reasoning efforts each allows, for the Run page."""
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            """SELECT m.agent_model_id, m.agent_model_display_name, p.agent_provider_code, m.reasoning_effort_codes
+            """SELECT m.agent_model_id, m.agent_model_name, m.agent_model_display_name, p.agent_provider_code,
+                      m.reasoning_effort_codes
                  FROM reference.agent_model AS m JOIN reference.agent_provider AS p USING (agent_provider_id)
                 WHERE m.is_active ORDER BY p.agent_provider_code, m.agent_model_display_name""")
         return cur.fetchall()

@@ -157,6 +157,7 @@ export type ProjectDetail = {
 };
 export type Model = {
   agent_model_id: number;
+  agent_model_name: string;
   agent_model_display_name: string;
   agent_provider_code: string;
   reasoning_effort_codes: string[];

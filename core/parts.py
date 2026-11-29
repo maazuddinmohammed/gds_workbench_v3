@@ -98,7 +98,8 @@ TABLE_NAMES = "o.object_schema, o.object_name"
 
 SETTINGS = ("operational_schemas", "dimensional_schemas", "operational_entity_scd_type", "dimensional_entity_scd_type",
             "operational_naming_instructions", "dimensional_naming_instructions", "operational_audit_columns",
-            "dimensional_audit_columns", "is_sample_storage_allowed", "sample_size", "subject_area_target_column_count")
+            "dimensional_audit_columns", "is_sample_storage_allowed", "sample_size", "subject_area_target_column_count",
+            "default_reasoning_effort_code", "default_max_turns")
 
 
 def _scope_parts():
@@ -111,7 +112,18 @@ def _scope_parts():
         Part(
             "project_config", "project.project_config", "project_config_id",
             key={"project_id": PROJECT}, values=SETTINGS, one_row=True,
-            read=f"SELECT project_config_id AS id, {', '.join(SETTINGS)} FROM project.project_config WHERE project_id = %(project_id)s",
+            # The default AI model, by its provider and name; both null: the app's defaults.
+            refs={"default_agent_model_id": (("agent_provider_code", "agent_model_name"),
+                                             f"""(SELECT m.agent_model_id FROM reference.agent_model AS m
+                                                  JOIN reference.agent_provider AS p USING (agent_provider_id)
+                                                 WHERE {same('p.agent_provider_code', 'agent_provider_code')}
+                                                   AND {same('m.agent_model_name', 'agent_model_name')})""")},
+            read=f"""SELECT c.project_config_id AS id, {', '.join(f'c.{s}' for s in SETTINGS)}, p.agent_provider_code,
+                             m.agent_model_name
+                        FROM project.project_config AS c
+                        LEFT JOIN reference.agent_model AS m ON m.agent_model_id = c.default_agent_model_id
+                        LEFT JOIN reference.agent_provider AS p ON p.agent_provider_id = m.agent_provider_id
+                       WHERE c.project_id = %(project_id)s""",
         ),
         Part(
             "project_input_scope", "project.project_input_scope", "project_input_scope_id",

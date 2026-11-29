@@ -588,3 +588,16 @@ def test_a_project_cannot_take_the_name_of_another_in_its_tenant(p):
     p.conn.execute("INSERT INTO project.project (tenant_id, project_name) VALUES (%s, 'Invoices')", (p.cat.erp,))
     draft = make_draft(p.conn, p.ben, p.project, {"project": [{"project_name": " invoices"}]}, "Rename")
     assert check(p, draft) == [("DATABASE", 0)]
+
+
+def test_the_default_ai_model_is_named_by_provider_and_name_and_null_means_the_app_defaults(p):
+    model = {"agent_provider_code": "openai", "agent_model_name": "GPT-6-LUNA", "default_reasoning_effort_code": "low"}
+    assert apply(p, settings_draft(p, **model)) == []
+    [config] = read_records(p.conn, p.ben, p.project, "project_config")
+    assert (config["agent_provider_code"], config["agent_model_name"], config["default_reasoning_effort_code"]) == (
+        "openai", "gpt-6-luna", "low")
+    unknown = settings_draft(p, agent_provider_code="openai", agent_model_name="no-such-model")
+    assert check(p, unknown) == [("CHANGE-SET-003", 0)]
+    assert apply(p, settings_draft(p, agent_provider_code=None, agent_model_name=None)) == []
+    assert p.conn.execute("SELECT default_agent_model_id FROM project.project_config WHERE project_id = %s",
+                          (p.project,)).fetchone()[0] is None

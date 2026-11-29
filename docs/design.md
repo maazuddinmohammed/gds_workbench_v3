@@ -649,8 +649,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   OPERATIONAL-007, DIMENSIONAL-004 and DIMENSIONAL-007 also run when the settings change. The Settings page edits the
   schemas, SCD types, naming instructions, sample settings and subject area size. The name and description are the
   part `project` (its own section, `project_document`, one record), so Save makes one draft of both parts; a name
-  another project of the tenant has is refused by the database (`ux_project_tenant_name`). Not yet: the audit columns
-  and the default AI settings.
+  another project of the tenant has is refused by the database (`ux_project_tenant_name`). The page also edits the
+  audit columns (add, change, move up, remove, or back to the core/ defaults) and the default AI settings: the model,
+  named in the record by `agent_provider_code` and `agent_model_name` (both null: the app's defaults), its reasoning
+  effort (only the efforts the model allows) and the maximum turns.
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
