@@ -94,12 +94,12 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
                   <td>{fs.length ? <span className="code-artifact-cell"><State stale={fs.some(stale)} /><small>{fs.length} {fs.length === 1 ? "file" : "files"} · {latest(fs)}</small></span> : <Badge kind="neutral">No file</Badge>}</td>
                   <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}>{brk(x[`${m}_file_name`])}</a>)
                     : <span className="unavailable-action">Not written yet</span>}</td>
-                  <td>
+                  <td><span className="row-actions">
                     {fs[0] && <QuickButton open={quick === fileKey(m, fs[0])} label={String(fs[0][`${m}_file_name`])} onClick={() => setQuick(quick === fileKey(m, fs[0]) ? null : fileKey(m, fs[0]))} />}
                     <button className="generation-text-action text-action" type="button" disabled={!!whyNoChange(ctx)} title={whyNoChange(ctx)} onClick={() => bar.runFor([k])}>
                       {fs.length ? "Run again" : "Run"}
                     </button>
-                  </td>
+                  </span></td>
                 </tr>
               );
             })}
