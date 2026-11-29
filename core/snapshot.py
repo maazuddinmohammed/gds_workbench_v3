@@ -229,8 +229,10 @@ METADATA_FILES = [
 # Per kind: its files, its overviews, and what the README says to read first.
 KIND_FILES = {
     "project": (FILES, _overviews,
-                "`_overview.rows` (every scope table, then every subject area), `_link-columns.rows` (every table's "
-                "key columns) and `silver/_entities.rows` and `gold/_entities.rows` (every entity)"),
+                "`context_records/agent.jsonl`, if there is one (what earlier sessions learned about this project: "
+                "to keep something new for the next session, add a context record there), `_overview.rows` (every "
+                "scope table, then every subject area), `_link-columns.rows` (every table's key columns) and "
+                "`silver/_entities.rows` and `gold/_entities.rows` (every entity)"),
     "metadata": (METADATA_FILES, _connections,
                  "`_connections.rows` (the systems and connections that hold your tables) and each connection "
                  "folder's `_tables.rows` (its tables)"),
