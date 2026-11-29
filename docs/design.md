@@ -114,7 +114,9 @@ The operations and the exact input and output of every MCP tool are in `design/o
 - `core/` is a folder, not a deployment. The build copies it into both server zips. Rebuild both when it changes.
 - Each zip has a `version.txt` (git commit and build time), shown on `/health`. This replaces v2's manifests,
   checksums and diagnostic SQL files.
-- `scripts/db_install.py` runs the install and seed scripts against a database you name.
+- `scripts/db_install.py` runs the install and seed scripts and the starter prompts against a database you name
+  (Nov 29): host, port, database and login are variables at the top of the file, the password is asked for
+  when it runs, and named files (or `prompts`) run only those.
 
 ## How the apps use core/ (Nov 21, Maaz)
 
