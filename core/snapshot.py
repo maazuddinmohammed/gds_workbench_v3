@@ -4,7 +4,8 @@
 A snapshot is a zip: `gds.json` (the kind, tenant, project, version and snapshot id, sent back with a push),
 `README.md` (the rules and the shape of each file, for the AI) and `.jsonl` files, one record per line, switched-off
 rows included. A file holds one part, or several: then each line names its part in `"part"` (design/vscode/bridge.md).
-So far: `settings.jsonl`, `scope.jsonl` and `context_records/<type>.jsonl`; the other files come file by file. A push sends a zip of the same shape
+So far: `settings.jsonl`, `scope.jsonl`, `context_records/<type>.jsonl`, `subject-areas.jsonl` and
+`relationships.jsonl`; the other files come file by file. A push sends a zip of the same shape
 back; loading it replaces the change set's records with every line it holds. A missing line, field or file changes
 nothing, and a push never deletes: `"is_active": false` switches a row off.
 """
@@ -38,6 +39,9 @@ FILES = [
     ("settings.jsonl", ("project", "project_config"), lambda lines: {"settings.jsonl": lines["project"] + lines["project_config"]}),
     ("scope.jsonl", ("project_input_scope",), lambda lines: {"scope.jsonl": lines["project_input_scope"]}),
     ("context_records/*.jsonl", ("context_group", "context_record"), _context),
+    ("subject-areas.jsonl", ("subject_area", "subject_area_table"),
+     lambda lines: {"subject-areas.jsonl": lines["subject_area"] + lines["subject_area_table"]}),
+    ("relationships.jsonl", ("analysis_result",), lambda lines: {"relationships.jsonl": lines["analysis_result"]}),
 ]
 
 README = """# {project_name} ({tenant_code}), version {project_version}

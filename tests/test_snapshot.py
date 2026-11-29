@@ -125,3 +125,17 @@ def test_a_jsonl_file_the_server_does_not_read_stops_the_load(d):
     change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Unknown file")
     with pytest.raises(ValueError, match="notes.jsonl is not a file the server reads"):
         snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))
+
+
+def test_subject_areas_and_relationships_have_a_file_each_and_a_push_of_them_changes_nothing(d):
+    area = {"subject_area_name": "Orders", "subject_area_definition": "Sales orders."}
+    member = {"subject_area_name": "Orders", "object_schema": "sap", "object_name": "VBAK"}
+    draft = change_sets.make_draft(d.conn, d.ben, d.sales, {"subject_area": [area], "subject_area_table": [member]}, "Orders")
+    assert change_sets.apply(d.conn, d.ben, draft) == []
+    _, _, data = snapshot.create(d.conn, d.ben, d.sales)
+    found = files(data)
+    assert [json.loads(line)["part"] for line in found["subject-areas.jsonl"].splitlines()] == ["subject_area", "subject_area_table"]
+    assert found["relationships.jsonl"] == ""  # no relationships yet: the file is there, empty
+    change_set_id = snapshot.start(d.conn, d.ben, d.sales, "Same again")
+    counts = snapshot.load(d.conn, d.ben, change_set_id, 1, zipped(found))["counts"]
+    assert counts["subject_area"]["unchanged"] == counts["subject_area_table"]["unchanged"] == 1
