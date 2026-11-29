@@ -8,6 +8,7 @@ import { api, ApiError } from "./api";
 import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
 import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
 import { HomePage } from "./HomePage";
+import { MetadataPage } from "./MetadataPage";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
 import { ReviewPage } from "./Review";
 import { ContextPage } from "./ContextPage";
@@ -94,7 +95,7 @@ export function App() {
   if (!user || !tenant) return <div className="atlas-toast is-stop">{error ?? "Loading…"}</div>;
   if (page === "entry")
     return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
-  const inProject = !["home", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
+  const inProject = !["home", "metadata", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
   const ctx: Ctx = {
     user,
     tenant,
@@ -140,6 +141,8 @@ export function App() {
           <ProjectHeader ctx={ctx} current={current} onLock={() => setOpen("lock")} />
           <main className="project-workspace">{pages}</main>
         </div>
+      ) : page === "metadata" ? (
+        <MetadataPage ctx={ctx} />
       ) : (
         <main className="workspace">{pages}</main>
       )}

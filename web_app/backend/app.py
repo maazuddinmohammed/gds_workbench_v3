@@ -28,7 +28,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core import access, catalog, change_sets, load_order, profiling, projects, prompts, runs, tenant_lock
+from core import access, catalog, change_sets, load_order, metadata, profiling, projects, prompts, runs, tenant_lock
 from core.problems import NotFound, Refused
 
 HERE = Path(__file__).resolve().parent
@@ -116,6 +116,23 @@ def tables(
 @app.get("/api/tenants/{tenant_id}/systems")
 def systems(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return catalog.list_systems(conn, user.principal_id, tenant_id)
+
+
+@app.get("/api/tenants/{tenant_id}/metadata")
+def metadata_sheets(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
+    """The Metadata page's groups and their sheets."""
+    access.require(conn, user.principal_id, tenant_id, access.READ)
+    return metadata.sheets()
+
+
+@app.get("/api/tenants/{tenant_id}/metadata/{group}/{sheet}")
+def metadata_sheet(tenant_id: int, group: str, sheet: str, user=Depends(signed_in), conn=Depends(database)):
+    return metadata.read_sheet(conn, user.principal_id, tenant_id, group, sheet)
+
+
+@app.get("/api/tenants/{tenant_id}/metadata-columns")
+def metadata_columns(tenant_id: int, object_schema: str, object_name: str, user=Depends(signed_in), conn=Depends(database)):
+    return metadata.table_columns(conn, user.principal_id, tenant_id, object_schema, object_name)
 
 
 @app.get("/api/tenants/{tenant_id}/projects")

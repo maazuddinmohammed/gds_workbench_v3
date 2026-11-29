@@ -40,7 +40,7 @@ export function HomePage({ ctx, projects }: { ctx: Ctx; projects: Project[] }) {
           <small>Run</small><strong>{going ? `Run ${going.run_id}` : "None going"}</strong>
           <span>{going ? going.project_workflow : "One Run at a time per tenant"}</span>
         </a>
-        <a className="atlas-tile" href="#/home">
+        <a className="atlas-tile" href="#/metadata">
           <small>Metadata</small><strong>v{ctx.tenant.tenant_metadata_version}</strong>
           <span>Catalog {ctx.tenant.is_metadata_locked ? "locked" : "open"} · {systems.length} systems</span>
         </a>

@@ -52,6 +52,7 @@ export function Topbar({ ctx, menuOpen, onMenu }: { ctx: Ctx; menuOpen: boolean;
 
 const NAV = [
   ["home", "Home", "Home", "home"],
+  ["metadata", "Metadata", "Metadata", "metadata"],
   ["projects", "Projects", "Projects", "projects"],
   ["change-sets", "Change Sets", "Changes", "changes"],
   ["prompts", "Prompts", "Prompts", "prompts"],
