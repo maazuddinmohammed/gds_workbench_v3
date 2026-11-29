@@ -648,6 +648,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   filter and each Run's overview, log, AI usage and draft; it opens on a Run just started and follows it until it ends. A Run's own page shows the same
   detail. Detail pages have a Back link. Still to come: each list's own columns and filters as the prototype draws
   them, quick views, and editing by hand.
+- **Tables** (Nov 29, Maaz): each column is as wide as its content needs, and nothing runs into the next column. Codes
+  never break; a long name may split once, at the underscore nearest its middle; text wraps; a table still too wide
+  scrolls sideways. Every heading has a capital on each word ("Entity Name"), Metadata's too ("Tenant Code"), and the
+  owning tenant's column is called Tenant.
 - **Pages are picked by the address after `#`**, such as `#/step/enrichment` or `#/change-set/12`, so the back button
   works without a router library.
 - **One frame for every step page** (`StepPage.tsx`): what the step does, a Run panel (model, effort and extra

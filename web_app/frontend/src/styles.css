@@ -11,3 +11,6 @@ main a { cursor: pointer; }
 .workflow-table-scroll.ledger-grid > table > * > tr > :is(th, td) { width: auto; }
 .scope-ledger .scope-object-name strong { max-width: none; overflow-wrap: break-word; }
 .atlas-changesets .projects-table-scroll :is(th, td):first-child { width: auto; }
+/* Every table heading: each word starts with a capital (Nov 29, Maaz: "Customer Name", not "CustomerName"). Important,
+   because v2.css sets the headings' case in many page rules. */
+thead th { text-transform: capitalize !important; }
