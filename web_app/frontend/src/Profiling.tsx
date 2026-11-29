@@ -8,7 +8,7 @@ import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import { Commandbar, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, num } from "./ui";
+import { Badge, latest, num } from "./ui";
 
 type Column = { attribute_name: string; attribute_ordinal_position: number; attribute_data_type: string };
 const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${Math.round(Number(v) * 100) / 100}%`);
@@ -45,8 +45,8 @@ export function ProfilingView(props: ViewProps) {
             <FilterClear onClear={() => setF({ source: "", system: "", schema: "", name: "" })} />
           </form>
         </div>
-        <Ledger cols={7} label="Profiling results" empty="No tables in scope yet."
-                head={<><th>Source tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Profiles</th><th>Rows</th><th>Actions</th></>}>
+        <Ledger cols={8} label="Profiling results" empty="No tables in scope yet."
+                head={<><th>Source tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Profiles</th><th>Rows</th><th>Last profiled</th><th>Actions</th></>}>
           {list.map((t) => {
             const mine = of(t);
             return (
@@ -57,6 +57,7 @@ export function ProfilingView(props: ViewProps) {
                 <td><strong>{t.object_name}</strong></td>
                 <td>{mine.length ? `${mine.length} columns` : "Not profiled"}</td>
                 <td>{mine.length ? n(mine[0].row_count) : "—"}</td>
+                <td>{latest(mine)}</td>
                 <td>{mine.length > 0 && <a className="text-action" href={`#/step/profiling/${tableKey(t)}`}>Show details</a>}</td>
               </tr>
             );

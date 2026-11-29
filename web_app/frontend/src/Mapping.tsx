@@ -13,7 +13,7 @@ import {
   QuickView, QvDef, QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { whyNoChange } from "./ui";
+import { latest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -42,6 +42,10 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
   const entities = useRecords(ctx, `${m}_entity`, version);
   const attributes = useRecords(ctx, `${m}_attribute`, version);
   const silver = useRecords(ctx, "operational_entity", version);
+  const sources = useRecords(ctx, `${m}_entity_source`, version).filter((x) => x.is_active);
+  const silverMappings = useRecords(ctx, "operational_object_mapping", version).filter((x) => x.is_active);
+  const scope = useScope(ctx, version);
+  const [adding, setAdding] = useState(false);
   const [system, setSystem] = useState("all");
   const [filters, setFilters] = useState(false);
   const [f, setF] = useState({ status: "", lock: "" });
@@ -49,6 +53,29 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
   const [quick, setQuick] = useState<string | null>(null);
   const order = new Map(entities.map((e) => [ent(m, e), Number(e[`${m}_entity_dependency_order`] ?? 1e9)]));
   const linesOf = (x: Row) => lines.filter((l) => mapKey(m, l) === mapKey(m, x) && l.is_active);
+  // A Silver mapping comes from a system of the entity's source tables; a Gold one from a system its Silver sources load from.
+  const systemOfTable = new Map(scope.map((t) => [tableKey(t), t.system_code]));
+  const silverName = (r: Row) => `${r.operational_entity_schema_name}.${r.operational_entity_name}`;
+  const sourcesOf = (key: string) => sources.filter((x) => ent(m, x) === key);
+  const systemsFor = (key: string) => [...new Set(m === "operational"
+    ? sourcesOf(key).map((x) => systemOfTable.get(tableKey(x))).filter(Boolean) as string[]
+    : silverMappings.filter((x) => sourcesOf(key).some((sx) => silverName(sx) === silverName(x))).map((x) => String(x.system_code)))].sort();
+  const newMapping = (key: string, sys: string): Row => {
+    const taken = new Set<string>();
+    const tables = m === "operational"
+      ? sourcesOf(key).filter((x) => systemOfTable.get(tableKey(x)) === sys).map((x) => ({ alias: aliasFor(String(x.object_name), taken), role: "source", object_schema: x.object_schema, object_name: x.object_name }))
+      : sourcesOf(key).map((x) => ({ alias: aliasFor(String(x.operational_entity_name), taken), role: "source",
+          operational_entity_schema_name: x.operational_entity_schema_name, operational_entity_name: x.operational_entity_name }));
+    const [schema, name] = [key.split(".")[0], key.split(".").slice(1).join(".")];
+    return { [`${m}_entity_schema_name`]: schema, [`${m}_entity_name`]: name, system_code: sys, [`${m}_object_mapping_tables`]: tables,
+      [`${m}_object_mapping_transformation`]: null, [`${m}_object_mapping_row_filter`]: null, [`${m}_object_mapping_sample_query`]: null,
+      is_locked: false, is_active: true };
+  };
+  if (detail?.endsWith("|new")) {
+    const [key, sys] = detail.split("|");
+    if (!entities.length || !scope.length) return null;
+    return <MappingEdit ctx={ctx} m={m} mapping={newMapping(key, sys)} lines={[]} attributes={attributes.filter((a) => ent(m, a) === key)} silver={silver} isNew />;
+  }
   if (detail) {
     const editing = detail.endsWith("|edit");
     const x = mappings.find((r) => mapKey(m, r) === detail.replace(/\|edit$/, ""));
@@ -68,7 +95,9 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
         <div className="workflow-command-context mapping-command-context"><LayerSwitch m={m} onChange={(l) => { setLayer(l); setPicked(new Set()); setSystem("all"); }} /></div>
         <div className="workflow-command-actions">
           <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
-          {bar.activity}{bar.refresh}{bar.run}
+          {bar.activity}{bar.refresh}
+          <button className="button button-secondary button-small" type="button" disabled={!!whyNoChange(ctx)} title={whyNoChange(ctx)} onClick={() => setAdding(true)}>Add mapping</button>
+          {bar.run}
         </div>
       </header>
       <div className="mapping-system-bar">
@@ -88,10 +117,10 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
             <FilterClear onClear={() => setF({ status: "", lock: "" })} />
           </form>
         </div>
-        <Ledger cols={9} scroll="workflow-table-scroll mapping-table-scroll table-scroll ledger-grid" label="Mappings" empty={`No ${NAME[m]} mapping yet.`}
+        <Ledger cols={10} scroll="workflow-table-scroll mapping-table-scroll table-scroll ledger-grid" label="Mappings" empty={`No ${NAME[m]} mapping yet.`}
                 head={<>
                   <th className="mapping-column-selection"><CheckAll keys={list.map((x) => mapKey(m, x))} picked={picked} onSet={setPicked} /></th>
-                  <th>Source system</th><th>Load order</th><th>Schema</th><th>Entity name</th><th>Attribute lines</th><th>Status</th><th>Lock</th><th>Actions</th>
+                  <th>Source system</th><th>Load order</th><th>Schema</th><th>Entity name</th><th>Attribute lines</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
                 </>}>
           {list.map((x) => (
             <tr key={mapKey(m, x)}>
@@ -103,11 +132,14 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
               <td>{linesOf(x).length}</td>
               <td>{onOff(x.is_active)}</td>
               <td>{lockWord(x.is_locked)}</td>
+              <td>{latest([x, ...linesOf(x)])}</td>
               <td><QuickButton open={quick === mapKey(m, x)} label={`${x[`${m}_entity_name`]} · ${x.system_code}`} onClick={() => setQuick(quick === mapKey(m, x) ? null : mapKey(m, x))} /></td>
             </tr>
           ))}
         </Ledger>
       </section>
+      {adding && <AddMapping m={m} entities={entities.filter((e) => e.is_active)} mappings={mappings} systemsFor={systemsFor}
+                             attributes={attributes} onClose={() => setAdding(false)} />}
       {q && (
         <QuickView title={`${q[`${m}_entity_name`]} · ${q.system_code}`} sub={`${q[`${m}_entity_schema_name`]} · ${NAME[m]} mapping`}
                    href={`#/step/mapping/${encodeURIComponent(mapKey(m, q))}`} onClose={() => setQuick(null)}>
@@ -206,7 +238,7 @@ type Props = { ctx: Ctx; m: M; mapping: Row; entity?: Row; lines: Row[]; attribu
 
 // The mapping editor: one page for the whole mapping, laid out like its page. Save as draft makes a draft of the
 // mapping and its changed lines; a line left empty is switched off.
-function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver }: Props & { silver: Row[] }) {
+function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver, isNew }: Props & { silver: Row[]; isNew?: boolean }) {
   const scope = useScope(ctx, 0);
   const [tables, setTables] = useState<Table[]>(() => ((x[`${m}_object_mapping_tables`] as Table[]) ?? []).map((t) => ({ ...t })));
   const fromLines = () => Object.fromEntries(lines.map((l) => [String(l[`${m}_attribute_name`]), String(l[`${m}_attribute_mapping_transformation`] ?? "")]));
@@ -214,7 +246,7 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver }: Props & 
   useEffect(() => setTexts(fromLines()), [lines.length]); // the lines arrive after the page opens
   const [top, setTop] = useState({ logic: String(x[`${m}_object_mapping_transformation`] ?? ""), keep: String(x[`${m}_object_mapping_row_filter`] ?? ""),
     query: String(x[`${m}_object_mapping_sample_query`] ?? "") });
-  const back = `#/step/mapping/${encodeURIComponent(mapKey(m, x))}`;
+  const back = isNew ? "#/step/mapping" : `#/step/mapping/${encodeURIComponent(mapKey(m, x))}`;
   const why = whyNoChange(ctx);
   const targets = attributes.filter((a) => a.is_active && !a.is_surrogate_key)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
@@ -235,7 +267,7 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver }: Props & 
     const owner = { [`${m}_entity_schema_name`]: x[`${m}_entity_schema_name`], [`${m}_entity_name`]: x[`${m}_entity_name`], system_code: x.system_code };
     const mapping = { ...x, [`${m}_object_mapping_tables`]: clean, [`${m}_object_mapping_transformation`]: top.logic.trim() || null,
       [`${m}_object_mapping_row_filter`]: top.keep.trim() || null, [`${m}_object_mapping_sample_query`]: top.query.trim() || null };
-    const changedTop = JSON.stringify(mapping) !== JSON.stringify(x);
+    const changedTop = isNew || JSON.stringify(mapping) !== JSON.stringify(x);
     const saved = new Map(lines.map((l) => [String(l[`${m}_attribute_name`]), l]));
     const lineRecords = targets.map((a) => String(a[`${m}_attribute_name`])).flatMap((name) => {
       const text = (texts[name] ?? "").trim(), old = saved.get(name);
@@ -248,17 +280,17 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver }: Props & 
     if (changedTop) documents[`${m}_object_mapping`] = [mapping];
     if (lineRecords.length) documents[`${m}_attribute_mapping`] = lineRecords;
     if (!Object.keys(documents).length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
-    api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title: `Edit mapping ${x[`${m}_entity_name`]} · ${x.system_code}`, documents })
+    api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title: `${isNew ? "New" : "Edit"} mapping ${x[`${m}_entity_name`]} · ${x.system_code}`, documents })
       .then((r) => ctx.go(`#/change-set/${r.change_set_id}`)).catch(ctx.showError);
   }
   return (
     <div className="mapping-workspace">
       <article className="workflow-detail-page mapping-detail-page atlas-medit">
         <header className="workflow-detail-header mapping-detail-heading workspace-entity-heading">
-          <a href={back} className="text-action">← Back to the mapping</a>
+          <a href={back} className="text-action">← {isNew ? `Back to ${NAME[m]} Mapping` : "Back to the mapping"}</a>
           <div className="mapping-detail-identity">
             <div className="mapping-detail-name workspace-record-heading">
-              <h1>Edit mapping · {String(x[`${m}_entity_name`])}</h1>
+              <h1>{isNew ? "New mapping" : "Edit mapping"} · {String(x[`${m}_entity_name`])}</h1>
               <dl className="workspace-identity-context">
                 <div><dt>Schema</dt><dd>{String(x[`${m}_entity_schema_name`])}</dd></div>
                 <div><dt>Source system</dt><dd>{String(x.system_code)}</dd></div>
@@ -342,6 +374,64 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver }: Props & 
           <p className="field-help">Audit columns and the {NAME[m]} key are filled by Python. Nothing is saved until the draft is applied.</p>
         </section>
       </article>
+    </div>
+  );
+}
+
+/** A short alias from a name's words, as core/mapping.py makes it: kics_user_info_v1 -> kui, JobProfile -> jp. */
+function aliasFor(name: string, taken: Set<string>) {
+  const words = name.split(/_|(?<=[a-z])(?=[A-Z])/).filter((w) => w && !/^v\d+$/i.test(w));
+  const base = words.map((w) => w[0]).join("").toLowerCase().slice(0, 4) || "t";
+  let alias = base;
+  for (let n = 2; taken.has(alias); n++) alias = `${base}${n}`;
+  taken.add(alias);
+  return alias;
+}
+
+// Add mapping: pick the target entity and the source system, then fill the mapping in on the editor page.
+function AddMapping({ m, entities, mappings, systemsFor, attributes, onClose }: {
+  m: M; entities: Row[]; mappings: Row[]; systemsFor: (key: string) => string[]; attributes: Row[]; onClose: () => void;
+}) {
+  const [key, setKey] = useState(entities[0] ? ent(m, entities[0]) : "");
+  const systems = systemsFor(key);
+  const [sys, setSys] = useState("");
+  const system = systems.includes(sys) ? sys : (systems[0] ?? "");
+  const taken = mappings.find((x) => mapKey(m, x) === `${key}|${system}`);
+  const targets = attributes.filter((a) => ent(m, a) === key && a.is_active && !a.is_surrogate_key).length;
+  return (
+    <div className="dialog-scrim" role="presentation" onClick={onClose}>
+      <section className="run-configuration-dialog atlas-dialog atlas-addmap-dialog" role="dialog" aria-modal="true" aria-label="Add mapping" onClick={(e) => e.stopPropagation()}>
+        <header className="drawer-header">
+          <div><small>{NAME[m]} mapping · by hand</small><h2>Add mapping</h2></div>
+          <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
+        </header>
+        <p className="field-help">One mapping per target entity and source system. Pick both, then fill in the mapping on the next page.</p>
+        <div className="atlas-addmap-fields">
+          <label><span>Target entity</span>
+            <select value={key} onChange={(e) => setKey(e.target.value)}>{entities.map((e) => <option key={ent(m, e)} value={ent(m, e)}>{ent(m, e)}</option>)}</select>
+          </label>
+          <label><span>Source system</span>
+            <select value={system} onChange={(e) => setSys(e.target.value)}>
+              {systems.map((x) => <option key={x} value={x}>{x}{mappings.some((y) => mapKey(m, y) === `${key}|${x}`) ? " · has a mapping" : ""}</option>)}
+            </select>
+          </label>
+        </div>
+        {taken ? (
+          <p className="inline-error">{key} already has a {system} mapping. <a className="text-action" href={`#/step/mapping/${encodeURIComponent(mapKey(m, taken))}`}>Open it</a></p>
+        ) : system ? (
+          <p className="field-help">It starts with {targets} attribute lines and the source {m === "operational" ? "tables" : "entities"} the {NAME[m]} model names for it{m === "operational" ? ` in ${system}` : ""}.</p>
+        ) : (
+          <p className="field-help">The {NAME[m]} model names no source system for this entity yet.</p>
+        )}
+        <footer className="dialog-actions">
+          <span />
+          <div>
+            <button className="button button-secondary button-small" type="button" onClick={onClose}>Cancel</button>
+            <a className={`button button-primary button-small${taken || !system ? " is-disabled" : ""}`} aria-disabled={!!taken || !system}
+               href={taken || !system ? undefined : `#/step/mapping/${encodeURIComponent(`${key}|${system}|new`)}`} onClick={onClose}>Start mapping</a>
+          </div>
+        </footer>
+      </section>
     </div>
   );
 }

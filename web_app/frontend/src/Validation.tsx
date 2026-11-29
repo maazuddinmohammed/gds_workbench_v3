@@ -12,7 +12,7 @@ import {
   QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { Bar, ViewProps } from "./StepPage";
-import { Badge, whyNoChange } from "./ui";
+import { Badge, newest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -41,6 +41,10 @@ function Header({ ctx, m, setLayer, back, children }: { ctx: Ctx; m: M; setLayer
 export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }: ViewProps) {
   const groups = useRecords(ctx, `${m}_validation_group`, version);
   const checks = useRecords(ctx, `${m}_validation_check`, version);
+  const mappings = useRecords(ctx, `${m}_object_mapping`, version);
+  const lines = useRecords(ctx, `${m}_attribute_mapping`, version);
+  // Stale: the mapping the checks were written from changed after them.
+  const stale = (g: Row) => newest([...mappings, ...lines].filter((x) => groupKey(m, x) === groupKey(m, g))) > newest([g, ...checksOf(g)]);
   const [filters, setFilters] = useState(false);
   const [f, setF] = useState({ system: "", status: "", lock: "" });
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -75,12 +79,12 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
       </div>
       <section className="workflow-surface validation-surface">
         <header className="validation-ledger-heading"><div><h2>Validation groups</h2></div><span>{list.length} groups · {list.reduce((n, g) => n + checksOf(g).length, 0)} checks</span></header>
-        <Ledger cols={8} scroll="table-scroll ledger-grid atlas-validation" empty="No validation group yet."
+        <Ledger cols={9} scroll="table-scroll ledger-grid atlas-validation" empty="No validation group yet."
                 head={<>
                   <th className="validation-selection-column"><CheckAll keys={list.map((g) => groupKey(m, g))} picked={picked} onSet={setPicked} /></th>
                   <th className="validation-system-column">System</th><th className="validation-name-column">Group</th>
                   <th className="validation-description-column">What it tests</th><th className="validation-count-column">Checks</th>
-                  <th>Status</th><th>Lock</th><th>Actions</th>
+                  <th>Definition</th><th>Status</th><th>Lock</th><th>Actions</th>
                 </>}>
           {list.map((g) => (
             <tr key={groupKey(m, g)}>
@@ -89,6 +93,7 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
               <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(groupKey(m, g))}`}><strong>{String(g[`${m}_entity_name`])}</strong></a></td>
               <td className="validation-description-column">{String(g[`${m}_validation_group_description`] ?? "")}</td>
               <td>{checksOf(g).length}</td>
+              <td>{stale(g) ? <Badge kind="stale">Stale</Badge> : <Badge kind="success">Current</Badge>}</td>
               <td>{onOff(g.is_active)}</td>
               <td>{lockWord(g.is_locked)}</td>
               <td><QuickButton open={quick === groupKey(m, g)} label={String(g[`${m}_entity_name`])} onClick={() => setQuick(quick === groupKey(m, g) ? null : groupKey(m, g))} /></td>

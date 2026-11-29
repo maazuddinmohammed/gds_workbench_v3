@@ -179,15 +179,24 @@ def take_out(conn, principal_id, change_set_id, part, record, via_mcp=False):
     return []
 
 
-def read_records(conn, principal_id, project_id, part, via_mcp=False):
-    """The project's saved rows of one part, as records (the shape a draft uses), switched-off rows included."""
+def read_records(conn, principal_id, project_id, part, via_mcp=False, with_times=False):
+    """The project's saved rows of one part, as records (the shape a draft uses), switched-off rows included. With
+    `with_times`, each also carries its row's last change (`updated_time`, which a draft leaves out), for the pages."""
     if part not in PARTS:
         raise ValueError(f"unknown part {part!r}")
     project = _project(conn, project_id)
     require(conn, principal_id, project["tenant_id"], READ, project_id=project_id, via_mcp=via_mcp)
+    p = PARTS[part]
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(PARTS[part].read, {"project_id": project_id})
-        return [{k: v for k, v in row.items() if k != "id"} for row in cur.fetchall()]
+        cur.execute(p.read, {"project_id": project_id})
+        rows = cur.fetchall()
+        times = {}
+        if with_times and rows:
+            cur.execute(f"SELECT {p.id_column} AS id, updated_time FROM {p.table} WHERE {p.id_column} = ANY(%s)",
+                        ([r["id"] for r in rows],))
+            times = {r["id"]: r["updated_time"] for r in cur.fetchall()}
+        return [{k: v for k, v in row.items() if k != "id"} | ({"updated_time": times[row["id"]]} if with_times else {})
+                for row in rows]
 
 
 # --- Working out a draft --------------------------------------------------------------------------------------------
@@ -436,8 +445,12 @@ def _decide(cur, principal_id, change_set_id, status):
     )
 
 
+READ_ONLY = "updated_time"  # a record read for a page may carry it; a draft never saves it
+
+
 def well_formed(documents):
-    """The documents, checked for shape: known parts, each a non-empty list of records with every key field."""
+    """The documents, checked for shape: known parts, each a non-empty list of records with every key field. Returns
+    them without `updated_time`, which a record read back may carry."""
     if not isinstance(documents, dict) or not documents:
         raise ValueError("a draft needs at least one part with records")
     for part_name, records in documents.items():
@@ -449,11 +462,11 @@ def well_formed(documents):
         for index, record in enumerate(records):
             if not isinstance(record, dict):
                 raise ValueError(f"{part_name} record {index} must be an object")
-            unknown = set(record) - set(part.fields)
+            unknown = set(record) - set(part.fields) - {READ_ONLY}
             missing = [f for f in part.key_fields if record.get(f) is None or str(record[f]).strip() == ""]
             if unknown or missing:
                 raise ValueError(f"{part_name} record {index}: unknown fields {sorted(unknown)}, missing {missing}")
-    return documents
+    return {part: [{k: v for k, v in r.items() if k != READ_ONLY} for r in records] for part, records in documents.items()}
 
 
 def _name(part, record):
