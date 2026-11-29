@@ -616,6 +616,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
   column count, and `GET /api/projects/{p}/columns` gives one scope table's catalog columns. The prototype's "Primary
   key" column is v3's surrogate key. Left out: More (Import from Metadata, Export; exports are parked).
+- **The Run dialog chooses what a Run works on**, as the prototype's does: scope tables (all chosen to start; for
+  enrichment a locked table is left out), one subject area for a model Run, or entities for mapping, code and
+  validation. The prototype picks one entity and system (or one system) for those three; here several entities may be
+  chosen, because the backend takes a list and GRDM has about 90 entities. The page's own checkboxes are for the bulk
+  bar only. **Profiling** is the prototype's results ledger and a table's column profiles with its sample values; the
+  prototype's Environment and Last profiled columns are left out, because a profile does not store them yet.
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.

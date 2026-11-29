@@ -7,6 +7,8 @@ import type { FormEvent } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Model, Run, RunSummary } from "./api";
+import { RunPick } from "./RunPick";
+import type { Pick } from "./RunPick";
 import { Badge, num, when, whyNoChange } from "./ui";
 import type { BadgeKind } from "./ui";
 
@@ -20,19 +22,20 @@ type RunDialogProps = {
   workflow: string;
   label: string;
   about: string;
-  request: Record<string, unknown>;
-  picked: string; // what the Run works on, in words, such as "3 picked tables" or "every table in scope"
-  ready?: string | null; // why the Run cannot start yet, if so
+  pick: Pick; // what the Run works on, chosen here
+  layer: "operational" | "dimensional";
   noAI?: boolean; // profiling: queries only, so batch IDs and an environment instead of a model
   waitingDraft: number | null;
   onStarted: (runId: number) => void;
   onClose: () => void;
 };
 
-export function RunDialog({ ctx, workflow, label, about, request, picked, ready, noAI, waitingDraft, onStarted, onClose }: RunDialogProps) {
+export function RunDialog({ ctx, workflow, label, about, pick, layer, noAI, waitingDraft, onStarted, onClose }: RunDialogProps) {
   const [models, setModels] = useState<Model[]>([]);
   const [modelId, setModelId] = useState<number | "">("");
-  const why = whyNoChange(ctx) || ready;
+  const [request, setRequest] = useState<Record<string, unknown> | null>(null);
+  const [picked, setPicked] = useState("");
+  const why = whyNoChange(ctx) || (request ? "" : "Choose what this Run works on.");
 
   useEffect(() => {
     if (!noAI) api<Model[]>("GET", "/api/models").then(setModels).catch(ctx.showError);
@@ -118,7 +121,8 @@ export function RunDialog({ ctx, workflow, label, about, request, picked, ready,
               <a href={`#/change-set/${waitingDraft}`} className="button button-secondary button-small">Review it first</a>
             </div>
           )}
-          <p className="atlas-run-all">This Run works on {picked}.</p>
+          <RunPick ctx={ctx} pick={pick} layer={layer} onRequest={(r, words) => { setRequest(r); setPicked(words); }} />
+          {pick.kind === "none" && <p className="atlas-run-all">This Run works on {picked}. There is nothing to choose.</p>}
           <footer className="dialog-actions">
             <p>{why || `One Run at a time in ${ctx.tenant.tenant_name}. The Run log shows each stage as it happens.`}</p>
             <div>
