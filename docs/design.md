@@ -418,6 +418,8 @@ The operations and the exact input and output of every MCP tool are in `design/o
 - **The starter prompts were rewritten** (Nov 29, Claude overnight, for Maaz to check) to one shape: the task, the
   inputs, how to do it as numbered steps, rules, reruns, the answer with an example. They were tried on GRDM with
   Luna and scored with `evaluation/guide.md`; the results are in the thread summary.
+- **Link recall counts each join column** (Nov 29, Maaz): a link is the child's Bronze column it joins on and the
+  parent's table, so one Atlas link from Holding to ListCode no longer stands for every Holding link to a list code.
 - VS Code does not read these prompts (Nov 21, Maaz, replacing the Nov 18 note): there the plugin's skills are the
   instructions. The prompts are written for Runs in the web app.
 

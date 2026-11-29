@@ -126,8 +126,8 @@ extract/
 │   │   │     schema_name, table_name, is_driving, entity_name
 │   │   ├── attribute_sources.csv one row per attribute and each Bronze column that feeds it
 │   │   │     schema_name, table_name, column_name, entity_name, attribute_name
-│   │   ├── links.csv             one row per link, from the child's table to the parent's table
-│   │   │     schema_name, table_name, parent_schema_name, parent_table_name,
+│   │   ├── links.csv             one row per link: the child's column it joins on, and the parent's table
+│   │   │     schema_name, table_name, column_name, parent_schema_name, parent_table_name,
 │   │   │     entity_name, parent_entity_name
 │   │   └── natural_keys.csv      one row per natural key column; only when metadata is given
 │   │         schema_name, table_name, column_name, entity_name, attribute_name
@@ -136,8 +136,8 @@ extract/
 │       │     silver_entity_name, is_driving, entity_name
 │       ├── attribute_sources.csv one row per Gold attribute and each Silver attribute that feeds it
 │       │     silver_entity_name, silver_attribute_name, entity_name, attribute_name
-│       ├── links.csv             one row per link to a Gold dimension
-│       │     entity_name, parent_entity_name
+│       ├── links.csv             one row per link to a Gold dimension, with the Silver attribute it joins on
+│       │     silver_entity_name, silver_attribute_name, entity_name, parent_entity_name
 │       ├── entity_types.csv      one row per Gold entity: fact or dimension
 │       │     entity_name, entity_type
 │       └── natural_keys.csv      one row per natural key attribute; only when metadata is given
@@ -168,7 +168,7 @@ Operational:
 | `entity_sources.csv` | stated | The Bronze tables each entity takes rows from. `is_driving` is `true` for the FROM table of each UNION branch, and `false` for tables joined for extra columns. Lookups are not entity sources. | `Entity`: `kics_entity_v1` and `sntl_x_entity` (driving), `kics_entity_security_merge_record_v1` (not driving) |
 | `attribute_sources.csv` | derived | Each column of the final SELECT, and the Bronze columns that feed it. A constant has none. A lookup attribute's source is the child column the lookup joins on. | `Country.CountryISOCode` from `sntl_x_country.isocountrycode` |
 | `relationships.csv` | stated and derived | A join where a column of one Bronze table equals a column of another (stated). Each lookup too, with the parent's column followed back through the parent's own file to its Bronze column (derived). | `kics_compliance_region_capability.capability_name` = `kics_default_capability.capability_name`, through `Capability` |
-| `links.csv` | stated | Each lookup of another operational entity, from the child's driving table to the parent's driving table. | `kics_compliance_region_capability` to `kics_default_capability` |
+| `links.csv` | stated | Each lookup of another operational entity: the child's Bronze column it joins on (as for a lookup attribute's source), and the parent's driving table that feeds the column it joins to. One row per join column, so two lookups of one parent by two columns are two links. | `kics_compliance_region_capability.capability_name` to `kics_default_capability` |
 | `natural_keys.csv` | given | Each natural key column in the metadata, as the Bronze column that feeds it. Never taken from the code. | |
 
 Dimensional:
@@ -177,7 +177,7 @@ Dimensional:
 |---|---|---|---|
 | `entity_sources.csv` | stated | The Silver entities each Gold entity takes rows from. `is_driving` is `true` for the FROM entity of each UNION branch. Lookups of Gold dimensions are not entity sources. | `FactComplianceRegionCapability`: `ComplianceRegionCapability` and `ComplianceRegionCapabilityHistory` (driving) |
 | `attribute_sources.csv` | derived | Each column of the final SELECT, and the Silver attributes that feed it. | `DimCapability.CapabilityName` from `Capability.CapabilityName` |
-| `links.csv` | stated | Each lookup of a Gold dimension. | `FactComplianceRegionCapability` to `DimCapability` |
+| `links.csv` | stated | Each lookup of a Gold dimension, with the Silver attribute it joins on (as for a lookup attribute's source). | `FactComplianceRegionCapability` to `DimCapability` by `ComplianceRegionCapability.CapabilityID` |
 | `entity_types.csv` | stated | `fact` or `dimension`, as the user said in step 5. | `DimCapability` is a `dimension` |
 | `natural_keys.csv` | given | Each natural key attribute in the metadata. Never taken from the code. | |
 
@@ -198,7 +198,7 @@ once per stage, for operational from `silver/` and for dimensional from `gold/`:
 |---|---|---|---|
 | `entity_sources.csv` | Each entity source. `is_driving` is its `is_driving_source`; if none of an entity's sources is marked, leave it empty for all of them. | Each item with role `source` in the table list. `is_driving` is `true` for the FROM of the sample query. | As for the reference code. |
 | `attribute_sources.csv` | Each attribute source. | The sources each attribute line uses. You read them. | As for the reference code. |
-| `links.csv` | Each link attribute and its parent. Operational: one row for each pair of a source table of the child and a source table of the parent. | Each item with role `lookup`, the same way. | Each lookup join, the same way. |
+| `links.csv` | Each link attribute and its parent, with the attribute's sources as the join columns. Operational: one row for each of its Bronze columns and each source table of the parent. | Each lookup join in the sample query, the same way. A sample query written partly in words gives none. | Each lookup join, the same way. |
 | `entity_types.csv` | Dimensional only: each entity's `dimensional_entity_type`. | | |
 | `natural_keys.csv` | The attributes marked `is_natural_key`. Operational: with the Bronze columns of their sources. | | |
 
@@ -259,11 +259,12 @@ look at subject areas first: a table in no area is never modeled.
 **4. Link recall.** Did Atlas connect the entities as the real model does? If it is low while KPI 1 is fine, the model
 is not using the relationships Atlas found.
 
-1. Keep the reference `links.csv` rows whose two tables are both common. Keep one row per pair of tables.
+1. Keep the reference `links.csv` rows whose two tables are both common. Keep one row per child column and parent
+   table, so each join column counts on its own.
 2. For each stage, leave `found_<stage>` empty when either table is not covered at that stage. Otherwise it is
-   `true` when the same pair of tables, child to parent, is in that stage's `links.csv`.
-3. Write `link_recall.csv`:
-   `schema_name, table_name, parent_schema_name, parent_table_name, found_model, found_mapping, found_code`.
+   `true` when the same child column and parent table are in that stage's `links.csv`.
+3. Write `link_recall.csv`: `schema_name, table_name, column_name, parent_schema_name, parent_table_name,
+   found_model, found_mapping, found_code`.
 
 **5. Natural key match.** Did Atlas pick the same natural key? Only when metadata was given, at the model stage.
 
@@ -282,7 +283,8 @@ reference's own, and Atlas's model stage for every Atlas stage.
 1. A Gold entity's Bronze tables are the Bronze tables of the Silver entities it takes rows from. On the reference
    side, follow only driving sources, at both steps.
 2. A Gold attribute's Bronze columns are the Bronze columns of the Silver attributes that feed it.
-3. A link becomes one row for each pair of a Bronze table of the child and a Bronze table of the parent.
+3. A link becomes one row for each Bronze column of the Silver attribute it joins on and each Bronze table of the
+   parent.
 4. A natural key becomes the Bronze columns of its attributes, and a kind (`fact` or `dimension`) goes to each Bronze
    table of its entity.
 
