@@ -104,3 +104,24 @@ def test_lineage_from_a_source_table_to_its_bronze_copy_column_by_column(m):
     assert (pair["source_attribute_name"], pair["target_attribute_name"]) == ("VBELN", "vbeln")
     unknown = tables | {"source_attribute_name": "NOPE", "target_attribute_name": "vbeln"}
     assert check(m, draft(m, {"ingestion_attribute_mapping": [unknown]})) == [("CHANGE-SET-003", 0)]
+
+
+def test_copy_and_member_groups_with_their_copies_and_members(m):
+    for name in ("full", "append"):
+        m.conn.execute("INSERT INTO reference.data_operation (data_operation_name) VALUES (%s)", (name,))
+    tables = prefixed("source_", VBAK) | prefixed("target_", ORDERS)
+    copy_group = {"system_code": "ERP_DB", "copy_group_name": "daily", "is_member_group_required": False}
+    copy = {"system_code": "ERP_DB", "copy_group_name": "daily", **tables, "source_data_operation_name": "full",
+            "target_data_operation_name": "append", "copy_source_order": 1}
+    member_group = {"system_code": "ERP_DB", "member_group_name": "companies", "member_group_initial_load_date": "2026-01-01"}
+    member = {"system_code": "ERP_DB", "member_group_name": "companies", "member_code": "1000", "member_name": "Main"}
+    documents = {"ingestion_object_mapping": [tables], "copy_group": [copy_group], "copy": [copy],
+                 "member_group": [member_group], "member": [member]}
+    assert change_sets.apply(m.conn, m.ben, draft(m, documents), kind="metadata") == []
+    [saved] = change_sets.read_records(m.conn, m.ben, m.erp, "copy")
+    assert (saved["copy_group_name"], saved["source_object_name"], saved["target_data_operation_name"]) == ("daily", "VBAK", "append")
+    [group] = change_sets.read_records(m.conn, m.ben, m.erp, "member_group")
+    again = draft(m, {"member_group": [group | {"member_group_initial_load_date": "2026-01-01"}]})  # a date as text
+    assert change_sets.get_change_set(m.conn, m.ben, again, kind="metadata")["counts"]["member_group"]["unchanged"] == 1
+    other = member | {"member_group_name": "nobody"}
+    assert check(m, draft(m, {"member": [other]})) == [("CHANGE-SET-003", 0)]

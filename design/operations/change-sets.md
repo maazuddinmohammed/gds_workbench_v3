@@ -88,9 +88,10 @@ The status goes: receiving (started, nothing loaded), then draft (loaded), then 
   metadata change set changes the tables whose source tenant is its tenant: so far the parts `object` (a table, named
   by its connection, schema and name), `attribute` (a column), `ingestion_object_mapping` and
   `ingestion_attribute_mapping` (the lineage from a Source table to its Bronze copy, named by `source_` and `target_`
-  table names, and column names) in `core/parts.py` (`METADATA_PARTS`). Apply moves the tenant's metadata version; a
-  locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. The copy, member and process groups come
-  next, then the metadata snapshot.
+  table names, and column names), `copy_group` and `copy` (a copy names its group by system and name, and its
+  lineage), `member_group` and `member` in `core/parts.py` (`METADATA_PARTS`). Apply moves the tenant's metadata
+  version; a locked catalog takes no draft (CHANGE-SET-011); CATALOG-002 is checked. A date written as text
+  (`2026-11-29`) compares equal to the saved date. The process groups come next, then the metadata snapshot.
 - A change set has to remember which upload it holds. Both change set tables get one new column, `upload_number`
   (empty until an upload is loaded).
 

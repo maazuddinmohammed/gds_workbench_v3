@@ -17,6 +17,7 @@ keeps the saved value. Problems are never stored; they are worked out fresh each
 """
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 import psycopg
@@ -371,6 +372,8 @@ def _compare(part, record, saved):
 def _same(saved, new, is_name):
     if isinstance(saved, Decimal) and isinstance(new, (int, float)):
         return float(saved) == float(new)
+    if isinstance(saved, date) and isinstance(new, str):  # a date written in a file as text, such as 2026-11-29
+        return saved.isoformat() == new
     if is_name and isinstance(saved, str) and isinstance(new, str):
         return saved.strip().lower() == new.strip().lower()
     return saved == new
