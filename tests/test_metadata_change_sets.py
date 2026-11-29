@@ -125,3 +125,21 @@ def test_copy_and_member_groups_with_their_copies_and_members(m):
     assert change_sets.get_change_set(m.conn, m.ben, again, kind="metadata")["counts"]["member_group"]["unchanged"] == 1
     other = member | {"member_group_name": "nobody"}
     assert check(m, draft(m, {"member": [other]})) == [("CHANGE-SET-003", 0)]
+
+
+def test_a_process_group_and_its_process_name_their_group_connection_and_table(m):
+    m.conn.execute("INSERT INTO reference.process_type (process_type_name) VALUES ('notebook')")
+    process_group = {"system_code": "ERP_DB", "zone_code": "Bronze", "process_group_name": "load to bronze",
+                     "copy_group_name": "daily", "process_group_dependency_order": 1}
+    process = {"system_code": "ERP_DB", "zone_code": "bronze", "process_group_name": "load to bronze",
+               "process_execution_order": 1, "process_location": "/jobs", "process_executable": "load.py",
+               "process_tenant_code": "GDS", "process_system_code": "GDS_US", "process_connection_code": "gds_us",
+               **prefixed("table_", ORDERS), "process_type_name": "notebook"}
+    documents = {"copy_group": [{"system_code": "ERP_DB", "copy_group_name": "daily"}],
+                 "process_group": [process_group], "process": [process]}
+    assert change_sets.apply(m.conn, m.ben, draft(m, documents), kind="metadata") == []
+    [saved] = change_sets.read_records(m.conn, m.ben, m.erp, "process")
+    assert (saved["process_group_name"], saved["process_connection_code"], saved["table_object_name"]) == (
+        "load to bronze", "gds_us", "orders")
+    [group] = change_sets.read_records(m.conn, m.ben, m.erp, "process_group")
+    assert (group["zone_code"], group["copy_group_name"]) == ("bronze", "daily")
