@@ -10,7 +10,7 @@ from. It has two parts.
 - `dimensional_object_mapping_row_filter`: which source rows to keep, in words or SQL on the aliases
   (`so.IsActive = true`), or null to keep all.
 - `dimensional_object_mapping_sample_query`: the FROM and JOINs, with the aliases of `mapping_tables`: the driving
-  source first, the other sources joined on their keys, then `LEFT JOIN meta.system AS sys ON sys.SystemCode =
+  source (`is_driving_source`) first, the other sources joined on their keys, then `LEFT JOIN meta.system AS sys ON sys.SystemCode =
   '<system code>'`, then each lookup. No SELECT list and no batch filter: the code step adds those.
 - `dimensional_object_mapping_transformation`: how the kept rows become the entity's rows, in one or two sentences
   ("One row per Workday worker."). For a merged entity, say so: "Merged: rows from every system are combined by

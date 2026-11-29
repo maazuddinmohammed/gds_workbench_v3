@@ -71,6 +71,19 @@ def picked_files(model):
     return items
 
 
+def _driving(ctx, e, mapping, query):
+    """(alias, scope table) of a Silver mapping's driving table: the entity's driving source on the mapping's table
+    list, or else the first table after FROM in the sample query. (None, None) for Gold, which reads Silver."""
+    if ctx.model is not SILVER:
+        return None, None
+    for t in mapping[f"{ctx.model.m}_object_mapping_tables"] or []:
+        key = low(t.get("object_schema") or "", t.get("object_name") or "")
+        if e["sources"].get(key, {}).get("is_driving_source") and key in ctx.scope:
+            return t["alias"], ctx.scope[key]
+    found = re.search(r"FROM\s+([\w.]+)\s+(?:AS\s+)?(\w+)", query, re.IGNORECASE)
+    return (found.group(2), ctx.scope.get(low(*found.group(1).split(".")[-2:]))) if found else (None, None)
+
+
 def starter(ctx, e, systems):
     """The starter SQL: every field of every mapping of the file, laid out as the SQL must be."""
     model, m = ctx.model, ctx.model.m
@@ -100,11 +113,9 @@ def starter(ctx, e, systems):
         where = []
         if mapping[f"{m}_object_mapping_row_filter"]:
             where.append(f"[{mapping[f'{m}_object_mapping_row_filter']}]")
-        driving = re.search(r"FROM\s+([\w.]+)\s+(?:AS\s+)?(\w+)", query, re.IGNORECASE)
-        if driving:
-            table = ctx.scope.get(low(*driving.group(1).split(".")[-2:]))
-            if table and table["batch_attribute_name"]:
-                where.append(f"{driving.group(2)}.{table['batch_attribute_name']} = {BATCH}")
+        alias, table = _driving(ctx, e, mapping, query)
+        if table and table["batch_attribute_name"]:
+            where.append(f"{alias}.{table['batch_attribute_name']} = {BATCH}")
         if "meta.system" not in query:
             query += f"\nLEFT JOIN meta.system AS sys ON sys.SystemCode = '{system}'"
         out += [f"CREATE OR REPLACE TEMPORARY VIEW {view} AS (",

@@ -81,7 +81,7 @@ Each block in `mapping_tables` has a role:
 
 | Role | What it is | What it shows |
 |---|---|---|
-| `source` | a source table of the entity in this system; in Gold, a Silver source entity | the entity's source note for it, and every column, technical ones marked, with counts, samples and links; in Gold, every attribute with its `link_to` |
+| `source` | a source table of the entity in this system; in Gold, a Silver source entity. The driving source comes first, marked `is_driving_source` | the entity's source note for it, and every column, technical ones marked, with counts, samples and links; in Gold, every attribute with its `link_to` |
 | `lookup` | the parent entity behind a link | only its two keys; the natural key's row lists where its value came from (table, column, system, type and 3 stored samples) with its note |
 | `added` | a table the person added, such as a code table | the same as a source |
 

@@ -41,7 +41,8 @@ mapping, and a test checks that each field's text shows up in it:
 - the column list in load order, each with its type as a comment and its mapping line in brackets, and
   `SourceSystemID` last;
 - the FROM and JOINs from the mapping's sample query, and the row filter in brackets in the WHERE;
-- the batch filter on the driving table, the first table after FROM;
+- the batch filter on the driving table: the entity's driving source (`is_driving_source`) on the mapping's table
+  list, or else the first table after FROM;
 - an attribute with no mapping line, already written as the placeholder below;
 - the final SELECT: the one view as it is, or for several views, UNION ALL for a normal entity and
   `[combine the views as the mappings say]` for a merged one.
