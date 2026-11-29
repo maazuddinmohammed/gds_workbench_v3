@@ -57,6 +57,9 @@ ROUTES = [
     ("GET", "/api/tenants/{tenant_id}/tables", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/projects", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/systems", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/metadata", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/metadata/{group}/{sheet}", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/metadata-columns", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/lock", None, "read"),
     ("POST", "/api/tenants/{tenant_id}/lock", {}, "change"),
     ("DELETE", "/api/tenants/{tenant_id}/lock", None, "change"),
@@ -90,8 +93,9 @@ def routes(d):
     for method, path, body, kind in ROUTES:
         path = path.format(tenant_id=d.acme, project_id=d.sales, change_set_id=d.draft, kind="project",
                            part="project_input_scope", run_id=d.run, model="operational",
-                           prompt_id=d.prompt)
+                           prompt_id=d.prompt, group="reference", sheet="Zones")
         query = {"/changes": "?part=project_input_scope", "/columns": "?object_schema=sap&object_name=VBAK"}
+        query["/metadata-columns"] = query["/columns"]
         filled.append((method, path + next((q for end, q in query.items() if path.endswith(end)), ""), body, kind))
     return filled
 
