@@ -7,7 +7,7 @@ import type { ChangeSetRow, Project, RunSummary } from "./api";
 import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
 import { sourceName, StatusBadge } from "./Review";
 import { RunDetail } from "./RunPanel";
-import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when } from "./ui";
+import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when, whyNoChange } from "./ui";
 import type { BadgeKind } from "./ui";
 
 // The project's step coverage, as the prototype's Overview: for each step how much it covers, how its newest Run
@@ -92,9 +92,18 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
 }
 
 export function ProjectsPage({ ctx, projects, onOpen }: { ctx: Ctx; projects: Project[]; onOpen: (id: number) => void }) {
+  const [creating, setCreating] = useState(false);
+  const why = whyNoChange(ctx);
   return (
     <section className="projects-page" aria-labelledby="projects-heading">
-      <header className="projects-commandbar"><div><h1 id="projects-heading">Projects</h1></div></header>
+      <header className="projects-commandbar">
+        <div><h1 id="projects-heading">Projects</h1></div>
+        <div className="projects-ledger-actions">
+          <button className="button button-primary button-small" type="button" disabled={!!why} title={why} onClick={() => setCreating(true)}>Create Project</button>
+        </div>
+      </header>
+      {creating && <CreateProject ctx={ctx} onClose={() => setCreating(false)}
+                                  onCreated={(id) => { setCreating(false); ctx.refresh(); onOpen(id); ctx.go("#/overview"); }} />}
       <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Projects">
         <table>
           <thead><tr><th>Project</th><th>Version</th><th>Lock status</th><th>Actions</th></tr></thead>
@@ -114,6 +123,58 @@ export function ProjectsPage({ ctx, projects, onOpen }: { ctx: Ctx; projects: Pr
         </table>
       </div>
     </section>
+  );
+}
+
+// Create Project, as the prototype draws it: name, description, and one Silver and one Gold schema to start with.
+// Saved directly at version 1 (a new project has no version for a draft to build on); the rest is on Settings.
+function CreateProject({ ctx, onClose, onCreated }: { ctx: Ctx; onClose: () => void; onCreated: (id: number) => void }) {
+  const [f, setF] = useState({ name: "", desc: "", silver: "silver", silverDesc: "", gold: "gold", goldDesc: "" });
+  const schema = (name: string, desc: string) => (name.trim() ? [{ schema_name: name.trim(), description: desc.trim() || null }] : []);
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    api<{ project_id: number }>("POST", `/api/tenants/${ctx.tenant.tenant_id}/projects`, {
+      project_name: f.name, project_description: f.desc,
+      operational_schemas: schema(f.silver, f.silverDesc), dimensional_schemas: schema(f.gold, f.goldDesc),
+    }).then((r) => onCreated(r.project_id)).catch(ctx.showError);
+  }
+  const schemaCard = (label: string, k: "silver" | "gold") => (
+    <details className="create-project-settings project-schema-settings" open>
+      <summary>{label} schemas<span>1</span></summary>
+      <div className="create-project-fields">
+        <fieldset className="project-schema-row is-editing">
+          <label><span>Schema name</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+          <label><span>Description</span><textarea rows={1} value={f[`${k}Desc`]} onChange={(e) => setF({ ...f, [`${k}Desc`]: e.target.value })} /></label>
+        </fieldset>
+      </div>
+    </details>
+  );
+  return (
+    <div className="dialog-scrim" role="presentation" onClick={onClose}>
+      <section className="run-configuration-dialog create-project-dialog" role="dialog" aria-modal="true" aria-label="Create Project" onClick={(e) => e.stopPropagation()}>
+        <header className="drawer-header">
+          <div><small>{ctx.tenant.tenant_name}</small><h2>Create Project</h2></div>
+          <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
+        </header>
+        <form className="project-definition-form" onSubmit={submit}>
+          <fieldset className="create-project-fields">
+            <div className="project-definition-identity">
+              <label><span>Project name <small>Required</small></span><input required autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+              <label><span>Description</span><textarea rows={2} value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></label>
+            </div>
+            <p className="field-help">Add tables to Scope after creating the Project. Model settings, sample settings and AI defaults are on the Project's Settings page.</p>
+            {schemaCard("Silver", "silver")}{schemaCard("Gold", "gold")}
+          </fieldset>
+          <footer className="dialog-actions">
+            <p>Created in {ctx.tenant.tenant_name} at version 1.</p>
+            <div>
+              <button className="button button-secondary" type="button" onClick={onClose}>Cancel</button>
+              <button className="button button-primary" type="submit">Create Project</button>
+            </div>
+          </footer>
+        </form>
+      </section>
+    </div>
   );
 }
 

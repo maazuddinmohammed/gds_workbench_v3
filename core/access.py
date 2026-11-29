@@ -40,13 +40,16 @@ class Access:
     project_id: int | None = None
 
 
-def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=False, taking_lock=False):
+def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=False, taking_lock=False,
+            new_project=False):
     """Check that a user may do something in a tenant, or raise `NotFound` / `Refused` naming the rule.
 
     - `permission` is READ, CHANGE or MANAGE_TENANT.
     - `project_id` is given when the action is about one project. It must belong to the tenant.
     - `via_mcp` is True only in the MCP server's code (MCP tools and the Bridge), never read from the request.
     - `taking_lock` is True only when the call is taking the tenant lock itself, which cannot need the lock.
+    - `new_project` is True only when the call creates a project: a change that is neither a project's nor the
+      catalog's, so no read-only switch applies.
 
     Returns an `Access` with the user's role in the tenant.
     """
@@ -73,7 +76,7 @@ def require(conn, principal_id, tenant_id, permission, project_id=None, via_mcp=
             # 6. The project, or the catalog, is not switched to read-only.
             if project is not None:
                 change_set_004(project)
-            else:
+            elif not new_project:
                 change_set_011(tenant)
 
     return Access(principal_id=principal_id, tenant_id=tenant_id, role=role, project_id=project_id)

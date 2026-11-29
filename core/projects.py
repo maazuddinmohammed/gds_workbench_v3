@@ -5,11 +5,14 @@ Nothing here changes the database. Changing the scope goes through a draft (core
 
 from dataclasses import dataclass
 
+import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
-from core.access import READ, require
+from core import rules
+from core.access import CHANGE, READ, require
 from core.catalog import SOURCE_SYSTEM, ZONE_ORDER
-from core.problems import NotFound
+from core.problems import NotFound, Refused
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,31 @@ def list_projects(conn, principal_id, tenant_id, via_mcp=False):
             (tenant_id,),
         )
         return [Project(**row) for row in cur.fetchall()]
+
+
+def create_project(conn, principal_id, tenant_id, project_name, project_description=None, operational_schemas=(),
+                   dimensional_schemas=(), via_mcp=False):
+    """A new project at version 1, with a settings row holding its Silver and Gold schemas ([{schema_name,
+    description}]). Saved directly, not through a change set: a new project has no version for a draft to build on
+    (Nov 29, Maaz). Needs CHANGE and the tenant lock. A name the tenant already has is refused, and so are a Silver
+    and a Gold schema of the same name (PROJECT-001). Returns the new project's id."""
+    require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, new_project=True)
+    name = (project_name or "").strip()
+    if not name:
+        raise ValueError("A project needs a name.")
+    try:
+        with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("INSERT INTO project.project (tenant_id, project_name, project_description) VALUES (%s, %s, %s)"
+                        " RETURNING project_id", (tenant_id, name, (project_description or "").strip() or None))
+            project_id = cur.fetchone()["project_id"]
+            cur.execute("INSERT INTO project.project_config (project_id, operational_schemas, dimensional_schemas)"
+                        " VALUES (%s, %s, %s)", (project_id, Jsonb(list(operational_schemas)), Jsonb(list(dimensional_schemas))))
+            found = rules.project_001(cur, project_id)
+            if found:
+                raise Refused("PROJECT-001", found[0][2])
+    except psycopg.errors.UniqueViolation:
+        raise ValueError(f"This tenant already has a project called {name}.") from None
+    return project_id
 
 
 def find_project(conn, principal_id, tenant_id, project_name, via_mcp=False):

@@ -146,6 +146,21 @@ def tenant_projects(tenant_id: int, user=Depends(signed_in), conn=Depends(databa
     return projects.list_projects(conn, user.principal_id, tenant_id)
 
 
+class NewProject(BaseModel):
+    project_name: str
+    project_description: str | None = None
+    operational_schemas: list[dict] = []
+    dimensional_schemas: list[dict] = []
+
+
+@app.post("/api/tenants/{tenant_id}/projects", status_code=201)
+def create_project(tenant_id: int, body: NewProject, user=Depends(signed_in), conn=Depends(database)):
+    """A new project at version 1, saved directly (no draft: it has no version yet)."""
+    return {"project_id": projects.create_project(conn, user.principal_id, tenant_id, body.project_name,
+                                                  body.project_description, body.operational_schemas,
+                                                  body.dimensional_schemas)}
+
+
 @app.get("/api/tenants/{tenant_id}/lock")
 def get_lock(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return {"lock": tenant_lock.current_lock(conn, user.principal_id, tenant_id)}
