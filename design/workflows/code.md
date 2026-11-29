@@ -41,7 +41,9 @@ mapping, and a test checks that each field's text shows up in it:
   comment at its top;
 - the column list in load order, each with its type as a comment and its mapping line in brackets, and
   `SourceSystemID` last;
-- the FROM and JOINs from the mapping's sample query, and the row filter in brackets in the WHERE;
+- the FROM and JOINs from the mapping's sample query, and the row filter in brackets in the WHERE; for a Gold entity
+  with several driving sources, the query has a `UNION ALL SELECT *` branch for each next one, and the AI writes the
+  same column list in place of each `*` ([mapping.md](mapping.md));
 - the batch filter on the driving table: the entity's driving source (`is_driving_source`) on the mapping's table
   list, or else the first table after FROM;
 - an attribute with no mapping line, already written as the placeholder below;

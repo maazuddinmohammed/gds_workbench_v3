@@ -52,6 +52,13 @@ uses is folded into it, and one several entities use is a dimension of its own; 
 driving source of the Gold entity of its main entity, not a Gold entity of its own; every Silver link of a source
 becomes a Gold link, from a dimension to a dimension too.
 
+**Fact or dimension** (Nov 29 afternoon, Maaz's go-ahead; general wording, not GRDM's habits): decided from the
+Grain, what one row records, not from the Silver type or from the row having its own ID, a status or a history. A
+fact records something that happened, or something that holds between things for a time (a subscription, a stock of
+a product, an assignment, a limit), and stays a fact when other facts refer to it. A dimension describes a thing
+reports are filtered or grouped by: a person, an organization, a place, a product, a code, or a setup item such as a
+form or a question. When unsure: a report counts or sums a fact, and slices by a dimension.
+
 **Later areas and reruns.** The AI links to the shared dimensions, extends existing ones under their saved names, and
 saves only what changes.
 

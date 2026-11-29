@@ -69,7 +69,7 @@ over the defaults below.
    Every column with a `foreign_key` in `links_to` becomes a link attribute, so the model connects everything the
    tables connect.
 3. **Code columns.** A column holding codes from a short list (a type, status, category or state with few distinct
-   values, such as `holding_type`) and no code table in scope becomes a link to a code entity of type `reference`,
+   values, such as `customer_type`) and no code table in scope becomes a link to a code entity of type `reference`,
    built from that column's distinct values, with the code as its natural key. Columns of other tables holding the
    same codes link to the same code entity.
 4. **Keep the columns.** Keep every business column of the tables an entity is built from, also when the profile
