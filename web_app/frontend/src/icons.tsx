@@ -13,6 +13,7 @@ const paths = {
   unlock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3" /></>,
   left: <path d="m15 6-6 6 6 6" />,
   right: <path d="m9 6 6 6-6 6" />,
+  search: <><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></>,
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {
