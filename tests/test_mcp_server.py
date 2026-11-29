@@ -327,8 +327,10 @@ def test_a_pull_and_a_push_go_through_the_local_storage_folder(mcp, monkeypatch,
     push(again["upload_link"], "".join(json.dumps(line) + "\n" for line in scope) + "\n" + json.dumps(SILVER) + "\n")
     is_error, loaded = result(mcp.call("load_upload_into_change_set", change_set | {"upload_number": again["upload_number"]}))
     assert not is_error, loaded
+    assert list(loaded["counts"]) == ["project_input_scope"]  # only the parts something happens to
     assert loaded["counts"]["project_input_scope"]["changed"] == 1
 
     is_error, checked = result(mcp.call("validate_change_set", change_set))
+    assert checked["upload_number"] == again["upload_number"]
     assert "SCOPE-001" in [p["rule_id"] for p in checked["problems"]]  # the Silver table, after a blank line
     assert {(p["file"], p["line"]) for p in checked["problems"]} == {("scope.jsonl", len(scope) + 2)}
