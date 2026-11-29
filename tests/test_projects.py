@@ -6,9 +6,9 @@ Eve is a Viewer in ERP, Gus a Viewer in GDS only.
 
 import pytest
 
-from core.problems import NotFound
+from core.problems import NotFound, Refused
 from tests_helpers import apply_scope_draft, check_scope_draft, make_scope_draft
-from core.projects import current_scope, list_projects, table_columns
+from core.projects import create_project, current_scope, get_project_detail, list_projects, table_columns
 
 
 def test_projects_of_a_tenant_by_name_without_switched_off_ones(demo):
@@ -98,3 +98,42 @@ def test_a_scope_table_carries_its_batch_column_and_column_count_and_its_columns
     columns = table_columns(d.conn, d.ben, d.sales, "SAP", "vbak")
     assert [(c["attribute_name"], c["attribute_ordinal_position"]) for c in columns][:3] == [("VBELN", 1), ("AUART", 2), ("ERDAT", 3)]
     assert len(columns) == 6 and "WAERK" not in [c["attribute_name"] for c in columns]
+
+
+# --- Creating a project: saved directly, at version 1 ----------------------------------------------------------------
+
+
+def test_a_developer_with_the_lock_creates_a_project_with_its_schemas(demo):
+    demo.lock(demo.contoso, demo.ben)
+    project_id = create_project(demo.conn, demo.ben, demo.contoso, " Billing ", "Invoices and payments.",
+                                [{"schema_name": "silver_billing", "description": None}], [{"schema_name": "gold_billing"}])
+    project = get_project_detail(demo.conn, demo.ben, project_id)
+    assert (project["project_name"], project["project_description"], project["project_version"]) == (
+        "Billing", "Invoices and payments.", 1)
+    assert project["project_config"]["operational_schemas"] == [{"schema_name": "silver_billing", "description": None}]
+    assert "Billing" in [p.project_name for p in list_projects(demo.conn, demo.ben, demo.contoso)]
+
+
+def test_creating_a_project_needs_the_lock_and_a_developer(demo):
+    with pytest.raises(Refused) as no_lock:
+        create_project(demo.conn, demo.ben, demo.contoso, "Billing")
+    assert no_lock.value.rule_id == "ACCESS-003"
+    with pytest.raises(Refused) as viewer:
+        create_project(demo.conn, demo.asha, demo.contoso, "Billing")
+    assert viewer.value.rule_id == "ACCESS-002"
+
+
+def test_a_locked_catalog_does_not_stop_a_new_project(demo):
+    demo.lock(demo.contoso, demo.ben)
+    demo.conn.execute("UPDATE core.tenant SET is_metadata_locked = TRUE WHERE tenant_id = %s", (demo.contoso,))
+    assert create_project(demo.conn, demo.ben, demo.contoso, "Billing") > 0
+
+
+def test_a_name_the_tenant_has_or_a_silver_and_gold_schema_alike_is_refused_and_nothing_is_saved(demo):
+    demo.lock(demo.contoso, demo.ben)
+    with pytest.raises(ValueError, match="already has a project called retail"):
+        create_project(demo.conn, demo.ben, demo.contoso, "retail")
+    with pytest.raises(Refused) as same:
+        create_project(demo.conn, demo.ben, demo.contoso, "Billing", None, [{"schema_name": "billing"}], [{"schema_name": "Billing"}])
+    assert same.value.rule_id == "PROJECT-001"
+    assert [p.project_name for p in list_projects(demo.conn, demo.ben, demo.contoso)] == ["Retail"]

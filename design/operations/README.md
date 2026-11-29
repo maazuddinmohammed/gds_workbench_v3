@@ -77,7 +77,7 @@ One `core/` function behind each line. A dash means that door does not have it. 
 | 1.1 | Who am I, my tenants, what I may do | `GET /api/session` (built as `/api/me`) | `list_tenants` ✓ |
 | 1.2 | Home tiles: systems, projects, drafts, the Run going | `GET /api/tenants/{tenant_id}/summary` | - |
 | 1.3 | List projects | `GET /api/tenants/{tenant_id}/projects` ✓ | `list_projects` ✓ |
-| 1.4 | Create a project | `POST /api/tenants/{tenant_id}/projects` | - |
+| 1.4 | Create a project (saved directly, at version 1) | `POST /api/tenants/{tenant_id}/projects` ✓ | - (web only) |
 | 1.5 | One project: version, lock, settings, counts | `GET /api/projects/{project_id}` ✓ | `get_project_detail` ✓ |
 | 1.6 | Who holds the lock | `GET /api/tenants/{tenant_id}/lock` ✓ | `check_tenant_lock` ✓ |
 | 1.7 | Take or renew the lock | `POST /api/tenants/{tenant_id}/lock` ✓ | `acquire_tenant_lock` ✓ |
