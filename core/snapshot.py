@@ -27,7 +27,7 @@ from fnmatch import fnmatch
 
 from psycopg.rows import dict_row
 
-from core import blocks, change_sets
+from core import blocks, change_sets, prompts, runs
 from core.access import CHANGE, READ
 from core.parts import PARTS, TABLE_FIELDS
 from core.problems import NotFound, Refused
@@ -149,6 +149,38 @@ def _overviews(lines, cur, project_id):
     return files
 
 
+PROMPT = """# {title}
+
+The prompt the web app's Run uses for this step, so that you follow the same conventions here. A Run saves its
+answer through tools or a fixed answer shape; here you write the same rows as lines in this folder's files. Its
+inputs (such as `{{{{ tables }}}}`) are what this folder's files hold.
+
+Context this step reads (a file that is not there has none yet): {notes}
+
+## System
+
+{system_prompt}
+
+## Instruction
+
+{instruction_prompt}
+"""
+
+
+def _prompts(lines, cur, project_id):
+    """`prompts/<step>.md`: each step's prompt as its web Run takes it (the tenant's default, else the global one),
+    naming the context files it reads, so the AI in VS Code works to the same conventions as the web app."""
+    cur.execute("SELECT tenant_id FROM project.project WHERE project_id = %s", (project_id,))
+    tenant_id = cur.fetchone()["tenant_id"]
+    files = {}
+    for workflow, step in runs.steps().items():
+        prompt = prompts.default_version(cur, tenant_id, workflow, step.mode)
+        if prompt:
+            notes = ", ".join(f"`context_records/{t}.jsonl`" for t in prompts.NOTE_TYPES[workflow])
+            files[f"prompts/{workflow}.md"] = PROMPT.format(title=step.title, notes=notes, **prompt)
+    return files
+
+
 # Each kind of file: the paths it has, the parts its lines hold, and how the pull writes its files
 # ({part: lines}, cursor, project -> {path: lines, or the text of a .rows file}). A file of one part has lines without
 # "part".
@@ -228,11 +260,12 @@ METADATA_FILES = [
 
 # Per kind: its files, its overviews, and what the README says to read first.
 KIND_FILES = {
-    "project": (FILES, _overviews,
+    "project": (FILES, lambda *found: _overviews(*found) | _prompts(*found),
                 "`context_records/agent.jsonl`, if there is one (what earlier sessions learned about this project: "
                 "to keep something new for the next session, add a context record there), `_overview.rows` (every "
                 "scope table, then every subject area), `_link-columns.rows` (every table's key columns) and "
-                "`silver/_entities.rows` and `gold/_entities.rows` (every entity)"),
+                "`silver/_entities.rows` and `gold/_entities.rows` (every entity). Before you work on a step, read "
+                "its `prompts/<step>.md`: how the step is done, the same prompt the web app's Run uses"),
     "metadata": (METADATA_FILES, _connections,
                  "`_connections.rows` (the systems and connections that hold your tables) and each connection "
                  "folder's `_tables.rows` (its tables)"),
