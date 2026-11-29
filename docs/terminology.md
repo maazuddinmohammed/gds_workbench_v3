@@ -172,9 +172,9 @@ If a new term comes up, add it here.
 | App Service | Azure App Service, where the MCP server runs. |
 | Key Vault | Azure Key Vault, where secrets live. |
 | Build | Running `scripts/build.py` to make the files in `dist/`. Done by hand, no GitHub Actions. |
-| `dist/` | Build output: `web.zip`, `mcp.zip`, `plugin.zip`, `bridge.vsix`. Not saved in git. |
-| Deploy | Maaz uploading a zip by hand: `web.zip` to the Databricks App, `mcp.zip` to App Service. |
-| `version.txt` | Git commit and build time inside each zip, shown on `/health`. |
+| `dist/` | Build output: the `web/` folder, `mcp.zip`, `plugin.zip`, `bridge.vsix`. Not saved in git. |
+| Deploy | Maaz uploading by hand: the `web/` folder to the Databricks App, `mcp.zip` to App Service (`docs/deploy.md`). |
+| `version.txt` | Git commit and build time inside each upload, shown on `/health` (web) and `/health/live` (MCP). |
 | Local database | A throwaway Postgres on the laptop or in Claude's cloud session, for development and tests only. |
 | Seed data | Data every install needs: reference lists and starter prompts (`database/seed/`). |
 | Demo data | Made-up tenants, users, catalog (three systems) and project for local testing only, all in `database/demo/`. Never goes to Azure. |

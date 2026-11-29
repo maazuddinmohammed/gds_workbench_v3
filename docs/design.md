@@ -107,13 +107,14 @@ The operations and the exact input and output of every MCP tool are in `design/o
 ## Building and deploying
 
 - No GitHub Actions and no automatic deploy. Claude has no access to the live apps.
-- `scripts/build.py` makes files in `dist/`: `web.zip` (web app + core) for the Databricks App, `mcp.zip`
-  (MCP server + core) for App Service, `plugin.zip` and `bridge.vsix` to share. Maaz uploads them by hand.
-- The Databricks App takes a folder, not a zip: upload the unzipped `web` folder to the workspace and point
-  the App at it, as in v2.
-- `core/` is a folder, not a deployment. The build copies it into both server zips. Rebuild both when it changes.
-- Each zip has a `version.txt` (git commit and build time), shown on `/health`. This replaces v2's manifests,
-  checksums and diagnostic SQL files.
+- `scripts/build.py` makes files in `dist/`: the `web/` folder (web app + core) for the Databricks App, `mcp.zip`
+  (MCP server + core) for App Service, `plugin.zip` and `bridge.vsix` to share. Maaz uploads them by hand, following
+  `docs/deploy.md`.
+- The Databricks App takes a folder, not a zip: upload the `web` folder to the workspace and point the App at it,
+  as in v2.
+- `core/` is a folder, not a deployment. The build copies it into both server uploads. Rebuild both when it changes.
+- Each upload has a `version.txt` (git commit and build time), shown on the web app's `/health` and the MCP server's
+  `/health/live`. This replaces v2's manifests, checksums and diagnostic SQL files.
 - `scripts/db_install.py` runs the install and seed scripts and the starter prompts against a database you name
   (Nov 29): host, port, database and login are variables at the top of the file, the password is asked for
   when it runs, and named files (or `prompts`) run only those.
