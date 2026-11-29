@@ -87,7 +87,7 @@ export function App() {
       })
       .catch(showError);
     api<{ lock: Lock | null }>("GET", `/api/tenants/${tenantId}/lock`).then((r) => setLock(r.lock)).catch(showError);
-  }, [tenantId]);
+  }, [tenantId, saved]); // after an Apply too, as it may rename a project
 
   useEffect(() => {
     if (projectId === null) return setProject(null);

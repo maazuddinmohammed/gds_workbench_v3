@@ -20,7 +20,12 @@ export const quiet = (text: string) => <span className="field-help">{text}</span
 /** Save records of one part as a draft and open it on the review page. */
 export function makeDraft(ctx: Ctx, part: string, records: Row[], title: string) {
   if (!records.length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
-  api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title, documents: { [part]: records } })
+  saveDraft(ctx, { [part]: records }, title);
+}
+
+/** A draft with records of several parts, which then opens on its review page. */
+export function saveDraft(ctx: Ctx, documents: Record<string, Row[]>, title: string) {
+  api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title, documents })
     .then((r) => ctx.go(`#/change-set/${r.change_set_id}`))
     .catch(ctx.showError);
 }

@@ -642,9 +642,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   project has one settings row, so the change set keeps the one record as an object (CHANGE-SET-009) and `core/`
   reads it as a list of one, like every part. PROJECT-001 and the schema and audit column checks of OPERATIONAL-004,
   OPERATIONAL-007, DIMENSIONAL-004 and DIMENSIONAL-007 also run when the settings change. The Settings page edits the
-  schemas, SCD types, naming instructions, sample settings and subject area size; Save makes the draft. Not yet: the
-  name and description (on `project.project`, which a change set has no section for), the audit columns and the
-  default AI settings.
+  schemas, SCD types, naming instructions, sample settings and subject area size. The name and description are the
+  part `project` (its own section, `project_document`, one record), so Save makes one draft of both parts; a name
+  another project of the tenant has is refused by the database (`ux_project_tenant_name`). Not yet: the audit columns
+  and the default AI settings.
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
