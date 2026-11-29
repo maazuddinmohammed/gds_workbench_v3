@@ -9,7 +9,7 @@ import type { Row } from "./Records";
 import { LayerSwitch } from "./Mapping";
 import { EditDialog, Facts, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, QuickButton, QuickView, QvFacts, Tabs } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, latest, newest, whyNoChange } from "./ui";
+import { Badge, brk, latest, newest, whyNoChange } from "./ui";
 
 const State = ({ stale }: { stale: boolean }) => <Badge kind={stale ? "stale" : "success"}>{stale ? "Stale" : "Current"}</Badge>;
 
@@ -88,11 +88,11 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
               return (
                 <tr key={k}>
                   <td>{schema}</td>
-                  <td><strong>{name}</strong></td>
+                  <td><strong>{brk(name)}</strong></td>
                   <td><span className="code-source-systems"><span className="chip-list">{mapsOf(k).map((x) => <span key={String(x.system_code)}>{String(x.system_code)}</span>)}</span></span></td>
                   <td><span className="code-mapping-count"><strong>{mapsOf(k).length}</strong><span>{mapsOf(k).length === 1 ? "mapping" : "mappings"}</span></span></td>
                   <td>{fs.length ? <span className="code-artifact-cell"><State stale={fs.some(stale)} /><small>{fs.length} {fs.length === 1 ? "file" : "files"} · {latest(fs)}</small></span> : <Badge kind="neutral">No file</Badge>}</td>
-                  <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}>{String(x[`${m}_file_name`])}</a>)
+                  <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}>{brk(x[`${m}_file_name`])}</a>)
                     : <span className="unavailable-action">Not written yet</span>}</td>
                   <td>
                     {fs[0] && <QuickButton open={quick === fileKey(m, fs[0])} label={String(fs[0][`${m}_file_name`])} onClick={() => setQuick(quick === fileKey(m, fs[0]) ? null : fileKey(m, fs[0]))} />}
@@ -109,7 +109,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
                   head={<><th>File</th><th>Source systems</th><th>State</th><th>Written</th><th>Size</th><th>Actions</th></>}>
             {files.map((x) => (
               <tr key={fileKey(m, x)}>
-                <td><a className="text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}><strong>{String(x[`${m}_file_name`])}</strong></a></td>
+                <td><a className="text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}><strong>{brk(x[`${m}_file_name`])}</strong></a></td>
                 <td>{systemsOf(x).join(", ")}</td>
                 <td><State stale={stale(x)} /></td>
                 <td>{latest([x])}</td>

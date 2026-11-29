@@ -7,7 +7,7 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import type { CatalogTable, ScopeRecord, ScopeTable, TablePage } from "./api";
 import { addRecords, editRecords, keyOfTable, rowKey } from "./scopeChanges";
-import { DraftBanner, RefreshButton, useWaitingDraft, whyNoChange } from "./ui";
+import { brk, DraftBanner, RefreshButton, useWaitingDraft, whyNoChange } from "./ui";
 
 export function ScopePage({ ctx }: { ctx: Ctx }) {
   const [scope, setScope] = useState<ScopeTable[]>([]);
@@ -100,7 +100,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
                     <td><strong>{t.system_code}</strong></td>
                     <td>{t.object_schema}</td>
                     <td>
-                      <span className="scope-object-name"><strong>{t.object_name}</strong></span>
+                      <span className="scope-object-name"><strong>{brk(t.object_name)}</strong></span>
                       {!t.table_is_active && <span className="atlas-chip is-muted">Switched off in the catalog</span>}
                     </td>
                     <td><span className="zone-badge">{t.zone_code}</span></td>
@@ -243,7 +243,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
                     <td>{t.system_code}</td>
                     <td>{t.connection_code}</td>
                     <td>{t.object_schema}</td>
-                    <th scope="row">{t.object_name}{already && <span className="atlas-chip is-muted">In scope</span>}</th>
+                    <th scope="row">{brk(t.object_name)}{already && <span className="atlas-chip is-muted">In scope</span>}</th>
                     <td>{t.source_tenant_name}</td>
                   </tr>
                 );

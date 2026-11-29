@@ -24,6 +24,16 @@ export function whyNoChange(ctx: Ctx) {
 
 export const num = (n: number) => n.toLocaleString("en-US");
 
+/** A long name in a table may go onto two lines, split at the underscore or dot nearest its middle, never inside a
+ * word; a short name stays on one line (Nov 29, Maaz). */
+export function brk(name: unknown) {
+  const s = String(name);
+  const cuts = [...s.matchAll(/[_.]/g)].map((m) => m.index + 1);
+  if (s.length <= 24 || !cuts.length) return s;
+  const at = cuts.reduce((a, b) => (Math.abs(b - s.length / 2) < Math.abs(a - s.length / 2) ? b : a));
+  return <>{s.slice(0, at)}<wbr />{s.slice(at)}</>;
+}
+
 /** The newest last change among records read with their times (ISO text, so they sort), or "". */
 export const newest = (rows: { updated_time?: unknown }[]) => rows.map((r) => String(r.updated_time ?? "")).sort().at(-1) ?? "";
 /** The same, written as a time, or "—". */

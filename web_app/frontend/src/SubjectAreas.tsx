@@ -14,7 +14,7 @@ import {
   lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { latest, whyNoChange } from "./ui";
+import { brk, latest, whyNoChange } from "./ui";
 
 const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
 const Built = ({ built }: { built: boolean }) => (
@@ -114,7 +114,7 @@ export function SubjectAreasView({ ctx, detail, version, bar }: ViewProps) {
           <Ledger cols={6} empty="Every scope table is in an area." head={<><th>System</th><th>Schema</th><th>Table</th><th>Zone</th><th>Columns</th><th>Actions</th></>}>
             {unassigned.map((t) => (
               <tr key={tableKey(t)}>
-                <td><strong>{t.system_code}</strong></td><td>{t.object_schema}</td><td><strong>{t.object_name}</strong></td>
+                <td><strong>{t.system_code}</strong></td><td>{t.object_schema}</td><td><strong>{brk(t.object_name)}</strong></td>
                 <td><span className="zone-badge">{t.zone_code}</span></td><td>{t.column_count}</td>
                 <td><button className="text-action" type="button" disabled={!!why} title={why} onClick={() => setPlacing(t)}>Put in an area</button></td>
               </tr>
@@ -171,7 +171,7 @@ function AreaPage({ ctx, area: a, data }: { ctx: Ctx; area: Row; data: ReturnTyp
             const s = scope.get(tableKey(t));
             return (
               <tr key={tableKey(t)}>
-                <td><strong>{s?.system_code}</strong></td><td>{String(t.object_schema)}</td><td><strong>{String(t.object_name)}</strong></td>
+                <td><strong>{s?.system_code}</strong></td><td>{String(t.object_schema)}</td><td><strong>{brk(t.object_name)}</strong></td>
                 <td><span className="zone-badge">{s?.zone_code}</span></td><td>{s?.column_count}</td>
                 <td><span className="atlas-chip">In the area</span></td><td>{String(grain.get(tableKey(t)) ?? "—")}</td>
               </tr>

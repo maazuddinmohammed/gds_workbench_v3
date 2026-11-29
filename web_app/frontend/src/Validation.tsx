@@ -12,7 +12,7 @@ import {
   QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { Bar, ViewProps } from "./StepPage";
-import { Badge, newest, whyNoChange } from "./ui";
+import { Badge, brk, newest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -90,7 +90,7 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
             <tr key={groupKey(m, g)}>
               <td className="validation-selection-column"><Check on={picked.has(groupKey(m, g))} onChange={() => setPicked(toggled(picked, groupKey(m, g)))} /></td>
               <td>{String(g.system_code)}</td>
-              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(groupKey(m, g))}`}><strong>{String(g[`${m}_entity_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(groupKey(m, g))}`}><strong>{brk(g[`${m}_entity_name`])}</strong></a></td>
               <td className="validation-description-column">{String(g[`${m}_validation_group_description`] ?? "")}</td>
               <td>{checksOf(g).length}</td>
               <td>{stale(g) ? <Badge kind="stale">Stale</Badge> : <Badge kind="success">Current</Badge>}</td>
@@ -140,7 +140,7 @@ function GroupPage({ ctx, m, setLayer, group: g, checks, bar }: { ctx: Ctx; m: M
                 head={<><th>Check</th><th>What it tests</th><th>Category</th><th>Severity</th><th>Passes when</th><th>Status</th><th>Lock</th><th>Actions</th></>}>
           {checks.map((c) => (
             <tr key={checkKey(m, c)}>
-              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(checkKey(m, c))}`}><strong>{String(c[`${m}_validation_check_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(checkKey(m, c))}`}><strong>{brk(c[`${m}_validation_check_name`])}</strong></a></td>
               <td className="validation-description-column">{String(c[`${m}_validation_check_description`] ?? "")}</td>
               <td>{words(c.validation_category_code)}</td>
               <td><Sev c={c} /></td>

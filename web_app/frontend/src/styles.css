@@ -3,3 +3,11 @@
 main a { cursor: pointer; }
 .project-workspace, .workspace { display: flex; flex-direction: column; gap: 14px; }
 .muted { color: var(--muted); }
+/* Tables (Nov 29, Maaz): each column is as wide as its content needs and nothing runs into the next column. Codes
+   never break; a long name may split once at an underscore (`brk` in ui.tsx); text with spaces wraps; a table still
+   too wide for the page scrolls sideways. */
+:is(.table-scroll, .ledger-grid) > table > * > tr > :is(th, td) { max-width: none; }
+:is(.table-scroll, .ledger-grid) > table > tbody > tr > td { white-space: normal; overflow-wrap: break-word; }
+.workflow-table-scroll.ledger-grid > table > * > tr > :is(th, td) { width: auto; }
+.scope-ledger .scope-object-name strong { max-width: none; overflow-wrap: break-word; }
+.atlas-changesets .projects-table-scroll :is(th, td):first-child { width: auto; }

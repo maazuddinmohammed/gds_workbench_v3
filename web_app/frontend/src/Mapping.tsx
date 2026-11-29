@@ -13,7 +13,7 @@ import {
   QuickView, QvDef, QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { latest, whyNoChange } from "./ui";
+import { brk, latest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -128,7 +128,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
               <td>{String(x.system_code)}</td>
               <td>{order.get(ent(m, x)) === 1e9 ? "—" : order.get(ent(m, x))}</td>
               <td>{String(x[`${m}_entity_schema_name`])}</td>
-              <td><a className="text-action" href={`#/step/mapping/${encodeURIComponent(mapKey(m, x))}`}><strong>{String(x[`${m}_entity_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/mapping/${encodeURIComponent(mapKey(m, x))}`}><strong>{brk(x[`${m}_entity_name`])}</strong></a></td>
               <td>{linesOf(x).length}</td>
               <td>{onOff(x.is_active)}</td>
               <td>{lockWord(x.is_locked)}</td>
@@ -202,7 +202,7 @@ function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes }: Props
                   <thead><tr><th>Alias</th><th>Table</th><th>Role</th></tr></thead>
                   <tbody>
                     {tables.map((t) => (
-                      <tr key={t.alias}><td>{t.alias}</td><td>{tableName(t)}<small className="atlas-map-where">{where(t)}</small></td><td>{t.role.replace(/^./, (c) => c.toUpperCase())}</td></tr>
+                      <tr key={t.alias}><td>{t.alias}</td><td>{brk(tableName(t))}<small className="atlas-map-where">{where(t)}</small></td><td>{t.role.replace(/^./, (c) => c.toUpperCase())}</td></tr>
                     ))}
                   </tbody>
                 </table>
