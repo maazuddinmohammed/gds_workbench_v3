@@ -320,22 +320,13 @@ def next_upload(conn, principal_id, change_set_id, via_mcp=False, kind="project"
     return (row["upload_number"] or 0) + 1
 
 
-def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=False, kind="project"):
-    """Load an upload into the change set, all or nothing: every line becomes a record, replacing what it held.
-    Refused (CHANGE-SET-002, or 007 for a catalog) when the files were taken from an older version. A file that
-    cannot be read stops the load, and the error names the file and line."""
-    k, files = change_sets.KINDS[kind], KIND_FILES[kind][0]
-    row = _change_set(conn, change_set_id, k)
-    change_sets.check_access(conn, principal_id, k, row["tenant_id"], row["owner_id"], CHANGE, via_mcp)
-    if row["status"] not in ("receiving", "draft"):
-        raise Refused("CHANGE-SET-001", f"This change set is {row['status']}, so it takes no upload.")
-    documents = {}
+def read_upload(zip_bytes, kind="project"):
+    """An upload's records, part by part, and where each one is: (gds.json, {part: [records]}, {part: [(file,
+    line)]}). A file that cannot be read stops it, and the error names the file and line."""
+    files = KIND_FILES[kind][0]
+    documents, places = {}, {}
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
         meta = json.loads(z.read("gds.json"))
-        if meta.get(f"{kind}_version") != row["version"]:
-            raise Refused("CHANGE-SET-002" if kind == "project" else "CHANGE-SET-007",
-                          f"These files were taken at version {meta.get(f'{kind}_version')}, but the {k.word} is now at "
-                          f"{row['version']}. Pull again and redo the changes on top.")
         entities = {}  # entity folder -> the entity its files are about, for its .sql files
         for name in sorted(z.namelist(), key=lambda n: n.endswith(".sql")):  # the .sql files last
             if name.endswith(".sql"):
@@ -345,6 +336,7 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                     raise ValueError(f"{name}: a code file sits in an entity folder of silver/ or gold/, with its entity.jsonl")
                 documents.setdefault(f"{m}_code", []).append(
                     entities[folder] | {f"{m}_file_name": file, f"{m}_code_text": z.read(name).decode("utf-8")})
+                places.setdefault(f"{m}_code", []).append((name, None))
                 continue
             if not name.endswith(".jsonl"):
                 continue
@@ -374,6 +366,33 @@ def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=Fa
                 if values and all(v is None for v in values):
                     continue  # an empty line, written by the pull for the AI to fill in: it changes nothing
                 documents.setdefault(part, []).append(record)
+                places.setdefault(part, []).append((name, line_number))
+    return meta, documents, places
+
+
+def places(zip_bytes, kind="project"):
+    """Where each record of an upload is: {(part, its row key as a tuple of the key fields): (file, line)}, so a
+    problem about a record can name its file and line."""
+    _, documents, at = read_upload(zip_bytes, kind)
+    return {(part, tuple(r.get(f) for f in change_sets.ALL_PARTS[part].key_fields)): place
+            for part, records in documents.items() for r, place in zip(records, at[part])}
+
+
+def load(conn, principal_id, change_set_id, upload_number, zip_bytes, via_mcp=False, kind="project"):
+    """Load an upload into the change set, all or nothing: every line becomes a record, replacing what it held.
+    Refused (CHANGE-SET-002, or 007 for a catalog) when the files were taken from an older version. A file that
+    cannot be read stops the load, and the error names the file and line."""
+    k = change_sets.KINDS[kind]
+    row = _change_set(conn, change_set_id, k)
+    change_sets.check_access(conn, principal_id, k, row["tenant_id"], row["owner_id"], CHANGE, via_mcp)
+    if row["status"] not in ("receiving", "draft"):
+        raise Refused("CHANGE-SET-001", f"This change set is {row['status']}, so it takes no upload.")
+    meta = json.loads(zipfile.ZipFile(io.BytesIO(zip_bytes)).read("gds.json"))
+    if meta.get(f"{kind}_version") != row["version"]:
+        raise Refused("CHANGE-SET-002" if kind == "project" else "CHANGE-SET-007",
+                      f"These files were taken at version {meta.get(f'{kind}_version')}, but the {k.word} is now at "
+                      f"{row['version']}. Pull again and redo the changes on top.")
+    _, documents, _ = read_upload(zip_bytes, kind)
     if documents:
         change_sets.well_formed(documents)
     with conn.transaction():

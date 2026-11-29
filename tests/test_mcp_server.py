@@ -311,13 +311,24 @@ def test_a_pull_and_a_push_go_through_the_local_storage_folder(mcp, monkeypatch,
         files = {name: z.read(name) for name in z.namelist()}
     assert json.loads(files["gds.json"])["project_version"] == pulled["project_version"]
 
-    is_error, started = result(mcp.call("start_change_set", sales | {"title": "Lock VBAK"}))
-    scope = [json.loads(line) for line in files["scope.jsonl"].decode().splitlines()]
-    files["scope.jsonl"] = "".join(json.dumps(line | {"is_locked": True}) + "\n" for line in scope).encode()
-    with zipfile.ZipFile(at(started["upload_link"]), "w") as z:
-        for name, data in files.items():
-            z.writestr(name, data)
-    is_error, loaded = result(mcp.call("load_upload_into_change_set", {
-        "kind": "project", "change_set_id": started["project_change_set_id"], "upload_number": 1}))
+    def push(link, scope_text):
+        with zipfile.ZipFile(at(link), "w") as z:
+            for name, data in (files | {"scope.jsonl": scope_text.encode()}).items():
+                z.writestr(name, data)
+
+    is_error, started = result(mcp.call("start_change_set", sales | {"title": "Lock VBAK, add a Silver table"}))
+    change_set = {"kind": "project", "change_set_id": started["project_change_set_id"]}
+    push(started["upload_link"], files["scope.jsonl"].decode() + "{not json\n")
+    is_error, text = result(mcp.call("load_upload_into_change_set", change_set | {"upload_number": 1}))
+    assert is_error and "scope.jsonl line 2 is not JSON" in text
+
+    is_error, again = result(mcp.call("start_change_set_upload", change_set))
+    scope = [json.loads(line) | {"is_locked": True} for line in files["scope.jsonl"].decode().splitlines()]
+    push(again["upload_link"], "".join(json.dumps(line) + "\n" for line in scope) + "\n" + json.dumps(SILVER) + "\n")
+    is_error, loaded = result(mcp.call("load_upload_into_change_set", change_set | {"upload_number": again["upload_number"]}))
     assert not is_error, loaded
     assert loaded["counts"]["project_input_scope"]["changed"] == 1
+
+    is_error, checked = result(mcp.call("validate_change_set", change_set))
+    assert "SCOPE-001" in [p["rule_id"] for p in checked["problems"]]  # the Silver table, after a blank line
+    assert {(p["file"], p["line"]) for p in checked["problems"]} == {("scope.jsonl", len(scope) + 2)}

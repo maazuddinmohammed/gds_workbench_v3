@@ -26,7 +26,7 @@ The full design page from the planning thread has more detail; this file is the 
 - **Push**: the files go to Azure storage through a short-lived upload link; then a signed-in tool call loads the
   upload into one change set, all or nothing, and returns every problem with its rule ID. A new upload replaces
   everything in that change set; there is never a second draft for the same push.
-- Storage path: `push` or `pull`, then tenant, project, date and id, for example
+- Storage path: `push` or `pull`, then tenant, project, date (for a push, the day its change set started) and id, for example
   `push/ACME/Sales/2026-11-21/<change set id>/upload-1.zip`. Old files are deleted automatically.
 - Local files use names and codes, never ids; SQL is a real `.sql` file. The AI edits the pulled files in place; the
   pull's zip stays on the laptop as the clean copy, for undo.
@@ -39,6 +39,12 @@ The full design page from the planning thread has more detail; this file is the 
 - **Locally a folder stands in for Azure storage** (Nov 29, Maaz, until the storage account is set up): the MCP
   server's `GDS_LOCAL_STORAGE_FOLDER` (`run_local.py` sets `.local_storage/`), and the links are `file://` addresses of
   the files in it. Production keeps Azure, so nothing changes for it.
+- **Problems name their file and line** (Nov 29): for a change set that came from a push, `validate_change_set` and
+  `apply_change_set` read the upload again with the code that loads it (`snapshot.read_upload`) and give each
+  problem the file and line of its record. A load that stops at a line the server cannot read says which, as the
+  tool's error.
+- **The plugin, the helper script, the Local Workbench and the extension** (Nov 29, Claude overnight, for Maaz to
+  check): `design/vscode/plugin.md`.
 - **Check runs on the server** (rules exist once, in `core/`). The laptop runs no rules for now; a local check can
   come later if real use asks for it.
 - The **Local Workbench** stays, lean: one HTML page that reads the project folder, the same with either bridge. It

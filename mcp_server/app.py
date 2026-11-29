@@ -25,7 +25,6 @@ import os
 import threading
 import urllib.parse
 import urllib.request
-from datetime import datetime
 from dataclasses import asdict
 from datetime import timezone
 from pathlib import Path
@@ -108,7 +107,8 @@ def signed_in(conn, ctx):
 
 
 def call_core(ctx, work):
-    """Open a connection, find the user, run `work(conn, user)`; refusals become tool errors naming the rule ID."""
+    """Open a connection, find the user, run `work(conn, user)`; refusals become tool errors naming the rule ID, and
+    a wrong input says what is wrong."""
     try:
         with open_database() as conn:
             return work(conn, signed_in(conn, ctx))
@@ -116,6 +116,8 @@ def call_core(ctx, work):
         raise ToolError("You are not signed in, or your user is switched off or unknown.") from None
     except (NotFound, Refused) as exc:
         raise ToolError(f"{exc.rule_id}: {exc.message}") from None
+    except ValueError as exc:  # a wrong input or file, such as a line of a push that is not JSON: say what and where
+        raise ToolError(str(exc)) from None
 
 
 # --- Addresses open without sign-in -------------------------------------------------------------------------------
@@ -318,8 +320,20 @@ def row_key(conn, kind, change_set_id, problem):
 
 
 def problems_answer(conn, kind, change_set_id, found):
-    return [{"rule_id": p.rule_id, "level": p.level, "message": p.message, "part": p.part, "record": p.record,
-             "row_key": row_key(conn, kind, change_set_id, p), "file": None, "line": None} for p in found]
+    """The problems with the names of their records, and for a pushed change set the file and line of each record in
+    the upload, so the AI and the Local Workbench go straight to it."""
+    upload_number = conn.execute(f"SELECT upload_number FROM application.{kind}_change_set WHERE {kind}_change_set_id = %s",
+                                 (change_set_id,)).fetchone()[0]
+    places = {}
+    if upload_number and any(p.part for p in found):
+        places = snapshot.places(storage.get(where(), push_name(conn, kind, change_set_id, upload_number)), kind)
+    answer = []
+    for p in found:
+        key = row_key(conn, kind, change_set_id, p)
+        file, line = places.get((p.part, tuple(key.values())), (None, None)) if key else (None, None)
+        answer.append({"rule_id": p.rule_id, "level": p.level, "message": p.message, "part": p.part,
+                       "record": p.record, "row_key": key, "file": file, "line": line})
+    return answer
 
 
 def change_set_summary(kind, summary):
@@ -452,19 +466,20 @@ def where():
 
 
 def folder_of(conn, kind, change_set_id):
-    """`<tenant>/<project>`, or `<tenant>/_metadata`: where a change set's pushes sit in storage."""
+    """`<tenant>/<project>/<day>`, or `<tenant>/_metadata/<day>`, the day the change set started: where its pushes
+    sit in storage."""
     if kind == "metadata":
-        return conn.execute("""SELECT t.tenant_code || '/_metadata' FROM application.metadata_change_set AS cs
-                                 JOIN core.tenant AS t USING (tenant_id) WHERE cs.metadata_change_set_id = %s""",
-                            (change_set_id,)).fetchone()[0]
-    return conn.execute("""SELECT t.tenant_code || '/' || p.project_name FROM application.project_change_set AS cs
-                             JOIN project.project AS p USING (project_id) JOIN core.tenant AS t ON t.tenant_id = p.tenant_id
+        return conn.execute("""SELECT t.tenant_code || '/_metadata/' || to_char(cs.created_time, 'YYYY-MM-DD')
+                                 FROM application.metadata_change_set AS cs JOIN core.tenant AS t USING (tenant_id)
+                                WHERE cs.metadata_change_set_id = %s""", (change_set_id,)).fetchone()[0]
+    return conn.execute("""SELECT t.tenant_code || '/' || p.project_name || '/' || to_char(cs.created_time, 'YYYY-MM-DD')
+                             FROM application.project_change_set AS cs JOIN project.project AS p USING (project_id)
+                             JOIN core.tenant AS t ON t.tenant_id = p.tenant_id
                             WHERE cs.project_change_set_id = %s""", (change_set_id,)).fetchone()[0]
 
 
 def push_name(conn, kind, change_set_id, upload_number):
-    return (f"push/{folder_of(conn, kind, change_set_id)}/{datetime.now().strftime('%Y-%m-%d')}/{change_set_id}/"
-            f"upload-{upload_number}.zip")
+    return f"push/{folder_of(conn, kind, change_set_id)}/{change_set_id}/upload-{upload_number}.zip"
 
 
 @server.tool()

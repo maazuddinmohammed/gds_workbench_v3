@@ -1,0 +1,110 @@
+# The Atlas plugin and the Bridge
+
+How a person works on a project from VS Code: the plugin gives the AI its skills and the MCP connection, the helper
+script and the extension move the files, and the Local Workbench shows them. The snapshot folder itself is in
+[bridge.md](bridge.md).
+
+## Flow
+
+```mermaid
+flowchart LR
+    subgraph LAPTOP["Laptop: the working folder"]
+        AI["AI in VS Code<br/>(Copilot, Claude Code)<br/>skills of the plugin"]
+        EXT["Atlas Bridge extension<br/>Pull, Push, Open Local Workbench"]
+        HELPER["helper script atlas.py<br/>pull, push, view"]
+        FOLDER["snapshot folder<br/>ACME-Sales/"]
+        LW["Local Workbench<br/>view only"]
+    end
+    MCP["MCP server<br/>20 tools"]
+    STORE[("storage<br/>Azure, or a local folder")]
+    AI -- "tools" --> MCP
+    EXT -- "the same tools,<br/>signed in through VS Code" --> MCP
+    AI -- "runs" --> HELPER
+    EXT -- "runs" --> HELPER
+    HELPER -- "download, upload" --> STORE
+    MCP -- "snapshot in, upload out" --> STORE
+    HELPER --> FOLDER
+    FOLDER --> LW
+```
+
+## Decided (Nov 29, Claude, overnight; for Maaz to check)
+
+**Two ways to work, one path.** Hands-on: the person presses Pull and Push in the extension, edits files or asks the
+AI for one change at a time, and looks at the Local Workbench. Autonomous: the person gives the AI an outcome, and it
+pulls, works, pushes and fixes problems until the check is clean, then stops for the yes to apply. Both use the same
+MCP tools, the same helper script and the same files, so a person can switch between them in the middle of a task.
+
+**The plugin** is one folder, `plugin/`, read by GitHub Copilot in VS Code (first target) and Claude Code (second).
+It uses the Claude Code layout, which VS Code also reads, so there is one manifest and nothing written twice.
+
+```text
+plugin/
+├── .claude-plugin/plugin.json   name, version, description
+├── .mcp.json                    the MCP server's address ("atlas")
+├── README.md                    setup and use, for people
+├── skills/
+│   ├── atlas/SKILL.md           start here: what holds always, the pull, push and apply loop
+│   ├── atlas-steps/SKILL.md     doing a project step in the files, enrichment to validation
+│   └── atlas-metadata/SKILL.md  the tenant's catalog
+└── scripts/
+    ├── atlas.py                 the helper script
+    └── workbench.html           the Local Workbench page
+```
+
+- **Three skills.** Each says when to use it, what to read, the steps, when it is done and when to ask the person.
+  What holds always is written once, in `atlas`. The file shapes are in the snapshot's README and never repeated in
+  a skill.
+- **One source for how a step is done.** A project snapshot carries the prompt each step's web Run uses,
+  `prompts/<step>.md` (the tenant's default, else the global one), with the context files the step reads named at
+  the top. The `atlas-steps` skill sends the AI there, so VS Code and the web app follow the same conventions, and a
+  tenant's own prompt changes both. The skills hold no modeling rules of their own.
+- **The MCP address** is the App Service's `/mcp` (v2's address, since v3 goes into v2's App Service). `scripts/build.py
+  plugin --mcp-url <url>` builds the zip for another server, such as the local one. VS Code signs in with Microsoft
+  by itself, as in v2.
+
+**The helper script**, `scripts/atlas.py`, is one Python file using only what comes with Python. It moves files and
+shows them; it has no rules and no sign-in.
+
+| Command | Does |
+|---|---|
+| `pull <link> <folder>` | Downloads the snapshot, replaces the folder with it, and keeps the zip as `snapshot.zip`, the clean copy. It only replaces an empty folder or an earlier snapshot folder (one with `gds.json`), so it never wipes a working folder by mistake |
+| `push <link> <folder>` | Packs `gds.json` and every `.jsonl` and `.sql` file, the files the server reads, and uploads them |
+| `view <folder>` | Serves the Local Workbench for the folder on this computer only (127.0.0.1) and opens it in the browser |
+
+A link is an Azure link, or locally a `file://` address in the folder that stands in for storage. The helper treats
+both the same way, so Azure slots in with no change.
+
+**The folder.** The AI and the extension pull into the working folder, as `<tenant>-<project>/`, or
+`<tenant>-metadata/` for a tenant's catalog. `problems.json` is the last answer of `validate_change_set`, saved by
+the AI or the extension, and it names the change set the folder pushes into: the next push loads into the same
+change set with `start_change_set_upload`, until that change set is applied or rejected.
+
+**Problems name their file and line.** For a change set that came from a push, `validate_change_set` and
+`apply_change_set` fill in each problem's `file` and `line`, worked out from the upload by the same code that loads
+it.
+
+**The Local Workbench**, `scripts/workbench.html`, is one page with no packages. It lists the folder's files, marks
+the ones changed since the pull (against `snapshot.zip`), shows a `.rows` or `.jsonl` file as a table and a `.sql` or
+`.md` file as text, and lists the problems from `problems.json`, each linked to its file and line and to the same line
+in VS Code. It shows the files as they are on disk; Refresh reads them again. It never changes a file.
+
+**The Atlas Bridge extension**, `bridge/`, is plain JavaScript with no packages and no build step. It signs in through
+VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP tools as the AI.
+
+| Command | Does |
+|---|---|
+| Atlas: Pull | Pick a tenant and a project (or the tenant's metadata), then `create_snapshot` and the helper's `pull` |
+| Atlas: Push | `start_change_set` (or `start_change_set_upload` into the folder's change set), the helper's `push`, `load_upload_into_change_set`, then `validate_change_set`, saved as `problems.json`; it says how many records change and how many problems there are |
+| Atlas: Open Local Workbench | The helper's `view` for the folder |
+
+- Check is part of Push: the check runs on the server, so it needs the upload, and a separate Check would do the same
+  work (this replaces the three buttons of Nov 21).
+- When Push is refused because the person does not hold the tenant lock, it asks before taking it. It never
+  overrides someone else's lock.
+- Apply stays in the web app's review page, or in chat after the person says yes, as before.
+
+## Decided when we build it
+
+- Claude Code on Azure: Microsoft sign-in needs a client ID registered for Claude Code (Entra has no dynamic
+  registration). Locally the MCP server needs no sign-in, so Claude Code works there now.
+- Copilot asks before each terminal command; the README says how a person can allow `atlas.py` once.
