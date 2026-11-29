@@ -18,6 +18,8 @@ const TYPES = ["source_information", "enrichment_requirement", "analysis_require
   "mapping_requirement", "code_requirement", "validation_requirement", "agent"];
 const words = (code: unknown) => String(code ?? "").replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const WHOLE = "Whole project";
+// A context type shows as a tag, so the types stand out (Nov 29, Maaz).
+const TypeTag = ({ code }: { code: unknown }) => <span className="subject-area-tag">{words(code)}</span>;
 
 export function ContextPage({ ctx, group }: { ctx: Ctx; group?: string }) {
   const [seen, setSeen] = useState(0);
@@ -82,7 +84,7 @@ function ContextGroups({ ctx, groups, notesOf, systems, onRefresh }: {
             <tr key={name}>
               {firstOfType && (
                 <td className="context-type-cell" rowSpan={list.filter((y) => y.context_type_code === x.context_type_code).length}>
-                  <strong>{words(x.context_type_code)}</strong>
+                  <TypeTag code={x.context_type_code} />
                 </td>
               )}
               <td><a className="text-action" href={`#/context/${encodeURIComponent(name)}`}><strong>{name}</strong></a></td>
@@ -135,7 +137,7 @@ function ContextGroup({ ctx, group: g, notes, systems }: { ctx: Ctx; group: Row;
             <div className="workspace-record-heading">
               <a className="text-action" href="#/context">← Context groups</a>
               <h1>{name}</h1>
-              <p>{words(g.context_type_code)} · {String(g.system_code ?? WHOLE)} · {onOff(g.is_active)}</p>
+              <p><TypeTag code={g.context_type_code} /> {String(g.system_code ?? WHOLE)} · {onOff(g.is_active)}</p>
             </div>
           </div>
           <div className="workflow-command-actions">
