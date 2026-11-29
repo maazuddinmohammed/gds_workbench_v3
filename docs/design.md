@@ -629,6 +629,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   `updated_time`). A code file or validation group is Stale when its entity's mapping changed after it.
   **Add mapping** starts a new mapping by hand: the entity, the source system, then the editor with the model's
   sources as its tables.
+- **A mapping line's Source attributes** (Nov 29, Maaz: "same as prototype") are the model's attribute sources that
+  come from the mapping's own tables, shown by the table's alias (`kata.entity_id`); nothing new is stored. Each line
+  has Edit, which opens the mapping editor. The prototype's Default record waits for Maaz's choice: a new stored
+  field, or the default kept in the transformation logic as today.
 - **The pages for features not built yet are the prototype's, read only** (Nov 29): Settings (on the ribbon) shows
   the project's settings, Metadata shows the tenant's catalog as sheets (`core/metadata.py`), and Tenant Access
   (Tenant Admins only, `access.list_members`) shows the people, the catalog lock and the project locks. Saving them
