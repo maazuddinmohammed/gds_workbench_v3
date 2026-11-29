@@ -108,3 +108,17 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
 - Claude Code on Azure: Microsoft sign-in needs a client ID registered for Claude Code (Entra has no dynamic
   registration). Locally the MCP server needs no sign-in, so Claude Code works there now.
 - Copilot asks before each terminal command; the README says how a person can allow `atlas.py` once.
+
+## Built (Nov 29, overnight)
+
+- `plugin/` (skills, `.mcp.json`, `scripts/atlas.py`, `scripts/workbench.html`, README) and `bridge/` (`package.json`,
+  `extension.js`). `uv run scripts/build.py plugin` and `uv run scripts/build.py bridge` write `dist/plugin.zip` and
+  `dist/bridge.vsix` (both take `--mcp-url`); the extension carries the plugin's `atlas.py`, `workbench.html` and MCP
+  address, so each exists once in the repo.
+- Tried on this Mac against a local MCP server: the helper's pull, push and view on GRDM project 1 (895 files, 179
+  problems each with its file and line, the Local Workbench in a browser); the skills' steps from pull to Apply on
+  ACME Sales; the extension's Pull, Push (a broken line, then a fixed push into the same change set) and Open Local
+  Workbench inside VS Code 1.148; `claude plugin validate`, and Claude Code loading the three skills and the MCP
+  server. VS Code 1.148's own code reads `.claude-plugin/plugin.json`, `skills/` and an `http` server in `.mcp.json`.
+- Not tried: Copilot itself using the plugin (it needs a person signed in to Copilot), a Claude Code model run (its
+  CLI was not signed in), and everything on Azure (sign-in from the extension, storage links).
