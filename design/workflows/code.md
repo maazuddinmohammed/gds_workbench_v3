@@ -57,6 +57,8 @@ mapping, and a test checks that each field's text shows up in it:
 - When there is no mapping line, or the AI cannot tell how to write a column, the column becomes a placeholder that
   a person cannot miss: `CAST(NULL AS <type>) AS <name> -- NOT MAPPED: <reason>`. A column the AI can write never
   gets one.
+- The starter's comments are notes for the AI, so the finished SQL leaves them out, except `-- NOT MAPPED`. It has a
+  comment only where the SQL is hard to follow without one (Nov 29, Maaz: "only include comments when needed").
 
 | Input | Format | What it holds | Why the AI needs it |
 |---|---|---|---|

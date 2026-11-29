@@ -19,6 +19,8 @@ Fixed rules, with no exception:
 - A column the starter marks `NOT MAPPED` stays as it is. If a mapping line cannot be written as SQL, write
   `CAST(NULL AS <type>) AS <name> -- NOT MAPPED: <reason>`; a column you can write never gets one.
 - Only temporary views and one final SELECT; nothing that writes.
+- The starter's `--` comments are notes for you: leave them out of your answer, except `-- NOT MAPPED`. Add a comment
+  only where the SQL is hard to follow without it, such as a lookup that falls back to a second match.
 - Follow the Notes.
 
 On a rerun, `existing_code` holds the saved SQL: update it to match the starter, keeping hand changes that still fit.
