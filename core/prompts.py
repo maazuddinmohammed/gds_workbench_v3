@@ -6,9 +6,9 @@ an input is an instruction. The user message is the version's `instruction_promp
 placeholder becomes that input inside a tag of the same name, then the person's extra instructions, if any.
 
 Saving a prompt writes a new version directly, not through a change set: prompts are app settings, not project data.
-The app changes only a tenant's own prompts (Nov 29, Maaz): a Developer or Tenant Admin copies a prompt into the
-tenant and saves versions of it (`CHANGE`, with the tenant lock); a Tenant Admin makes one the tenant's default for
-its step and kind of Run (`MANAGE_TENANT`). Global prompts come from the starter prompts.
+A Developer or Tenant Admin copies a prompt into the tenant and saves versions of it (`CHANGE`, with the tenant lock);
+a Tenant Admin makes one the tenant's default for its step and kind of Run (`MANAGE_TENANT`). A global prompt, for
+every tenant, is changed the same way by a Super Admin only (PROMPT-002, Nov 29, Maaz).
 """
 
 import re
@@ -186,14 +186,25 @@ def get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=False):
     return prompt
 
 
-def _own_prompt(cur, tenant_id, prompt_id):
-    """One of the tenant's own prompts, or NotFound: a global prompt is not changed from a tenant."""
-    cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode FROM application.prompt
-                    WHERE prompt_id = %s AND tenant_id = %s AND is_active""", (prompt_id, tenant_id))
+def _changeable_prompt(cur, principal_id, tenant_id, prompt_id):
+    """One of the tenant's own prompts, or a global one when a Super Admin changes it (PROMPT-002)."""
+    cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode, tenant_id
+                     FROM application.prompt
+                    WHERE prompt_id = %s AND (tenant_id = %s OR tenant_id IS NULL) AND is_active""", (prompt_id, tenant_id))
     prompt = cur.fetchone()
     if prompt is None:
-        raise NotFound("ACCESS-001", "This tenant has no such prompt of its own.")
+        raise NotFound("ACCESS-001", "Prompt not found.")
+    if prompt["tenant_id"] is None:
+        prompt_002(cur, principal_id)
     return prompt
+
+
+def prompt_002(cur, principal_id):
+    """PROMPT-002: a global prompt is changed by a Super Admin only."""
+    cur.execute("SELECT is_super_admin FROM security.principal WHERE principal_id = %s", (principal_id,))
+    if not cur.fetchone()["is_super_admin"]:
+        raise Refused("PROMPT-002", "A global prompt is for every tenant: only a Super Admin changes it. Copy it to "
+                                    "this tenant to change it here.")
 
 
 def _check_texts(workflow, system_prompt, instruction_prompt):
@@ -233,7 +244,7 @@ def save_version(conn, principal_id, tenant_id, prompt_id, system_prompt, instru
     Returns the new version's number."""
     require(conn, principal_id, tenant_id, CHANGE, via_mcp=via_mcp, outside_catalog=True)
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
-        prompt = _own_prompt(cur, tenant_id, prompt_id)
+        prompt = _changeable_prompt(cur, principal_id, tenant_id, prompt_id)
         _check_texts(prompt["project_workflow"], system_prompt, instruction_prompt)
         cur.execute("""INSERT INTO application.prompt_version (prompt_id, prompt_version_number, system_prompt,
                               instruction_prompt, created_by_principal_id)
@@ -245,15 +256,16 @@ def save_version(conn, principal_id, tenant_id, prompt_id, system_prompt, instru
 
 def set_default(conn, principal_id, tenant_id, prompt_id, is_default, via_mcp=False):
     """Make one of the tenant's own prompts its default for the step and kind of Run (the one before stops being
-    it), or stop it being the default, so the global default is used again."""
+    it), or stop it being the default, so the global default is used again. A Super Admin does the same for a
+    global prompt among the global ones (PROMPT-002)."""
     require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
     with conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
-        prompt = _own_prompt(cur, tenant_id, prompt_id)
+        prompt = _changeable_prompt(cur, principal_id, tenant_id, prompt_id)
         if is_default:
             cur.execute("""UPDATE application.prompt SET is_default = FALSE, updated_time = CURRENT_TIMESTAMP,
                                   updated_by = CURRENT_USER
-                            WHERE tenant_id = %s AND project_workflow = %s AND workflow_execution_mode = %s
-                              AND is_default""",
-                        (tenant_id, prompt["project_workflow"], prompt["workflow_execution_mode"]))
+                            WHERE tenant_id IS NOT DISTINCT FROM %s AND project_workflow = %s
+                              AND workflow_execution_mode = %s AND is_default""",
+                        (prompt["tenant_id"], prompt["project_workflow"], prompt["workflow_execution_mode"]))
         cur.execute("""UPDATE application.prompt SET is_default = %s, updated_time = CURRENT_TIMESTAMP,
                               updated_by = CURRENT_USER WHERE prompt_id = %s""", (is_default, prompt_id))

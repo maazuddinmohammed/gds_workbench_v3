@@ -648,9 +648,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   `projects.set_project_lock`, each saved at once; SQL access waits for the SQL tool (ACCESS-010), and adding or
   removing a person is left to the user load. Creating a project saves directly, because a new project has no version for
   a draft to build on. Developers and Tenant Admins save a new prompt version (`CHANGE`); only Tenant Admins set a
-  step's default prompt (`MANAGE_TENANT`). Built: only a tenant's own prompts change in the app; a global prompt is
-  copied into the tenant (version 1 = its latest text) to change it, so no tenant changes another's Runs. A global
-  prompt itself is changed by a Super Admin only (Nov 29, Maaz; PROMPT-002). The Settings page also edits the audit columns and the default AI
+  step's default prompt (`MANAGE_TENANT`). A tenant changes a global prompt by copying it into the tenant (version 1 =
+  its latest text), so no tenant changes another's Runs. A global prompt itself, its versions and which one is the
+  global default, is changed by a Super Admin only (Nov 29, Maaz; PROMPT-002). The Settings page also edits the audit columns and the default AI
   settings, in the same draft.
 - **Project settings save through a change set** (Nov 29, Maaz: "definitely draft", because the version moves
   whether the web app or VS Code changed them). They are the part `project_config`, the first part a draft saves. A

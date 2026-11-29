@@ -292,7 +292,8 @@ file, its rules approved, `core/`, its starter prompt, and its web, MCP and Brid
 5. The rest of the Bridge: the helper script, the Extension Bridge, 4d. (The project and metadata snapshots are
    built, Nov 29; their storage links are untried on Azure.)
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
-   (Developers and Tenant Admins); a Tenant Admin sets the default. Who edits global prompts is still open.
+   (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
+   sets the global default (PROMPT-002).
    Settings, name and description save through a change set (Nov 29, Maaz); the page edits all of them.
 7. A tool Run stopped part way (rate limit, max turns) can leave an entity with no attributes, and its draft then
    cannot be applied until a person takes those records out. Decide whether the draft should leave out such entities.
