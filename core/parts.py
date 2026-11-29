@@ -559,4 +559,79 @@ def _catalog_parts():
     ]
 
 
-METADATA_PARTS = {part.name: part for part in _catalog_parts()}
+def reference_by_name(table, field=None):
+    """The id of a reference row named by its name (the lists without a code), from `field`."""
+    return f"(SELECT {table}_id FROM reference.{table} WHERE {same(f'{table}_name', field or f'{table}_name')})"
+
+
+def group(kind):
+    """The id of one of the tenant's copy or member groups, named by its system and name."""
+    return f"""(SELECT g.{kind}_group_id FROM core.{kind}_group AS g WHERE g.tenant_id = %(tenant_id)s
+                 AND g.system_id = {system()} AND {same(f'g.{kind}_group_name', f'{kind}_group_name')})"""
+
+
+def _group_parts(kind, values):
+    """A copy or member group: the tenant's, named by its system and name."""
+    return Part(
+        f"{kind}_group", f"core.{kind}_group", f"{kind}_group_id",
+        key={"tenant_id": TENANT, "system_id": (("system_code",), system()),
+             f"{kind}_group_name": ((f"{kind}_group_name",), f"btrim(%({kind}_group_name)s)")},
+        values=values,
+        read=f"""SELECT g.{kind}_group_id AS id, s.system_code, g.{kind}_group_name, {', '.join(f'g.{v}' for v in values)}
+                   FROM core.{kind}_group AS g JOIN core.system AS s USING (system_id)
+                  WHERE g.tenant_id = %(tenant_id)s ORDER BY lower(s.system_code), lower(g.{kind}_group_name)""",
+    )
+
+
+COPY_VALUES = ("copy_source_record_limit", "copy_source_record_limit_attribute", "copy_source_initial_sql_script",
+               "copy_source_incremental_sql_script", "copy_source_file_name", "copy_source_file_pattern",
+               "copy_source_file_delimiter", "copy_source_order", "is_active")
+MEMBER_VALUES = ("member_name", "member_description", "member_attribute_name", "is_active")
+
+
+def _pipeline_parts():
+    return [
+        _group_parts("copy", ("copy_group_description", "is_member_group_required", "is_active")),
+        Part(
+            "copy", "core.copy", "copy_id",
+            key={"copy_group_id": (("system_code", "copy_group_name"), group("copy")),
+                 "ingestion_object_mapping_id": (table_fields("source_") + table_fields("target_"), LINEAGE)},
+            refs={"chunk_type_id": (("chunk_type_name",), reference_by_name("chunk_type")),
+                  "source_file_type_id": (("source_file_type_name",), reference_by_name("file_type", "source_file_type_name")),
+                  "source_data_operation_id": (("source_data_operation_name",),
+                                               reference_by_name("data_operation", "source_data_operation_name")),
+                  "target_data_operation_id": (("target_data_operation_name",),
+                                               reference_by_name("data_operation", "target_data_operation_name"))},
+            values=COPY_VALUES,
+            read=f"""SELECT x.copy_id AS id, s.system_code, g.copy_group_name, {lineage_read('src', 'source_')},
+                            {lineage_read('tgt', 'target_')}, ch.chunk_type_name, ft.file_type_name AS source_file_type_name,
+                            so.data_operation_name AS source_data_operation_name,
+                            tgo.data_operation_name AS target_data_operation_name, {', '.join(f'x.{v}' for v in COPY_VALUES)}
+                       FROM core.copy AS x JOIN core.copy_group AS g USING (copy_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id
+                       JOIN core.ingestion_object_mapping AS m USING (ingestion_object_mapping_id)
+                       {lineage_joins('src', 'm.source_object_id')} {lineage_joins('tgt', 'm.target_object_id')}
+                       LEFT JOIN reference.chunk_type AS ch ON ch.chunk_type_id = x.chunk_type_id
+                       LEFT JOIN reference.file_type AS ft ON ft.file_type_id = x.source_file_type_id
+                       JOIN reference.data_operation AS so ON so.data_operation_id = x.source_data_operation_id
+                       JOIN reference.data_operation AS tgo ON tgo.data_operation_id = x.target_data_operation_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.copy_group_name), x.copy_source_order""",
+        ),
+        _group_parts("member", ("member_group_description", "member_group_initial_load_date", "is_active")),
+        Part(
+            "member", "core.member", "member_id",
+            key={"member_group_id": (("system_code", "member_group_name"), group("member")),
+                 "member_code": (("member_code",), "btrim(%(member_code)s)")},
+            values=MEMBER_VALUES,
+            read=f"""SELECT x.member_id AS id, s.system_code, g.member_group_name, x.member_code,
+                            {', '.join(f'x.{v}' for v in MEMBER_VALUES)}
+                       FROM core.member AS x JOIN core.member_group AS g USING (member_group_id)
+                       JOIN core.system AS s ON s.system_id = g.system_id
+                      WHERE g.tenant_id = %(tenant_id)s
+                      ORDER BY lower(s.system_code), lower(g.member_group_name), lower(x.member_code)""",
+        ),
+    ]
+
+
+METADATA_PARTS = {part.name: part for part in _catalog_parts() + _pipeline_parts()}
