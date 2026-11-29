@@ -28,9 +28,10 @@ def snake(name):
 
 
 def file_name(model, e, systems):
-    m = model.m
-    base = snake(e[f"{m}_entity_name"])
-    return f"{base}_{systems[0].lower()}.sql" if len(systems) == 1 else f"{base}.sql"
+    """The suggested file name: the entity's name as it is, then the system when the file covers one (Nov 29, Maaz):
+    `AffiliateType_SNTL.sql`, or `AffiliateType.sql` for several."""
+    name = e[f"{model.m}_entity_name"]
+    return f"{name}_{systems[0].upper()}.sql" if len(systems) == 1 else f"{name}.sql"
 
 
 def picked_files(model):
