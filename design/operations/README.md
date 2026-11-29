@@ -127,8 +127,9 @@ One `core/` function behind each line. A dash means that door does not have it. 
 |---|---|---|
 | 5.1 | List prompts | `GET /api/tenants/{tenant_id}/prompts` ✓ |
 | 5.2 | One prompt with its versions | `GET /api/tenants/{tenant_id}/prompts/{prompt_id}` ✓ (under the tenant, so access is checked there) |
-| 5.3 | Save a new version | `POST /api/prompts/{prompt_id}/versions` |
-| 5.4 | Set the default | `PUT /api/prompts/{prompt_id}/default` |
+| 5.3 | Save a new version of a tenant's own prompt (`CHANGE`, PROMPT-001) | `POST /api/tenants/{tenant_id}/prompts/{prompt_id}/versions` ✓ |
+| 5.4 | Make a tenant's own prompt its default, or stop it being the default (`MANAGE_TENANT`) | `PUT /api/tenants/{tenant_id}/prompts/{prompt_id}/default` ✓ |
+| 5.5 | Copy a prompt into the tenant, at version 1 (`CHANGE`); a global prompt is changed this way | `POST /api/tenants/{tenant_id}/prompts/{prompt_id}/copy` ✓ |
 
 **6. Admin, and the rest**
 

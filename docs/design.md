@@ -640,7 +640,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
   the user load still adds the people). Creating a project saves directly, because a new project has no version for
   a draft to build on. Developers and Tenant Admins save a new prompt version (`CHANGE`); only Tenant Admins set a
-  step's default prompt (`MANAGE_TENANT`). The Settings page also edits the audit columns and the default AI
+  step's default prompt (`MANAGE_TENANT`). Built: only a tenant's own prompts change in the app; a global prompt is
+  copied into the tenant (version 1 = its latest text) to change it, so no tenant changes another's Runs. Who edits
+  the global prompts themselves is still open (today: the starter prompt files). The Settings page also edits the audit columns and the default AI
   settings, in the same draft.
 - **Project settings save through a change set** (Nov 29, Maaz: "definitely draft", because the version moves
   whether the web app or VS Code changed them). They are the part `project_config`, the first part a draft saves. A

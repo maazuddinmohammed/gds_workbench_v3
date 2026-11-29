@@ -297,8 +297,41 @@ def list_prompts(tenant_id: int, user=Depends(signed_in), conn=Depends(database)
 
 @app.get("/api/tenants/{tenant_id}/prompts/{prompt_id}")
 def get_prompt(tenant_id: int, prompt_id: int, user=Depends(signed_in), conn=Depends(database)):
-    """One prompt with its versions. (Saving a version and setting the default wait for Maaz's decision on who may.)"""
+    """One prompt with its versions."""
     return prompts.get_prompt(conn, user.principal_id, tenant_id, prompt_id)
+
+
+class PromptCopy(BaseModel):
+    prompt_name: str
+
+
+@app.post("/api/tenants/{tenant_id}/prompts/{prompt_id}/copy", status_code=201)
+def copy_prompt(tenant_id: int, prompt_id: int, body: PromptCopy, user=Depends(signed_in), conn=Depends(database)):
+    """A prompt of the tenant's own, starting from this one's latest text."""
+    return {"prompt_id": prompts.copy_prompt(conn, user.principal_id, tenant_id, prompt_id, body.prompt_name)}
+
+
+class PromptTexts(BaseModel):
+    system_prompt: str
+    instruction_prompt: str
+
+
+@app.post("/api/tenants/{tenant_id}/prompts/{prompt_id}/versions", status_code=201)
+def save_prompt_version(tenant_id: int, prompt_id: int, body: PromptTexts, user=Depends(signed_in),
+                        conn=Depends(database)):
+    return {"prompt_version_number": prompts.save_version(conn, user.principal_id, tenant_id, prompt_id,
+                                                          body.system_prompt, body.instruction_prompt)}
+
+
+class PromptDefault(BaseModel):
+    is_default: bool
+
+
+@app.put("/api/tenants/{tenant_id}/prompts/{prompt_id}/default")
+def set_prompt_default(tenant_id: int, prompt_id: int, body: PromptDefault, user=Depends(signed_in),
+                       conn=Depends(database)):
+    prompts.set_default(conn, user.principal_id, tenant_id, prompt_id, body.is_default)
+    return {"is_default": body.is_default}
 
 
 # --- Runs (design/overview/run.md) ---------------------------------------------------------------------------------

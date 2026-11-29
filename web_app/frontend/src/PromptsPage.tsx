@@ -1,10 +1,11 @@
-// The prompts a tenant's Runs use, by step, and one prompt's versions and text, as the prototype draws them. Read
-// only for now: who may save a version, and whether a tenant may change a global prompt, wait for Maaz's decision.
+// The prompts a tenant's Runs use, by step, and one prompt's versions and text, as the prototype draws them. A global
+// prompt is read here and copied into the tenant to change it; a tenant's own prompt is edited, and every save makes
+// a new version (Developers and Tenant Admins, with the lock). A Tenant Admin makes it the tenant's default.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
-import { Badge, DetailHeader, RefreshButton, when } from "./ui";
+import { Badge, RefreshButton, when, whyNoChange } from "./ui";
 
 type PromptRow = { prompt_id: number; prompt_name: string; project_workflow: string; workflow_execution_mode: string;
   is_default: boolean; is_global: boolean; latest_version: number };
@@ -33,7 +34,6 @@ export function PromptsPage({ ctx }: { ctx: Ctx }) {
       <header className="prompts-commandbar">
         <div><h1>Prompts</h1></div>
         <div className="prompts-command-actions">
-          <span className="lock-context">Read only for now</span>
           <RefreshButton onClick={() => setSeen((n) => n + 1)} />
         </div>
       </header>
@@ -69,15 +69,47 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [shown, setShown] = useState(0);
   const [pane, setPane] = useState<"instruction" | "system">("instruction");
+  const [texts, setTexts] = useState({ system: "", instruction: "" });
+  const [seen, setSeen] = useState(0);
+  const path = `/api/tenants/${ctx.tenant.tenant_id}/prompts/${promptId}`;
+  useEffect(() => { api<Prompt>("GET", path).then(setPrompt).catch(ctx.showError); }, [promptId, seen]);
   useEffect(() => {
-    api<Prompt>("GET", `/api/tenants/${ctx.tenant.tenant_id}/prompts/${promptId}`).then(setPrompt).catch(ctx.showError);
-  }, [promptId]);
+    const v = prompt?.versions[shown];
+    if (v) setTexts({ system: v.system_prompt, instruction: v.instruction_prompt });
+  }, [prompt, shown]);
   if (!prompt) return null;
   const v = prompt.versions[shown];
+  const latest = prompt.versions[0]?.prompt_version_number ?? 0;
+  const why = prompt.is_global ? "A global prompt is for every tenant. Copy it to this tenant to change it." : whyNoChange(ctx);
+  const admin = ctx.tenant.permissions.includes("MANAGE_TENANT");
+  const edited = !!v && (texts.system !== v.system_prompt || texts.instruction !== v.instruction_prompt);
+  const save = () => api<{ prompt_version_number: number }>("POST", `${path}/versions`, { system_prompt: texts.system, instruction_prompt: texts.instruction })
+    .then((r) => { ctx.tell(`Saved as version ${r.prompt_version_number}. The next Run with this prompt uses it.`); setShown(0); setSeen((n) => n + 1); })
+    .catch(ctx.showError);
+  const copy = () => api<{ prompt_id: number }>("POST", `${path}/copy`, { prompt_name: `${prompt.prompt_name} (${ctx.tenant.tenant_code})` })
+    .then((r) => { ctx.tell("Copied to this tenant at version 1. Edit it here; a Tenant Admin can make it the default."); ctx.go(`#/prompt/${r.prompt_id}`); })
+    .catch(ctx.showError);
+  const setDefault = (is_default: boolean) => api("PUT", `${path}/default`, { is_default }).then(() => setSeen((n) => n + 1)).catch(ctx.showError);
   return (
     <div className="workspace prompt-detail-workspace">
-      <DetailHeader back="#/prompts" label="Prompts" title={prompt.prompt_name}
-                    sub={`${prompt.project_workflow} · ${kindOf(prompt.workflow_execution_mode)} Run${prompt.is_default ? " · the default for its step" : ""}`} />
+      <header className="prompt-detail-commandbar">
+        <div>
+          <a className="text-action" href="#/prompts">← Back to Prompts</a>
+          <p className="prompt-context-line">{prompt.is_global ? "Global" : "This Tenant"} · {prompt.project_workflow} · {kindOf(prompt.workflow_execution_mode)} Run</p>
+          <h1>{prompt.prompt_name}</h1>
+          <p>{prompt.is_default ? `The default for its step, ${prompt.is_global ? "unless a tenant has its own" : "in this tenant"}.` : "Not a default."}</p>
+        </div>
+        <div className="prompt-detail-actions">
+          {why ? <span className="lock-context">{why.replace(/^ACCESS-00\d: /, "")}</span> : <span className="lock-context is-held">Editing available</span>}
+          <RefreshButton onClick={() => setSeen((n) => n + 1)} />
+          {prompt.is_global ? (
+            <button className="button button-secondary button-small" type="button" disabled={!!whyNoChange(ctx)} title={whyNoChange(ctx)} onClick={copy}>Copy to this tenant</button>
+          ) : (
+            <button className="button button-secondary button-small" type="button" disabled={!admin} title={admin ? undefined : "ACCESS-002: only a Tenant Admin sets the default."}
+                    onClick={() => setDefault(!prompt.is_default)}>{prompt.is_default ? "Use the global default" : "Make default"}</button>
+          )}
+        </div>
+      </header>
       <div className="prompt-detail-layout">
         <aside className="prompt-history-panel">
           <details open>
@@ -100,7 +132,7 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
               <div><h2>Version {v.prompt_version_number}</h2></div>
               <div>{shown === 0 && <Badge kind="success">Latest</Badge>}</div>
             </header>
-            <div className="prompt-body-editor">
+            <form className="prompt-body-editor" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <div className="prompt-body-tabs">
                 {([["instruction", "Instructions"], ["system", "System"]] as const).map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={pane === key} onClick={() => setPane(key)}>{label}</button>
@@ -108,12 +140,21 @@ export function PromptPage({ ctx, promptId }: { ctx: Ctx; promptId: number }) {
               </div>
               <section className="prompt-text-editor">
                 <header><label>{pane === "system" ? "System text" : "Instruction text"}</label></header>
-                <textarea readOnly rows={18} value={pane === "system" ? v.system_prompt : v.instruction_prompt} />
+                <textarea readOnly={!!why} rows={18} value={texts[pane]} onChange={(e) => setTexts({ ...texts, [pane]: e.target.value })} />
               </section>
               <section className="prompt-preview-section">
                 <p className="prompt-editor-note">The prompt builder adds the tables and the context for the step. They are not typed here.</p>
               </section>
-            </div>
+              {!prompt.is_global && (
+                <footer className="prompt-editor-actions">
+                  <span>Every save makes a new version. Version {latest} stays as it is.</span>
+                  <div>
+                    <button className="button button-secondary" type="button" disabled={!edited} onClick={() => setTexts({ system: v.system_prompt, instruction: v.instruction_prompt })}>Reset edits</button>
+                    <button className="button button-primary" type="submit" disabled={!!why || !edited} title={why}>Save as version {latest + 1}</button>
+                  </div>
+                </footer>
+              )}
+            </form>
           </section>
         )}
       </div>
