@@ -158,7 +158,12 @@ def _do(cur, run, step, credentials):
     def call(input_items, **kwargs):
         if not is_running(cur.connection, run_id):
             raise RuntimeError("Cancelled.")  # ends the tool loop; the Run keeps the end its cancel gave it
-        response, used = ai.call(client, ai_model, run["reasoning_effort_code"], input_items, **kwargs)
+        try:
+            response, used = ai.call(client, ai_model, run["reasoning_effort_code"], input_items, **kwargs)
+        except ai.AIError as error:
+            if error.used:  # a call cut off or failed by the provider still cost
+                _save_usage(cur, run_id, error.used)
+            raise
         _save_usage(cur, run_id, used)
         return response
 
@@ -176,13 +181,14 @@ def _do(cur, run, step, credentials):
         if not is_running(cur.connection, run_id):
             return label, None, None, None  # cancelled: this call is not sent
         system, user = messages[label]
+        used = None
         try:
             response, used = ai.call(client, ai_model, run["reasoning_effort_code"],
                                      [{"role": "system", "content": system}, {"role": "user", "content": user}],
                                      schema=step.answer)
             return label, used, ai.answer_json(response), None
-        except ai.AIError as error:
-            return label, None, None, str(error)
+        except ai.AIError as error:  # what the call cost is saved even when its answer is no use
+            return label, used or error.used, None, str(error)
 
     documents, answered = {}, 0
     with ThreadPoolExecutor(PARALLEL_CALLS) as pool:

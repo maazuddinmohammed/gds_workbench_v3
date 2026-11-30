@@ -20,6 +20,7 @@ from openai import OpenAI
 
 MAX_OUTPUT_TOKENS = 64000
 PROVIDERS = ("foundry_openai", "openai")  # the providers this code can call, production first
+ENDS = ("response.completed", "response.incomplete", "response.failed")  # the events a streamed answer ends with
 
 
 @dataclass
@@ -46,7 +47,12 @@ class Usage:
 
 
 class AIError(Exception):
-    """A model call that failed or gave no usable answer. The message says why, for the Run log."""
+    """A model call that failed or gave no usable answer. The message says why, for the Run log; `used` is what a
+    call that ran but did not complete still cost, or None."""
+
+    def __init__(self, message, used=None):
+        super().__init__(message)
+        self.used = used
 
 
 def client(credentials, model):
@@ -72,10 +78,26 @@ def call(ai_client, model, effort, input_items, schema=None, tools=None):
     started = datetime.now(timezone.utc)
     try:
         with ai_client.responses.stream(**kwargs) as stream:
-            response = stream.get_final_response()
+            end = None
+            for event in stream:
+                if event.type in ENDS:
+                    end = event
+            response = stream.get_final_response() if end is not None and end.type == "response.completed" else None
     except Exception as error:  # the SDK's own errors: network, refused key, unknown model, bad request
         raise AIError(f"The model call failed: {error}") from error
+    if response is None:  # the SDK only says it got no response.completed: say why (Nov 30, first deployment)
+        raise AIError(f"The model call failed: {why(end)}", usage(model, end.response, started) if end else None)
     return response, usage(model, response, started)
+
+
+def why(end):
+    """Why a streamed answer did not complete, from the event it ended with (None: it ended without one)."""
+    if end is None:
+        return "the connection closed before the model finished."
+    if end.type == "response.incomplete":
+        return f"the answer was cut off ({getattr(end.response.incomplete_details, 'reason', None) or 'no reason given'})."
+    error = end.response.error
+    return f"{getattr(error, 'code', None) or 'error'}: {(getattr(error, 'message', None) or 'no reason given').rstrip('.')}."
 
 
 def usage(model, response, started):
@@ -95,10 +117,8 @@ def usage(model, response, started):
 
 
 def answer_json(response):
-    """The answer of a one shot call as a dict. Cut off or refused answers raise AIError (RUN-006)."""
-    if response.status != "completed":
-        reason = getattr(response.incomplete_details, "reason", None) or response.status
-        raise AIError(f"The answer was cut off ({reason}).")
+    """The answer of a one shot call as a dict. Refused answers raise AIError (RUN-006); `call` already raised for a
+    cut off one."""
     for item in response.output:
         for part in getattr(item, "content", None) or []:
             if part.type == "refusal":

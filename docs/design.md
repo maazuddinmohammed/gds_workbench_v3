@@ -646,6 +646,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Cancel a Run** (Nov 30, Maaz): `runs.cancel_run` and **Cancel run** in the web app; see `design/overview/run.md`.
   No new status, rule or table: a cancelled Run is `failed` with "Cancelled by <name>.", and `finish` ends only a
   Run that is still running, so nothing overwrites that end. VS Code has no cancel tool.
+- **Why a model call failed** (Nov 30, first deployment): the SDK only says "Didn't receive a response.completed
+  event" when a streamed answer ends any other way. `core/ai.py` now reads the event the stream ended with and says
+  why: cut off (max_output_tokens, content_filter), the provider's error code and message, or the connection closed.
+  What such a call cost is still saved.
 - **Starter prompts are files**, one per step in `database/seed/prompts/`, loaded by `scripts/local_db.py` and
   `scripts/db_install.py` after the seed (a changed text becomes a new version; nothing is removed). A starter version
   has no author: `prompt_version.created_by_principal_id` may now be empty.
