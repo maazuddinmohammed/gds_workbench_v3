@@ -108,7 +108,9 @@ A link is an Azure link, or locally a `file://` address in the folder that stand
 both the same way, so Azure slots in with no change.
 
 **The folder.** The AI and the extension pull into the working folder, as `<tenant>-<project>/`, or
-`<tenant>-metadata/` for a tenant's catalog. `problems.json` is the last answer of `validate_change_set`, saved by
+`<tenant>-metadata/` for a tenant's catalog. The extension's working folder is the folder open in VS Code; the AI
+suggests the current working directory at the start, by its full path, and the person confirms it or names another
+(Nov 30, Maaz: it had pulled into a folder of its own choosing). `problems.json` is the last answer of `validate_change_set`, saved by
 the AI or the extension, and it names the change set the folder pushes into: the next push loads into the same
 change set with `start_change_set_upload`, until that change set is applied or rejected.
 
