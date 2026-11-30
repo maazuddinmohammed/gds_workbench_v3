@@ -590,6 +590,15 @@ def test_a_project_cannot_take_the_name_of_another_in_its_tenant(p):
     assert check(p, draft) == [("DATABASE", 0)]
 
 
+def test_among_records_saved_in_one_batch_the_database_refusal_names_only_the_refused_one(p):
+    areas = [{"subject_area_name": "Sales", "subject_area_definition": "Orders."},
+             {"subject_area_name": "Billing", "subject_area_definition": " "},  # ck_subject_area_definition
+             {"subject_area_name": "Returns", "subject_area_definition": "Returned goods."}]
+    draft = make_draft(p.conn, p.ben, p.project, {"subject_area": areas}, "Areas")
+    assert check(p, draft) == [("DATABASE", 1)]
+    assert get_change_set(p.conn, p.ben, draft)["counts"]["subject_area"]["added"] == 2
+
+
 def test_the_default_ai_model_is_named_by_provider_and_name_and_null_means_the_app_defaults(p):
     model = {"agent_provider_code": "openai", "agent_model_name": "GPT-6-LUNA", "default_reasoning_effort_code": "low"}
     assert apply(p, settings_draft(p, **model)) == []
