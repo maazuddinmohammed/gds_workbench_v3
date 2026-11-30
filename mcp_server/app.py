@@ -21,6 +21,7 @@ v2's other GDS_* settings may stay on the portal; they are not used yet and not 
 
 import base64
 import json
+import logging
 import os
 import threading
 import urllib.parse
@@ -118,6 +119,9 @@ def call_core(ctx, work):
         raise ToolError(f"{exc.rule_id}: {exc.message}") from None
     except ValueError as exc:  # a wrong input or file, such as a line of a push that is not JSON: say what and where
         raise ToolError(str(exc)) from None
+    except Exception as exc:  # the server's own fault: say what, or the agent would see only "Error executing tool"
+        logging.getLogger(__name__).exception("A tool failed")
+        raise ToolError(f"The server failed: {type(exc).__name__}: {exc} This is not in your files: tell the person.") from exc
 
 
 # --- Addresses open without sign-in -------------------------------------------------------------------------------

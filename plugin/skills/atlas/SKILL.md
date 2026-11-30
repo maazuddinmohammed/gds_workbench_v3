@@ -27,6 +27,8 @@ and nothing changes in Atlas until they say yes.
    apart, and say which is which.
 7. Keep passwords, tokens and rows of real data out of the chat and the files.
 8. Stop at the outcome the person asked for.
+9. A tool answer that says "The server failed" is a fault in Atlas, not in your files: tell the person what it says,
+   word for word, and stop that work. Do not retry it or work around it.
 
 ## The helper script
 
@@ -106,7 +108,9 @@ Their answers hold for this chat; ask again in a new one.
    stays open: once the files are right, push into it again with `start_change_set_upload`, never a second one.
 4. `validate_change_set`, and save its whole answer as `problems.json` in the snapshot folder.
 5. Fix every problem that blocks Apply (each names its rule, file and line) and push again. A warning may stay when
-   the person accepts it.
+   the person accepts it. A `DATABASE` problem is a value the database refused in that record: a wrong kind (text
+   where a number or a list belongs), a check or a key; the message names it. `CHANGE-SET-014` shows how a list
+   should look.
 
 ## Review and apply
 

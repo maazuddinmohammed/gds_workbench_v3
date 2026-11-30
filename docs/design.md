@@ -651,6 +651,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Cancel a Run** (Nov 30, Maaz): `runs.cancel_run` and **Cancel run** in the web app; see `design/overview/run.md`.
   No new status, rule or table: a cancelled Run is `failed` with "Cancelled by <name>.", and `finish` ends only a
   Run that is still running, so nothing overwrites that end. VS Code has no cancel tool.
+- **When the server fails** (Nov 30, Maaz: an agent that is not told what is wrong can never fix it): a failure that
+  is not a problem or a refusal answers "The server failed: <error type>: <message>". The MCP tools add "This is not
+  in your files: tell the person" (the MCP library would otherwise send only "Error executing tool <name>"), and the
+  plugin skill tells the agent to report it and stop. The web page shows the same message instead of a bare Internal
+  Server Error. The logs keep the whole error.
 - **Why a model call failed** (Nov 30, first deployment): the SDK only says "Didn't receive a response.completed
   event" when a streamed answer ends any other way. `core/ai.py` now reads the event the stream ended with and says
   why: cut off (max_output_tokens, content_filter), the provider's error code and message, or the connection closed.
