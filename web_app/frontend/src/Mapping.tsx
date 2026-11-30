@@ -405,47 +405,61 @@ function aliasFor(name: string, taken: Set<string>) {
   return alias;
 }
 
-// Add mapping: pick the target entity and the source system, then fill the mapping in on the editor page.
+// Add mapping: pick a target entity and source system that have no mapping yet, from a list that filters as you type
+// (Nov 30, Maaz: one long dropdown of entities was hard to get around), then fill the mapping in on the editor page.
 function AddMapping({ m, entities, mappings, systemsFor, attributes, onClose }: {
   m: M; entities: Row[]; mappings: Row[]; systemsFor: (key: string) => string[]; attributes: Row[]; onClose: () => void;
 }) {
-  const [key, setKey] = useState(entities[0] ? ent(m, entities[0]) : "");
-  const systems = systemsFor(key);
-  const [sys, setSys] = useState("");
-  const system = systems.includes(sys) ? sys : (systems[0] ?? "");
-  const taken = mappings.find((x) => mapKey(m, x) === `${key}|${system}`);
-  const targets = attributes.filter((a) => ent(m, a) === key && a.is_active && !a.is_surrogate_key).length;
+  const [text, setText] = useState("");
+  const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState("");
+  const mapped = new Set(mappings.map((x) => mapKey(m, x)));
+  const pairs = entities.flatMap((e) => systemsFor(ent(m, e)).map((system) => ({ key: ent(m, e), system, id: `${ent(m, e)}|${system}` })));
+  const shown = pairs.filter((x) => (all || !mapped.has(x.id)) && `${x.key} ${x.system}`.toLowerCase().includes(text.trim().toLowerCase()));
+  const lines = (key: string) => attributes.filter((a) => ent(m, a) === key && a.is_active && !a.is_surrogate_key).length;
+  const open = pairs.length - mapped.size;
   return (
     <div className="dialog-scrim" role="presentation" onClick={onClose}>
-      <section className="run-configuration-dialog atlas-dialog atlas-addmap-dialog" role="dialog" aria-modal="true" aria-label="Add mapping" onClick={(e) => e.stopPropagation()}>
+      <section className="run-configuration-dialog atlas-run-dialog" role="dialog" aria-modal="true" aria-label="Add mapping" onClick={(e) => e.stopPropagation()}>
         <header className="drawer-header">
           <div><small>{NAME[m]} mapping · by hand</small><h2>Add mapping</h2></div>
           <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
         </header>
-        <p className="field-help">One mapping per target entity and source system. Pick both, then fill in the mapping on the next page.</p>
-        <div className="atlas-addmap-fields">
-          <label><span>Target entity</span>
-            <select value={key} onChange={(e) => setKey(e.target.value)}>{entities.map((e) => <option key={ent(m, e)} value={ent(m, e)}>{ent(m, e)}</option>)}</select>
-          </label>
-          <label><span>Source system</span>
-            <select value={system} onChange={(e) => setSys(e.target.value)}>
-              {systems.map((x) => <option key={x} value={x}>{x}{mappings.some((y) => mapKey(m, y) === `${key}|${x}`) ? " · has a mapping" : ""}</option>)}
-            </select>
-          </label>
+        <p className="field-help">One mapping per target entity and source system. Pick one, then fill it in on the next page.</p>
+        <div className="atlas-addmap-find">
+          <label><span>Find</span><input value={text} placeholder="Part of an entity or system name" autoFocus onChange={(e) => setText(e.target.value)} /></label>
+          <label className="checkbox-field"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /><span>Show the ones with a mapping</span></label>
         </div>
-        {taken ? (
-          <p className="inline-error">{key} already has a {system} mapping. <a className="text-action" href={`#/step/mapping/${encodeURIComponent(mapKey(m, taken))}`}>Open it</a></p>
-        ) : system ? (
-          <p className="field-help">It starts with {targets} attribute lines and the source {m === "operational" ? "tables" : "entities"} the {NAME[m]} model names for it{m === "operational" ? ` in ${system}` : ""}.</p>
-        ) : (
-          <p className="field-help">The {NAME[m]} model names no source system for this entity yet.</p>
-        )}
+        <section className="run-object-selection run-build-areas">
+          <header><strong>{open ? `${open} of ${pairs.length} have no mapping yet` : `All ${pairs.length} have a mapping`}</strong>
+            <span>{picked ? picked.replace("|", " · ") : "None chosen"}</span></header>
+          <div className="workflow-table-scroll run-build-area-scroll">
+            <table className="enrichment-selection-table run-build-area-table">
+              <thead><tr><th className="selection-cell"><span className="sr-only">Choose</span></th><th>Target entity</th><th>Source system</th><th>Attribute lines</th><th>Mapping</th></tr></thead>
+              <tbody>
+                {shown.map((x) => (
+                  <tr key={x.id}>
+                    <td className="selection-cell">
+                      <input type="radio" name="add-mapping" aria-label={`Choose ${x.key} from ${x.system}`} checked={picked === x.id}
+                             disabled={mapped.has(x.id)} onChange={() => setPicked(x.id)} />
+                    </td>
+                    <th scope="row">{x.key}</th><td>{x.system}</td><td>{lines(x.key)}</td>
+                    <td>{mapped.has(x.id) ? <a className="text-action" href={`#/step/mapping/${encodeURIComponent(x.id)}`} onClick={onClose}>Open it</a> : "None yet"}</td>
+                  </tr>
+                ))}
+                {!shown.length && <tr><td colSpan={5}><div className="surface-state compact">{!pairs.length ? `The ${NAME[m]} model names no source system for any entity yet.`
+                  : open || all ? "Nothing matches." : "Every entity has a mapping from each of its systems. Tick the box to see them."}</div></td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </section>
         <footer className="dialog-actions">
           <span />
           <div>
             <button className="button button-secondary button-small" type="button" onClick={onClose}>Cancel</button>
-            <a className={`button button-primary button-small${taken || !system ? " is-disabled" : ""}`} aria-disabled={!!taken || !system}
-               href={taken || !system ? undefined : `#/step/mapping/${encodeURIComponent(`${key}|${system}|new`)}`} onClick={onClose}>Start mapping</a>
+            {picked
+              ? <a className="button button-primary button-small" href={`#/step/mapping/${encodeURIComponent(`${picked}|new`)}`} onClick={onClose}>Start mapping</a>
+              : <button className="button button-primary button-small" type="button" disabled title="Pick an entity and system first">Start mapping</button>}
           </div>
         </footer>
       </section>

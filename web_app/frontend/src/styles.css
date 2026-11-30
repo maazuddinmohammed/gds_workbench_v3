@@ -50,3 +50,9 @@ thead th { text-transform: capitalize !important; }
    Tables and Columns sit closer to the name; the description wraps to two lines instead of being cut on one. */
 .subject-area-ledger .subject-area-name-cell, .subject-area-ledger .subject-area-name-cell > small { max-width: 20rem; }
 .subject-area-ledger .subject-area-name-cell > small { white-space: normal; }
+/* Add mapping (Nov 30, Maaz): a search box and a "show the mapped ones" box above the list of entities and systems. */
+.atlas-addmap-find { display: flex; align-items: end; gap: 1rem; margin: 0.9rem 0 0.7rem; }
+.atlas-addmap-find > label:first-child { flex: 1; display: grid; gap: 0.3rem; color: var(--muted); font-size: 0.68rem; }
+.atlas-addmap-find > label:first-child input { min-height: 2.4rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small); background: rgb(255 255 255 / 90%); font: inherit; font-size: 0.8rem; color: var(--ink); }
+.atlas-addmap-find .checkbox-field { white-space: nowrap; padding-bottom: 0.6rem; }
