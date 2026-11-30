@@ -125,6 +125,11 @@ tool's own description say the same. What was decided:
   audit columns of the projects it names by tenant code and project name, replacing what they had, and moves each to
   a new version. Run by hand, never by the install. Its values are the GRDM projects' settings, with ID and key naming
   examples that follow the Silver and Gold prompts' own conventions (`<Entity>ID`, `<Name>Key`), and no tenant names.
+- `database/manual/project_cleanup.sql` (Nov 30, Maaz) deletes a project's work from one step on, with everything
+  built from it, by tenant code, project name and step, for a clean rerun. The only place rows are deleted rather than
+  switched off: a reset Maaz runs by hand, locked rows included. Scope, settings, context records, change sets and
+  Runs stay; the project moves to a new version. Silver mapping takes its code and checks but not Gold, whose
+  systems come from the Silver model.
 - The build and the install also run on Windows (Nov 29, first deployment): the scripts read the repo's files as
   UTF-8 (the starter prompts are not plain ASCII), find `npm` by its full path, and `.gitattributes` keeps `.sh` files
   with Linux line endings, because App Service cannot run `startup.sh` with Windows ones.
