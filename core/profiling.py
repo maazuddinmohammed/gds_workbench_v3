@@ -56,13 +56,17 @@ def aggregate_queries(catalog, table, columns, batch_ids):
 
 
 def sample_query(catalog, table, columns, batch_ids, size):
-    """The most common non-empty values of every column, `size` each, most common first."""
+    """The most common non-empty values of every column, `size` each, most common first.
+
+    One scan of the table: stack() turns each row into one (column number, value) row per column. The values are
+    counted first and ranked after, because Databricks refuses a count inside the ranking (MISSING_GROUP_BY, on the
+    first deployment, Nov 30)."""
     where, params = batch_filter(table, batch_ids)
-    picks = " UNION ALL ".join(
-        f"SELECT {i} AS c, CAST({quote(c['attribute_name'])} AS STRING) AS v FROM scoped" for i, c in enumerate(columns))
-    sql = (f"WITH scoped AS (SELECT * FROM {relation(catalog, table)}{where}) "
-           f"SELECT c, v, count(*) AS n FROM ({picks}) WHERE v IS NOT NULL AND TRIM(v) <> '' GROUP BY c, v "
-           f"QUALIFY ROW_NUMBER() OVER (PARTITION BY c ORDER BY count(*) DESC, v) <= {int(size)} ORDER BY c, n DESC")
+    pairs = ", ".join(f"{i}, CAST({quote(c['attribute_name'])} AS STRING)" for i, c in enumerate(columns))
+    sql = (f"SELECT c, v, n FROM (SELECT c, v, n, ROW_NUMBER() OVER (PARTITION BY c ORDER BY n DESC, v) AS r "
+           f"FROM (SELECT c, v, count(*) AS n FROM (SELECT stack({len(columns)}, {pairs}) AS (c, v) "
+           f"FROM {relation(catalog, table)}{where}) AS pairs WHERE v IS NOT NULL AND TRIM(v) <> '' GROUP BY c, v) "
+           f"AS counted) AS ranked WHERE r <= {int(size)} ORDER BY c, n DESC")
     return sql, params
 
 
