@@ -186,7 +186,9 @@ next position after the saved ones, in the order the AI saved it.
 without AI (Update load order, under More) works it out from the links when a person runs it, and writes a draft like
 every Run. Entities whose parents have all loaded share a number, so they can load at the same time: the entities
 with no parent are 1, those whose parents are all in 1 are 2, and so on. A link from an
-entity to itself is ignored. If links form a loop, the log names it and those entities are ordered by name. A person
+entity to itself is ignored. Entities that link to each other in a loop share one number, after the loop's
+parents, and the log names them; the entities below a loop go on in shared levels (Nov 30: each loop entity, and
+every entity below it, used to get a number of its own, which numbered a big model one by one). A person
 can also edit the order in the web app, and a locked entity keeps its order. OPERATIONAL-009 *(Warning)* says when a
 parent loads after its child.
 

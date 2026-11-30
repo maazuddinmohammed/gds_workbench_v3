@@ -196,3 +196,23 @@ def test_the_runs_list_names_the_area_a_model_run_was_for(s):
     run_id = runs.start_run(s.conn, s.ben, s.sales, "operational", {"subject_area_name": "Workforce"})
     [listed] = [r for r in runs.list_runs(s.conn, s.ben, s.sales) if r["run_id"] == run_id]
     assert (listed["project_workflow"], listed["subject_area_name"]) == ("operational", "Workforce")
+
+
+def test_load_order_gives_a_loop_one_number_and_keeps_shared_levels_below_it():
+    from types import SimpleNamespace
+
+    from core import load_order
+
+    def entity(name, *parents):
+        links = {f"{p}ID": {"is_active": True, "link_to": {"parent_operational_entity_schema_name": "s",
+                                                          "parent_operational_entity_name": p}} for p in parents}
+        return {"is_active": True, "operational_entity_schema_name": "s", "operational_entity_name": name, "attributes": links}
+
+    entities = [entity("Region"), entity("Account", "Region", "Owner"), entity("Owner", "Account"), entity("Contact", "Account"),
+                entity("Note", "Contact"), entity("Tag", "Region")]
+    ledger = SimpleNamespace(model=models.SILVER, entities={models.SILVER.key(e): e for e in entities})
+    order, loop = load_order.work_out(ledger)
+    named = {e["operational_entity_name"]: order[k] for k, e in ledger.entities.items()}
+    # Account and Owner link to each other: one group after Region; what hangs below it keeps shared levels.
+    assert named == {"Region": 1, "Account": 2, "Owner": 2, "Tag": 2, "Contact": 3, "Note": 4}
+    assert loop == ["s.Account", "s.Owner"]
