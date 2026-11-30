@@ -140,6 +140,22 @@ and lower case and spaces around them, as the row keys do.
 
 **Example.** A subject area Run's draft with areas Sales and Service: fine. With "Sales" and "sales": stopped.
 
+### CHANGE-SET-014 · A list field holds a list
+*Blocks Apply · Approved (Nov 30, Maaz)*
+
+**What it means.** A field that holds a list holds a list, or nothing: a project's Silver and Gold schemas and audit
+columns, a profile's sample values, and a mapping's table list.
+
+**Why.** A plain text or a single number is valid JSON, so the database may take it, and every step that reads the
+list then breaks on it. On the first deployment an agent pushed a mapping's table list as text, and the change set
+could not be opened.
+
+**What happens.** The draft cannot be applied, and the problem names the field, shows what it should look like and
+starts what it holds.
+
+**Example.** A mapping whose table list is `[{"alias": "k", "role": "source", "object_schema": "sap", "object_name":
+"KNA1"}]`: fine. With `"sap.kna1 k"`: stopped.
+
 ## Checked by the database
 
 Obvious checks (required fields, values from a fixed list such as status and source, keys) are not listed.
