@@ -212,6 +212,46 @@ def test_a_run_stopped_before_saving_anything_fails_with_the_reason(r, monkeypat
     assert (run["run_status"], run["failure_message"]) == ("failed", "Stopped: the model call failed.")
 
 
+def test_cancel_ends_a_running_run_at_once_and_the_tenant_can_start_the_next(r):
+    run_id = runs.start_run(r.conn, r.ben, r.sales, "object_enrichment")
+    refused("ACCESS-003", lambda: runs.cancel_run(r.conn, r.cara, run_id))  # a change: it needs the lock
+    assert runs.cancel_run(r.conn, r.ben, run_id) is True
+    assert runs.cancel_run(r.conn, r.ben, run_id) is False  # ended already: it keeps its end
+    run = runs.get_run(r.conn, r.ben, run_id)
+    assert (run["run_status"], run["failure_message"]) == ("failed", "Cancelled by Ben (Developer).")
+    assert [(e["run_event_stage"], e["run_event_status"]) for e in run["events"]] == [("start", "completed"),
+                                                                                       ("end", "failed")]
+    runs.start_run(r.conn, r.ben, r.sales, "attribute_enrichment")  # RUN-003 lets the next one start
+
+
+def test_a_cancelled_run_sends_no_call_and_saves_nothing(r):
+    run_id = runs.start_run(r.conn, r.ben, r.sales, "object_enrichment")
+    runs.cancel_run(r.conn, r.ben, run_id)
+    unreachable = {"api_key": "not-a-key", "base_url": "http://127.0.0.1:9/v1"}  # a call sent here would fail
+    runs.execute(r.conn, run_id, credentials={"foundry_openai": unreachable, "openai": unreachable})
+    run = runs.get_run(r.conn, r.ben, run_id)
+    assert (run["run_status"], run["failure_message"], run["project_change_set_id"]) == (
+        "failed", "Cancelled by Ben (Developer).", None)
+    assert run["usage"]["calls"] == 0
+    assert not [e for e in run["events"] if e["run_event_status"] == "failed" and e["run_event_stage"] != "end"]
+
+
+def test_a_run_cancelled_while_its_answers_come_back_saves_no_draft(r, monkeypatch):
+    run_id = runs.start_run(r.conn, r.ben, r.sales, "object_enrichment")
+    run, _, _ = prepared(r, enrichment.OBJECT)
+    documents, _ = enrichment.object_records(r.cur, run, "salesforce.Contact", answer("object_enrichment"))
+
+    def answered_then_cancelled(cur, run, step, credentials):
+        runs.cancel_run(r.conn, r.ben, run_id)
+        return documents, 1
+
+    monkeypatch.setattr(runs, "_do", answered_then_cancelled)
+    runs.execute(r.conn, run_id, credentials={})
+    assert r.conn.execute("SELECT count(*) FROM application.project_change_set WHERE project_id = %s "
+                          "AND project_change_set_source = 'ai_run'", (r.sales,)).fetchone()[0] == 0
+    assert runs.get_run(r.conn, r.ben, run_id)["failure_message"] == "Cancelled by Ben (Developer)."
+
+
 def test_a_row_given_twice_keeps_the_last_so_the_draft_names_it_once():
     line = {"operational_entity_schema_name": "s", "operational_entity_name": "E", "system_code": "X",
             "operational_attribute_name": "A"}

@@ -83,6 +83,7 @@ If a new term comes up, add it here.
 | One shot Run | A Run with one AI call. Everything the AI needs is in the prompt. |
 | Tool based Run | A Run where the AI works with tools, reading and writing the ledger. Only the Silver and Gold models. |
 | Stopped Run | A tool based Run that reached its turn limit, or whose model call failed. It keeps the draft it made so far and says why. |
+| Cancelled Run | A running Run a person ended with **Cancel run**. It fails at once, naming who cancelled it, and saves nothing. |
 | Ledger | The working copy of the saved project that Python builds in memory when a tool based Run starts. The AI reads and writes it through tools, and Python turns its changes into the draft. Never saved or reused. |
 | Ledger status | What a Run did to an entity or attribute in its ledger: `unchanged`, `changed`, `new` or `switched_off`. Only in the ledger, never in the database. |
 | Block | How a table with its columns, or an entity with its attributes, goes into a prompt: one JSON line, then one row per column. |

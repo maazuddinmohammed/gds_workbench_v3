@@ -86,6 +86,7 @@ ROUTES = [
     ("GET", "/api/projects/{project_id}/runs", None, "read"),
     ("GET", "/api/runs/{run_id}", None, "read"),
     ("GET", "/api/runs/{run_id}/events", None, "read"),
+    ("POST", "/api/runs/{run_id}/cancel", None, "change"),
     ("GET", "/api/models", None, "me"),
     ("GET", "/api/tenants/{tenant_id}/prompts", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/prompts/{prompt_id}", None, "read"),

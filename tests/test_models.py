@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from psycopg.rows import dict_row
 
-from core import change_sets, models
+from core import change_sets, models, runs
 from core.tenant_lock import take_lock
 
 ANSWERS = Path(__file__).resolve().parent / "answers"
@@ -180,3 +180,13 @@ def test_the_driving_source_is_saved_and_a_rerun_that_moves_it_drafts_the_change
     assert apply(s, {"operational_entity_source": drafted}) == []
     sources = change_sets.read_records(s.conn, s.ben, s.sales, "operational_entity_source")
     assert next(x for x in sources if x["operational_entity_name"] == "Account")["is_driving_source"] is True
+
+
+def test_a_cancelled_model_run_sends_no_call(s):
+    run_id = runs.start_run(s.conn, s.ben, s.sales, "operational", {"subject_area_name": "Customer accounts"})
+    runs.cancel_run(s.conn, s.ben, run_id)
+    unreachable = {"api_key": "not-a-key", "base_url": "http://127.0.0.1:9/v1"}  # a call sent here would fail
+    runs.execute(s.conn, run_id, credentials={"foundry_openai": unreachable, "openai": unreachable})
+    run = runs.get_run(s.conn, s.ben, run_id)
+    assert (run["run_status"], run["failure_message"]) == ("failed", "Cancelled by Ben (Developer).")
+    assert "ai_call" not in [e["run_event_stage"] for e in run["events"]]
