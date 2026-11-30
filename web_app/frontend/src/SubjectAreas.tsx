@@ -7,21 +7,15 @@ import type { FormEvent } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ScopeTable } from "./api";
-import { tableKey, useRecords, useScope } from "./Records";
+import { builtFrom, tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import {
-  ActiveBadge, Check, CheckAll, Commandbar, DetailHead, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, LockBadge,
+  ActiveBadge, Built, Check, CheckAll, Commandbar, DetailHead, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, LockBadge,
   lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
 import { brk, latest, whyNoChange } from "./ui";
 
-const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
-const Built = ({ built }: { built: boolean }) => (
-  <span className={`build-status is-${built ? "complete" : ""}`} title={built ? "Built" : "Not built yet"}>
-    <span className="build-status-icon">{built ? CHECK : null}</span><span className="build-status-text">{built ? "Built" : "Not built yet"}</span>
-  </span>
-);
 const ent = (m: string, r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
 
 /** Everything the area pages read, and which entities each area built. */
@@ -35,9 +29,7 @@ function useAreas(ctx: Ctx, version: number) {
   const goldSources = useRecords(ctx, "dimensional_entity_source", version);
   const tablesOf = (area: unknown) => members.filter((t) => t.subject_area_name === area);
   const entitiesOf = (area: unknown) => {
-    const tables = new Set(tablesOf(area).map(tableKey));
-    const s = new Set(silverSources.filter((x) => x.is_active && tables.has(tableKey(x))).map((x) => ent("operational", x)));
-    const g = new Set(goldSources.filter((x) => x.is_active && s.has(ent("operational", x))).map((x) => ent("dimensional", x)));
+    const { silver: s, gold: g } = builtFrom(tablesOf(area), silverSources, goldSources);
     return { silver: silver.filter((e) => s.has(ent("operational", e))), gold: gold.filter((e) => g.has(ent("dimensional", e))) };
   };
   return { areas, members, scope, tablesOf, entitiesOf };
