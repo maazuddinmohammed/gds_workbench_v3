@@ -2,7 +2,9 @@
 cannot be reached locally, so the queries are checked as text and the numbers as a result row would give them."""
 
 import pytest
+import sqlglot
 from psycopg.rows import dict_row
+from sqlglot import exp
 
 from core import blocks, profiling
 from core.problems import Refused
@@ -27,6 +29,14 @@ def test_lengths_and_blanks_only_for_text_and_no_distinct_for_lists():
     assert "LENGTH(`order_id`)" in sql and "TRIM(`order_id`)" in sql and "LENGTH(`amount`)" not in sql
     assert "COUNT(DISTINCT `tags`)" not in sql and "COUNT(DISTINCT `amount`)" in sql
     assert params == {} and "WHERE" not in sql
+
+
+def test_samples_scan_the_table_once_and_rank_values_already_counted():
+    sql, params = profiling.sample_query("acme", TABLE, COLUMNS, ["7"], 5)
+    tree = sqlglot.parse_one(sql, dialect="databricks")
+    assert [t.sql("databricks") for t in tree.find_all(exp.Table)] == ["`acme`.`sales`.`orders`"]  # once, for all columns
+    assert tree.find(exp.Window).find(exp.Count) is None  # Databricks refuses a count inside the ranking: MISSING_GROUP_BY
+    assert "stack(3, 0, CAST(`order_id` AS STRING), 1, CAST(`amount` AS STRING)" in sql and params == {"b0": "7"}
 
 
 def test_a_result_row_becomes_counts_and_percentages():

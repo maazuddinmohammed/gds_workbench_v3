@@ -20,6 +20,9 @@ flowchart TD
 
 - **Per column:** up to 5 different non-empty values, most common first.
 - **One shared piece of code** fetches samples for every step.
+- **One query per table** (Nov 30, first deployment): it reads the table once, turns each row into one row per
+  column with `stack()`, counts the values, then ranks them. Ranking by a count inside the same query
+  (`QUALIFY ... ORDER BY count(*)`) was refused by Databricks with MISSING_GROUP_BY.
 - **Used by** object and attribute enrichment, relationships, the Silver model, mapping and validation (Nov 28,
   Maaz). **Not used by** subject areas, the Gold model or code.
 - **In a prompt** they are listed most common first, cut at 60 characters, and never shown for a column marked
