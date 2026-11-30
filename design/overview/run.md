@@ -51,6 +51,10 @@ The AI steps were designed together on Nov 28 (Maaz). Prompt texts come later.
   says why. To carry on, the person applies that draft and runs the area again; the new Run starts from what is
   saved. A Run fails, with no draft, when nothing was answered or saved, or when its process crashes.
   The status `stopped` on `application.run` has both a draft and a message.
+- A running Run can be cancelled (Nov 30, Maaz) with **Cancel run** in the web app, by anyone with `CHANGE` who
+  holds the tenant lock. It ends at once as `failed`, "Cancelled by <name>.", so the tenant can start its next Run.
+  Its work checks before each AI call (and each table, for profiling) and stops: calls already sent finish, nothing
+  more is sent, and nothing is saved. A Run that has ended keeps its end; cancelling it again changes nothing.
 - All steps share one engine, `core/runs.py`. Each step adds only its inputs, its answer shape and how its answer is
   saved.
 

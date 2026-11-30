@@ -113,6 +113,8 @@ def execute(conn, run_id, credentials):
         except Exception as error:  # the Run fails with the reason; nothing is saved to the project
             finish(cur, run_id, "failed", message=str(error) or type(error).__name__)
             return
+        if not is_running(conn, run_id):  # cancelled meanwhile: nothing is saved
+            return
         if not answered:
             finish(cur, run_id, "failed", message="No item got an answer, so there is no draft.")
             return
@@ -154,6 +156,8 @@ def _do(cur, run, step, credentials):
     log(cur, run_id, "prepare_context", "completed", f"{len(prepared)} of {len(items)} items to run.")
 
     def call(input_items, **kwargs):
+        if not is_running(cur.connection, run_id):
+            raise RuntimeError("Cancelled.")  # ends the tool loop; the Run keeps the end its cancel gave it
         response, used = ai.call(client, ai_model, run["reasoning_effort_code"], input_items, **kwargs)
         _save_usage(cur, run_id, used)
         return response
@@ -169,6 +173,8 @@ def _do(cur, run, step, credentials):
     log(cur, run_id, "ai_call", "started", f"{len(messages)} calls.")
 
     def one(label):
+        if not is_running(cur.connection, run_id):
+            return label, None, None, None  # cancelled: this call is not sent
         system, user = messages[label]
         try:
             response, used = ai.call(client, ai_model, run["reasoning_effort_code"],
@@ -185,6 +191,8 @@ def _do(cur, run, step, credentials):
                 _save_usage(cur, run_id, used)
             if error:
                 log(cur, run_id, "ai_call", "failed", f"{label}: skipped. {error}")  # RUN-006
+                continue
+            if answer is None:  # not sent: the Run was cancelled
                 continue
             answered += 1
             found, notes = step.records(cur, run, label, answer)
@@ -281,6 +289,22 @@ def list_models(conn):
         return cur.fetchall()
 
 
+def cancel_run(conn, principal_id, run_id):
+    """Cancel a running Run (needs CHANGE): it ends at once as failed, naming who cancelled it, so the tenant can
+    start its next Run (RUN-003). Calls already sent finish; nothing more is sent and nothing is saved. Returns
+    False when the Run had ended already."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT r.tenant_id, r.project_id, p.principal_display_name
+                         FROM application.run AS r, security.principal AS p
+                        WHERE r.run_id = %s AND p.principal_id = %s""", (run_id, principal_id))
+        run = cur.fetchone()
+        if run is None:
+            raise NotFound("ACCESS-001", "Run not found.")
+        require(conn, principal_id, run["tenant_id"], CHANGE, project_id=run["project_id"])
+        with conn.transaction():
+            return finish(cur, run_id, "failed", message=f"Cancelled by {run['principal_display_name']}.")
+
+
 # --- The checks, one per rule ----------------------------------------------------------------------------------------
 # RUN-001 (the Run's tenant is its project's) holds by construction: start_run takes the tenant from the project.
 
@@ -343,13 +367,23 @@ def log(cur, run_id, stage, status, message=None):
 
 
 def finish(cur, run_id, status, change_set_id=None, message=None):
+    """End a running Run. One that has ended already (cancelled, or failed by RUN-003) keeps its end."""
     cur.execute(
         """UPDATE application.run SET run_status = %s, completed_time = CURRENT_TIMESTAMP, failure_message = %s,
                   project_change_set_id = %s, updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER
-            WHERE run_id = %s""",
+            WHERE run_id = %s AND run_status = 'running'""",
         (status, message, change_set_id, run_id),
     )
+    if not cur.rowcount:
+        return False
     log(cur, run_id, "end", "failed" if status == "failed" else "completed", message or status.capitalize() + ".")
+    return True
+
+
+def is_running(conn, run_id):
+    """Whether the Run still runs: its work checks before each AI call (and each table, for profiling), and stops
+    when the Run was cancelled. Takes the connection, so the calls running side by side can ask too."""
+    return conn.execute("SELECT run_status = 'running' FROM application.run WHERE run_id = %s", (run_id,)).fetchone()[0]
 
 
 def _save_usage(cur, run_id, used):

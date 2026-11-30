@@ -433,6 +433,11 @@ def get_run(run_id: int, user=Depends(signed_in), conn=Depends(database)):
     return runs.get_run(conn, user.principal_id, run_id)
 
 
+@app.post("/api/runs/{run_id}/cancel")
+def cancel_run(run_id: int, user=Depends(signed_in), conn=Depends(database)):
+    return {"cancelled": runs.cancel_run(conn, user.principal_id, run_id)}
+
+
 @app.get("/api/runs/{run_id}/events")
 def run_events(run_id: int, user=Depends(signed_in), conn=Depends(database)):
     return runs.get_run(conn, user.principal_id, run_id)["events"]

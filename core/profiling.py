@@ -15,7 +15,7 @@ from core import blocks, change_sets, databricks
 from core.access import CHANGE, require
 from core.enrichment import picked_tables
 from core.problems import NotFound, Refused
-from core.runs import finish, log, run_003, run_005
+from core.runs import finish, is_running, log, run_003, run_005
 
 COLUMNS_PER_QUERY = 50
 STRING = ("string", "varchar", "char", "text")
@@ -148,6 +148,8 @@ def execute(conn, run_id, secret):
                         samples.setdefault(columns[int(r["c"])]["attribute_name"], []).append(r["v"])
                 records += profile_records(table, columns, rows, samples)
                 log(cur, run_id, "profile", "completed", f"Profiled {done} of {len(tables)} tables.")
+                if not is_running(conn, run_id):  # cancelled: nothing is saved
+                    return
         except Exception as error:  # the Run fails with the reason, as AI Runs do; nothing is saved to the project
             finish(cur, run_id, "failed", message=str(error) or type(error).__name__)
             return

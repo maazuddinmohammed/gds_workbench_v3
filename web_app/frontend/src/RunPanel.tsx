@@ -159,6 +159,22 @@ function useRun(ctx: Ctx, runId: number | null, onEnded?: () => void) {
   return run?.run_id === runId ? run : null;
 }
 
+/** Cancels a running Run (it needs the Tenant Lock, like any change); the Run's next read shows it ended. */
+function CancelRun({ ctx, runId }: { ctx: Ctx; runId: number }) {
+  const [sent, setSent] = useState(false);
+  const cancel = () => {
+    setSent(true);
+    api("POST", `/api/runs/${runId}/cancel`).catch((error) => { setSent(false); ctx.showError(error); });
+  };
+  return (
+    <div className="workflow-cancel-action">
+      <button className="button button-secondary button-small" type="button" disabled={sent} onClick={cancel}>
+        {sent ? "Cancelling…" : "Cancel run"}
+      </button>
+    </div>
+  );
+}
+
 export function RunDetail({ ctx, runId, onEnded }: { ctx: Ctx; runId: number; onEnded?: () => void }) {
   const run = useRun(ctx, runId, onEnded);
   const [tab, setTab] = useState<"overview" | "log" | "usage" | "draft">("overview");
@@ -181,6 +197,7 @@ export function RunDetail({ ctx, runId, onEnded }: { ctx: Ctx; runId: number; on
 
   return (
     <article>
+      {run.run_status === "running" && <CancelRun ctx={ctx} runId={run.run_id} />}
       <header className="workflow-run-detail-header">
         <div><small>Run {run.run_id}</small><strong>{run.project_workflow}</strong></div>
         <RunBadge status={run.run_status} />
