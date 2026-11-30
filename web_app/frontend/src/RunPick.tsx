@@ -1,5 +1,6 @@
 // What a Run works on, chosen in the Run dialog as the prototype draws it: scope tables (all chosen to start, a locked
-// row left out where the Run would leave it as saved), one subject area, or entities of the Silver or Gold model.
+// row left out where the Run would leave it as saved), one subject area (with whether its Silver or Gold model is
+// built yet, Nov 30, Maaz), or entities of the Silver or Gold model.
 // It reads what it lists and hands back the request the Run takes (design/overview/run.md).
 
 import { useEffect, useState } from "react";
@@ -7,13 +8,13 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ScopeTable } from "./api";
 import type { Row } from "./Records";
-import { tableKey } from "./Records";
-import { toggled } from "./proto";
+import { builtFrom, tableKey } from "./Records";
+import { Built, toggled } from "./proto";
 
 export type Pick =
   | { kind: "none" }
   | { kind: "tables"; lockPart?: string } // lockPart: the part whose locked rows a Run leaves as saved
-  | { kind: "area" }
+  | { kind: "area"; model: Layer } // model: whose built state the list shows, Silver or Gold
   | { kind: "entities"; field: "mappings" | "code_files"; done: string; doneWord: string }; // done: the part per entity
 
 type Layer = "operational" | "dimensional";
@@ -41,14 +42,17 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
     };
   }
   if (pick.kind === "area") {
-    const [areas, tables, scope] = await Promise.all([read(ctx, "subject_area"), read(ctx, "subject_area_table"),
-      api<ScopeTable[]>("GET", `/api/projects/${ctx.projectId}/scope`)]);
+    const [areas, tables, scope, silverSources, goldSources] = await Promise.all([read(ctx, "subject_area"),
+      read(ctx, "subject_area_table"), api<ScopeTable[]>("GET", `/api/projects/${ctx.projectId}/scope`),
+      read(ctx, "operational_entity_source"), read(ctx, "dimensional_entity_source")]);
     const cols = new Map(scope.map((t) => [tableKey(t), t.column_count]));
     return {
-      title: "Subject area for this Run", head: ["Subject area", "Tables", "Columns"], one: true,
+      title: "Subject area for this Run", head: ["Subject area", "Tables", "Columns", pick.model === "operational" ? "Silver model" : "Gold model"], one: true,
       lines: areas.filter((a) => a.is_active).map((a) => {
         const mine = tables.filter((t) => t.is_active && t.subject_area_name === a.subject_area_name);
-        return { key: String(a.subject_area_name), cells: [String(a.subject_area_name), mine.length, mine.reduce((n, t) => n + (cols.get(tableKey(t)) ?? 0), 0)] };
+        const built = builtFrom(mine, silverSources, goldSources)[pick.model === "operational" ? "silver" : "gold"].size;
+        return { key: String(a.subject_area_name), cells: [String(a.subject_area_name), mine.length,
+          mine.reduce((n, t) => n + (cols.get(tableKey(t)) ?? 0), 0), <Built built={built > 0} count={built} />] };
       }),
       request: (keys) => ({ subject_area_name: keys[0] }),
     };

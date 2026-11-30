@@ -75,14 +75,14 @@ export const STEPS: Record<string, StepDef> = {
     title: "Silver Model",
     about: "The AI builds the operational model for one subject area, working with tools: entities, attributes, where each comes from, and links. Apply one area before running the next.",
     actions: [{ workflow: "operational", label: "Run Silver Model" }],
-    pick: { kind: "area" },
+    pick: { kind: "area", model: "operational" },
     View: modelView("operational"),
   },
   gold: {
     title: "Gold Model",
     about: "The AI builds facts and dimensions for one subject area from its Silver entities, working with tools.",
     actions: [{ workflow: "dimensional", label: "Run Gold Model" }],
-    pick: { kind: "area" },
+    pick: { kind: "area", model: "dimensional" },
     View: modelView("dimensional"),
   },
   mapping: {

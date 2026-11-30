@@ -26,3 +26,14 @@ export function useScope(ctx: Ctx, version: number) {
 }
 
 export const tableKey = (r: { object_schema?: unknown; object_name?: unknown }) => `${r.object_schema}.${r.object_name}`;
+
+const entityKey = (m: string, r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
+
+/** The entities built from a subject area's tables, as schema.name: the Silver ones with a source among the tables,
+ * and the Gold ones built from those. */
+export function builtFrom(tables: Row[], silverSources: Row[], goldSources: Row[]) {
+  const keys = new Set(tables.map(tableKey));
+  const silver = new Set(silverSources.filter((x) => x.is_active && keys.has(tableKey(x))).map((x) => entityKey("operational", x)));
+  const gold = new Set(goldSources.filter((x) => x.is_active && silver.has(entityKey("operational", x))).map((x) => entityKey("dimensional", x)));
+  return { silver, gold };
+}
