@@ -119,4 +119,5 @@ def test_bridge_vsix_carries_what_the_extension_reads_next_to_it(tmp_path):
         package = json.loads(archive.read("extension/package.json"))
     assert {"[Content_Types].xml", "extension/extension.js", "extension/atlas.py", "extension/workbench.html"} <= names
     assert f'Id="{package["name"]}" Version="{package["version"]}" Publisher="{package["publisher"]}"' in manifest
+    assert f"extension/{package['icon']}" in names and f"<Icon>extension/{package['icon']}</Icon>" in manifest  # its icon
     assert mcp["mcpServers"]["atlas"]["url"] == "http://127.0.0.1:8001/mcp"

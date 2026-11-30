@@ -133,10 +133,14 @@ VSIX_MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{engine}"/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/>
     </Properties>
+    <Icon>extension/{icon}</Icon>
   </Metadata>
   <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
   <Dependencies/>
-  <Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/{icon}" Addressable="true"/>
+  </Assets>
 </PackageManifest>
 """
 
@@ -145,14 +149,15 @@ CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
   <Default Extension=".json" ContentType="application/json"/><Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".py" ContentType="text/plain"/><Default Extension=".html" ContentType="text/html"/>
   <Default Extension=".txt" ContentType="text/plain"/><Default Extension=".vsixmanifest" ContentType="text/xml"/>
+  <Default Extension=".png" ContentType="image/png"/>
 </Types>
 """
 
 
 def build_bridge(dist=DIST, mcp_url=None):
     """dist/bridge.vsix: the Atlas Bridge extension, packed the way VS Code installs it (Extensions: Install from
-    VSIX), with the plugin's helper script, Local Workbench page and MCP address next to extension.js. Written here
-    with zipfile, so no packaging tool is needed."""
+    VSIX), with the plugin's helper script, Local Workbench page and MCP address next to extension.js, and the Atlas
+    icon VS Code shows for it. Written here with zipfile, so no packaging tool is needed."""
     dist.mkdir(parents=True, exist_ok=True)
     target = dist / "bridge.vsix"
     target.unlink(missing_ok=True)
@@ -160,7 +165,7 @@ def build_bridge(dist=DIST, mcp_url=None):
     with zipfile.ZipFile(target, "w") as archive:
         add(archive, "extension.vsixmanifest", VSIX_MANIFEST.format(**package, engine=package["engines"]["vscode"]))
         add(archive, "[Content_Types].xml", CONTENT_TYPES)
-        for path in (ROOT / "bridge" / "package.json", ROOT / "bridge" / "extension.js",
+        for path in (ROOT / "bridge" / "package.json", ROOT / "bridge" / "extension.js", ROOT / "bridge" / package["icon"],
                      ROOT / "plugin" / "scripts" / "atlas.py", ROOT / "plugin" / "scripts" / "workbench.html"):
             add(archive, f"extension/{path.name}", path.read_bytes())
         add(archive, "extension/mcp.json", mcp_json(mcp_url))
