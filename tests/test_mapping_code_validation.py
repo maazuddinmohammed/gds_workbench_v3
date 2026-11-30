@@ -148,3 +148,12 @@ def test_the_driving_source_is_marked_in_the_mapping_input_and_gives_the_code_it
     assert apply(s, {"operational_object_mapping": [vague]}) == []
     _, _, _, inputs = step_run(s, "operational_code", {"code_files": [ACCOUNT]})
     assert "WHERE k._batch_id = :batch_id" in inputs["starter_sql"]
+
+
+def test_a_table_list_given_as_text_is_a_problem_of_its_record_and_the_draft_still_opens(s):
+    documents = mapped(s)
+    broken = documents["operational_object_mapping"][0] | {"operational_object_mapping_tables": "gds_raw.kna1 k"}
+    draft = change_sets.make_draft(s.conn, s.ben, s.sales, {"operational_object_mapping": [broken]}, "text tables")
+    assert [(p.rule_id, p.record) for p in change_sets.validate(s.conn, s.ben, draft)] == [("DATABASE", 0)]
+    assert "invalid input syntax for type json" in change_sets.validate(s.conn, s.ben, draft)[0].message
+    assert change_sets.get_change_set(s.conn, s.ben, draft)["counts"] == {}  # the review opens; the record is left out

@@ -33,6 +33,7 @@ from core.problems import NotFound, Problem
 LOCK_RESPECTING_SOURCES = ("ai_run", "vscode_push")  # CHANGE-SET-005: these may not change a locked row
 PAGE_SIZE = 50
 JSON_VALUES = {"validation_comparison_value"}  # a JSONB column that may hold a plain number or text
+REFUSALS = (psycopg.errors.IntegrityError, psycopg.errors.DataError)  # a record the database refuses: a DATABASE problem
 
 
 @dataclass(frozen=True)
@@ -380,21 +381,23 @@ def _look_up(cur, part, records, owner):
 
 def _save_all(cur, part, writes):
     """Save the part's records: for each, (its row's id, the database's refusal or None). All in one batch; when the
-    database refuses one, again one by one, each in its own savepoint, so each refused record is named."""
+    database refuses one, again one by one, each in its own savepoint, so each refused record is named. A refusal is
+    a broken check or key, or a value of the wrong kind, such as text where a column holds a JSON list (Nov 30: such
+    a value made the review fail instead of naming the record)."""
     conn = cur.connection
     try:
         with conn.transaction(), conn.pipeline():
             sent = [_save(conn.cursor(row_factory=dict_row), part, ids, record, row_id, change)
                     for _, record, ids, row_id, change, _ in writes]
         return [(saved(), None) for saved in sent]
-    except psycopg.errors.IntegrityError:
+    except REFUSALS:
         pass
     found = []
     for _, record, ids, row_id, change, _ in writes:
         try:
             with conn.transaction():
                 found.append((_save(cur, part, ids, record, row_id, change)(), None))
-        except psycopg.errors.IntegrityError as error:
+        except REFUSALS as error:
             found.append((None, error))
     return found
 
