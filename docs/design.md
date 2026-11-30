@@ -95,6 +95,9 @@ tool's own description say the same. What was decided:
   else's).
 - **Profiling**: one list of batch IDs per Run for the tables that name a batch column, `environment_code` (`dev` if
   left out), and the Run applies its own change set at the end. No masking check; that is ingestion's job.
+  Any error fails the Run with its reason, as AI Runs do (Nov 30, first deployment: an error it did not expect left a
+  Run "running" after its first log line). A Key Vault value whose app setting is missing names the parameter, never
+  its value, which may be the secret itself.
 - **`execute_databricks_sql`**: one statement that reads (Nov 29, Maaz; v2 took 25, see `databricks.md`), checked
   with `sqlglot` (package approved), named by `tenant_code` and `environment_code` only, at most 50 rows, values
   returned as they are, and its own per-person switch (ACCESS-010, Approved).

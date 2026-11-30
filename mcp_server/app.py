@@ -562,8 +562,8 @@ def load_upload_into_change_set(kind: str, change_set_id: int, upload_number: in
 
 
 def secret(name):
-    """A Key Vault secret's value: App Service puts Key Vault references in its settings, by name."""
-    return os.environ[name]
+    """A Key Vault secret's value, or None: App Service puts Key Vault references in its settings, by name."""
+    return os.environ.get(name)
 
 
 def profiling_answer(conn, user, run_id):
