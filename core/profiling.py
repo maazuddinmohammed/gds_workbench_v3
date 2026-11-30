@@ -148,8 +148,8 @@ def execute(conn, run_id, secret):
                         samples.setdefault(columns[int(r["c"])]["attribute_name"], []).append(r["v"])
                 records += profile_records(table, columns, rows, samples)
                 log(cur, run_id, "profile", "completed", f"Profiled {done} of {len(tables)} tables.")
-        except (Refused, RuntimeError, OSError, ValueError) as error:
-            finish(cur, run_id, "failed", message=str(error))
+        except Exception as error:  # the Run fails with the reason, as AI Runs do; nothing is saved to the project
+            finish(cur, run_id, "failed", message=str(error) or type(error).__name__)
             return
         change_set_id = change_sets.save_draft(conn, run["project_id"], run["started_by_principal_id"],
                                                {"attribute_profile": records}, f"Profiling: run {run_id}", "ai_run",

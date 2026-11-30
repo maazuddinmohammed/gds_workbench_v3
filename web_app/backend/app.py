@@ -385,8 +385,8 @@ def ai_credentials():
 
 
 def secret(name):
-    """A Key Vault secret's value: Databricks Apps put the App's secrets in its settings, by name."""
-    return os.environ[name]
+    """A Key Vault secret's value, or None: Databricks Apps put the App's secrets in its settings, by name."""
+    return os.environ.get(name)
 
 
 def execute_in_background(run_id, workflow):

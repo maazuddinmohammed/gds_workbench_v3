@@ -54,3 +54,42 @@ def test_a_batched_table_needs_batch_ids(demo_data):
     assert cur.fetchone() == {"project_workflow": "profiling",
                               "run_request_document": {"environment_code": "dev", "batch_ids": ["1"]}}
     assert blocks.scope_tables(cur, d.sales)[0]["batch_attribute_name"] == "batch_id"
+
+
+def profiling_run_with_a_key_vault_token(d):
+    """A profiling Run of KNA1 in ACME, whose data lake holds the token itself in a value marked Key Vault."""
+    take_lock(d.conn, d.ben, d.acme)
+    d.conn.execute("""INSERT INTO project.project_input_scope (project_id, object_id)
+                      SELECT %s, object_id FROM core.object WHERE object_name = 'KNA1'""", (d.sales,))
+    d.conn.execute("INSERT INTO reference.environment (environment_code, environment_name) VALUES ('dev', 'Dev')")
+    for code, value, is_key_vault in (("databricks_host_name", "adb-1.example.invalid", False),
+                                      ("databricks_http_path", "/sql/1.0/warehouses/abc", False),
+                                      ("databricks_token", "dapi-the-token-itself", True)):
+        d.conn.execute("""INSERT INTO reference.connection_parameter
+                              (connection_parameter_code, connection_parameter_name, is_key_vault)
+                          VALUES (%s, %s, %s)""", (code, code, is_key_vault))
+        d.conn.execute("""INSERT INTO core.connection_value (connection_id, environment_id, connection_parameter_id,
+                                                             connection_value)
+                          SELECT t.data_lake_connection_id, e.environment_id, p.connection_parameter_id, %s
+                            FROM core.tenant AS t, reference.environment AS e, reference.connection_parameter AS p
+                           WHERE t.tenant_id = %s AND e.environment_code = 'dev' AND p.connection_parameter_code = %s""",
+                       (value, d.acme, code))
+    return profiling.start_run(d.conn, d.ben, d.sales, {})
+
+
+def run_end(d, run_id):
+    return d.conn.execute("SELECT run_status, failure_message FROM application.run WHERE run_id = %s",
+                          (run_id,)).fetchone()
+
+
+def test_a_key_vault_token_with_no_app_setting_fails_the_run_naming_the_parameter_not_its_value(demo_data):
+    run_id = profiling_run_with_a_key_vault_token(demo_data)
+    profiling.execute(demo_data.conn, run_id, secret=lambda name: None)  # the app has no setting of that name
+    assert run_end(demo_data, run_id) == (
+        "failed", "databricks_token is a Key Vault value, and the app has no setting of the name it holds.")
+
+
+def test_an_unexpected_error_fails_the_run_instead_of_leaving_it_running(demo_data):
+    run_id = profiling_run_with_a_key_vault_token(demo_data)
+    profiling.execute(demo_data.conn, run_id, secret={}.__getitem__)  # raises KeyError, which nothing expects
+    assert run_end(demo_data, run_id)[0] == "failed"

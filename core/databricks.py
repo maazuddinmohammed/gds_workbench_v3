@@ -5,8 +5,8 @@ One piece of calling code, like core/ai.py: the Databricks SQL Statement Executi
 urllib, so no package is needed. The connection values come from the tenant's data lake connection for an
 environment (`core.connection_value`): `databricks_host_name`, `databricks_http_path` and `databricks_token`, as in
 v2. A parameter marked `is_key_vault` holds a secret's name, never the secret: the app passes `secret(name)`, which
-reads it from its own settings (App Service and Databricks Apps put Key Vault secrets there). core/ never reads
-settings itself.
+reads it from its own settings (App Service and Databricks Apps put Key Vault secrets there), or None when there is
+no such setting. core/ never reads settings itself.
 
 A person's own SQL (`execute_sql`) is checked first with the rules in docs/rules/databricks-sql.md, one function per
 rule ID, and runs only when it is one statement that reads.
@@ -122,7 +122,10 @@ def _statement(values, secret, sql, parameters=None, row_limit=None):
     `manifest.truncated` when there were more."""
     def value(name):
         raw, is_secret = values[name]
-        return secret(raw) if is_secret else raw
+        found = secret(raw) if is_secret else raw
+        if not found:  # named by the parameter, never by its value, which may be the secret itself
+            raise RuntimeError(f"{name} is a Key Vault value, and the app has no setting of the name it holds.")
+        return found
 
     host, token = value("databricks_host_name"), value("databricks_token")
     warehouse = value("databricks_http_path").rstrip("/").rsplit("/", 1)[-1]
