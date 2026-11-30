@@ -76,6 +76,9 @@ later the MCP server shows it at `/health/live` and the web app at `/health`, so
    It runs every install file (`00` to `99`), the seed files and the starter prompts, in order, then switches off the
    AI models a deployment cannot call (below). `00_preflight.sql` stops it unless the database is empty, it stops at
    the first file that fails (that file leaves nothing behind), and `99_verify_install.sql` checks the result.
+
+   In a Windows cmd window, paste the password with a right-click: the hidden prompt takes Ctrl+V as a character, and
+   the server then answers "password authentication failed".
 5. The app logins `gds_web_runtime` and `gds_mcp_runtime` belong to the whole server, so v2's are kept with their
    passwords and there is nothing to do. Only on a server without them would the install make them, with no password;
    then give each one in psql: `ALTER ROLE gds_mcp_runtime PASSWORD '...';`
