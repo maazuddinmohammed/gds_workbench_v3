@@ -46,3 +46,7 @@ thead th { text-transform: capitalize !important; }
 .sql-view .sql-number { color: #b45309; }
 .sql-view .sql-placeholder { color: #7c3aed; font-weight: 600; }
 .sql-view .sql-comment { color: #7a8396; font-style: italic; }
+/* Subject Areas (Nov 30, Maaz): the area's name and description take a narrower column than v2.css gives them, so
+   Tables and Columns sit closer to the name; the description wraps to two lines instead of being cut on one. */
+.subject-area-ledger .subject-area-name-cell, .subject-area-ledger .subject-area-name-cell > small { max-width: 20rem; }
+.subject-area-ledger .subject-area-name-cell > small { white-space: normal; }
