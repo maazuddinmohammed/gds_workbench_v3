@@ -42,8 +42,9 @@ on its own, with absolute paths and the link in double quotes (`python` in place
 
 When the person says "start Atlas", or asks for Atlas work without saying what:
 
-1. `list_tenants`: it signs them in and shows their role, MCP access and SQL access in each tenant. Look in the
-   working folder for snapshot folders: each one's `gds.json` names its tenant, project and version, and its
+1. `list_tenants`: it signs them in and shows their role, MCP access and SQL access in each tenant. The working
+   folder is where snapshot folders go: suggest the current working directory (the folder open in the editor), by its
+   full path. Look in it for snapshot folders: each one's `gds.json` names its tenant, project and version, and its
    `problems.json` the change set it pushed into.
 2. Show this list, numbered, and wait for their pick. Put "Carry on in `<folder>`" first for each snapshot folder,
    with where it stands.
@@ -60,6 +61,8 @@ When the person says "start Atlas", or asks for Atlas work without saying what:
 
    When their message already says what they want, skip the list.
 3. Work out what the pick needs, then ask everything still open in one message, each question with your suggestion:
+   - The working folder: the current working directory, by its full path, unless they name another. Never the plugin
+     folder or a temporary folder. Ask also when the work pulls nothing yet, before the first pull.
    - The tenant and the project (`list_projects`): ask only when more than one fits. A role without `CHANGE` can only
      read: say so, and offer to explain.
    - What the work covers: which tables, subject areas or entities, and whether the steps before it are done
@@ -83,9 +86,9 @@ Their answers hold for this chat; ask again in a new one.
 1. A snapshot folder in the working folder (`<tenant>-<project>/` or `<tenant>-metadata/`, with `gds.json`) may
    already hold the work, and its `problems.json` names the change set it pushes into.
 2. To pull: `create_snapshot` (kind `project` with `project_name`, or kind `metadata` for the tenant's catalog), then
-   the helper's pull into `<working folder>/<tenant code>-<project name>/` or `<tenant code>-metadata/` (a character a
-   folder name cannot hold becomes `_`). A pull replaces the folder, so pull again only to start fresh, after the last
-   push is applied or the person gives up its changes.
+   the helper's pull into `<working folder>/<tenant code>-<project name>/` or `<tenant code>-metadata/`, in the working
+   folder the person confirmed at the start (a character a folder name cannot hold becomes `_`). A pull replaces the
+   folder, so pull again only to start fresh, after the last push is applied or the person gives up its changes.
 3. Read `README.md`, then what it says to read first: `context_records/agent.jsonl` (what earlier sessions learned)
    and the `_` overview files. Open other files only as the task needs them, and search the folder rather than
    reading it all.
