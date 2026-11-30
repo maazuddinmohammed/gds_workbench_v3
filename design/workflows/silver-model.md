@@ -103,7 +103,9 @@ Email has no samples because it is marked `is_pii`.
 **What each link kind becomes.** A `foreign_key` becomes a link attribute, such as Contact's `CustomerID`
 pointing at Customer. An `extension` makes the two tables one entity. A `same_business_key` makes one entity fed by
 both systems, such as Customer from Salesforce Account and the SAP customer table. A `same_code_list` becomes one
-merged code entity, such as Country.
+merged code entity, such as Country. Any other code column (a type, status or category) stays an attribute of its
+entity: a code entity is made only from a code table or a code list several tables share (Nov 30, Maaz: one code
+entity per code column gave GRDM about 200 entities, many of one column).
 
 **One row per system, or merged.** By default an entity keeps one row per system: Northwind in both Salesforce and
 SAP is two Customer rows, told apart by `SourceSystemID`, and each system loads on its own. A **merged** entity

@@ -68,10 +68,11 @@ over the defaults below.
    entity; `same_business_key` makes one entity fed by both systems; `same_code_list` makes one shared code entity.
    Every column with a `foreign_key` in `links_to` becomes a link attribute, so the model connects everything the
    tables connect.
-3. **Code columns.** A column holding codes from a short list (a type, status, category or state with few distinct
-   values, such as `customer_type`) and no code table in scope becomes a link to a code entity of type `reference`,
-   built from that column's distinct values, with the code as its natural key. Columns of other tables holding the
-   same codes link to the same code entity.
+3. **Code columns.** A column holding codes from a short list (a type, status, category or state, such as
+   `customer_type`) stays an attribute of the entity it belongs to: do not make an entity for one column. Make a code
+   entity of type `reference` only from a code table in scope, or for a code list several tables share (a
+   `same_code_list` link), built from those columns' distinct values with the code as its natural key; each of those
+   columns then links to it.
 4. **Keep the columns.** Keep every business column of the tables an entity is built from, also when the profile
    shows it empty today. Leave out only technical load columns (a batch id, a load time, a lake row id) and columns
    that repeat another column exactly.
