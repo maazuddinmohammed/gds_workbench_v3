@@ -40,7 +40,8 @@ People use it from VS Code (plugin + Bridge + Local Workbench) and from a web ap
 ## Layout (filled in step by step)
 
 - `database/install/` numbered table scripts, one schema per area like v2 (list in `docs/plan.md`)
-- `database/seed/` reference data and starter prompts, `database/demo/` demo data for local testing only
+- `database/seed/` reference data and starter prompts, `database/demo/` demo data for local testing only,
+  `database/manual/` SQL files Maaz runs by hand, never by the install
 - `core/` Python logic shared by everything
 - `web_app/backend/` FastAPI (Databricks App), `web_app/frontend/` React
 - `mcp_server/` MCP server (Azure App Service), also serves the Bridge's pull/check/push
