@@ -1,15 +1,17 @@
 // What a Run works on, chosen in the Run dialog as the prototype draws it: scope tables (all chosen to start, a locked
-// row left out where the Run would leave it as saved), one subject area (with whether its Silver or Gold model is
-// built yet, Nov 30, Maaz), or entities of the Silver or Gold model.
+// row left out where the Run would leave it as saved), one subject area, or entities of the Silver or Gold model.
+// The areas come in the suggested order, each with its last Run of this model (Nov 30, Maaz: which areas he ran;
+// what is built says less, as a Run for one area also builds entities from tables other areas share).
 // It reads what it lists and hands back the request the Run takes (design/overview/run.md).
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
-import type { ScopeTable } from "./api";
+import type { RunSummary, ScopeTable } from "./api";
 import type { Row } from "./Records";
-import { builtFrom, tableKey } from "./Records";
-import { Built, toggled } from "./proto";
+import { tableKey } from "./Records";
+import { toggled } from "./proto";
+import { when } from "./ui";
 
 export type Pick =
   | { kind: "none" }
@@ -42,17 +44,17 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
     };
   }
   if (pick.kind === "area") {
-    const [areas, tables, scope, silverSources, goldSources] = await Promise.all([read(ctx, "subject_area"),
-      read(ctx, "subject_area_table"), api<ScopeTable[]>("GET", `/api/projects/${ctx.projectId}/scope`),
-      read(ctx, "operational_entity_source"), read(ctx, "dimensional_entity_source")]);
+    const [order, tables, scope, runs] = await Promise.all([
+      api<string[]>("GET", `/api/projects/${ctx.projectId}/subject-areas/run-order`), read(ctx, "subject_area_table"),
+      api<ScopeTable[]>("GET", `/api/projects/${ctx.projectId}/scope`), api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs?limit=500`)]);
     const cols = new Map(scope.map((t) => [tableKey(t), t.column_count]));
     return {
-      title: "Subject area for this Run", head: ["Subject area", "Tables", "Columns", pick.model === "operational" ? "Silver model" : "Gold model"], one: true,
-      lines: areas.filter((a) => a.is_active).map((a) => {
-        const mine = tables.filter((t) => t.is_active && t.subject_area_name === a.subject_area_name);
-        const built = builtFrom(mine, silverSources, goldSources)[pick.model === "operational" ? "silver" : "gold"].size;
-        return { key: String(a.subject_area_name), cells: [String(a.subject_area_name), mine.length,
-          mine.reduce((n, t) => n + (cols.get(tableKey(t)) ?? 0), 0), <Built built={built > 0} count={built} />] };
+      title: "Subject area for this Run, in the suggested order", head: ["Order", "Subject area", "Tables", "Columns", "Last Run"], one: true,
+      lines: order.map((area, i) => {
+        const mine = tables.filter((t) => t.is_active && t.subject_area_name === area);
+        const last = runs.find((r) => r.project_workflow === pick.model && r.subject_area_name === area); // newest first
+        return { key: area, cells: [i + 1, area, mine.length, mine.reduce((n, t) => n + (cols.get(tableKey(t)) ?? 0), 0),
+          last ? `Run ${last.run_id} · ${outcome(last)} · ${when(last.started_time)}` : "Not run"] };
       }),
       request: (keys) => ({ subject_area_name: keys[0] }),
     };
@@ -66,6 +68,12 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
     })),
     request: (keys) => ({ [pick.field]: keys.map((k) => { const [s, n] = split(k); return { [`${layer}_entity_schema_name`]: s, [`${layer}_entity_name`]: n }; }) }),
   };
+}
+
+/** How a Run ended, in a word or two: where its draft stands, or why there is none. */
+function outcome(r: RunSummary) {
+  if (r.run_status === "running" || r.run_status === "failed") return r.run_status === "running" ? "Running" : "Failed";
+  return { draft: "Draft waiting", applied: "Applied", rejected: "Rejected" }[r.project_change_set_status ?? ""] ?? "No change";
 }
 
 /** The picker; it reports the Run's request, or null while nothing is chosen. */

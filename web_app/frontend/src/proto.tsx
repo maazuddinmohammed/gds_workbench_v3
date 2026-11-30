@@ -13,11 +13,10 @@ import { Badge, whyNoChange } from "./ui";
 export const lockWord = (locked: unknown) => (locked ? "Locked" : "Open");
 export const onOff = (active: unknown) => (active === false ? "Inactive" : "Active");
 const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
-/** Whether a subject area's Silver or Gold model is built, and from how many entities when `count` is given. */
-export const Built = ({ built, count }: { built: boolean; count?: number }) => (
+/** Whether a subject area's Silver or Gold model has entities built from it. */
+export const Built = ({ built }: { built: boolean }) => (
   <span className={`build-status is-${built ? "complete" : ""}`} title={built ? "Built" : "Not built yet"}>
-    <span className="build-status-icon">{built ? CHECK : null}</span>
-    <span className="build-status-text">{built ? (count ? `Built · ${count} entit${count === 1 ? "y" : "ies"}` : "Built") : "Not built yet"}</span>
+    <span className="build-status-icon">{built ? CHECK : null}</span><span className="build-status-text">{built ? "Built" : "Not built yet"}</span>
   </span>
 );
 export const ActiveBadge = ({ active }: { active: unknown }) => <Badge kind={active === false ? "neutral" : "success"}>{onOff(active)}</Badge>;

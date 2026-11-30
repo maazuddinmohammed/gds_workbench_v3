@@ -84,6 +84,7 @@ ROUTES = [
     ("POST", "/api/change-sets/{kind}/{change_set_id}/reject", None, "change"),
     ("POST", "/api/projects/{project_id}/runs", {"project_workflow": "object_enrichment"}, "change"),
     ("GET", "/api/projects/{project_id}/runs", None, "read"),
+    ("GET", "/api/projects/{project_id}/subject-areas/run-order", None, "read"),
     ("GET", "/api/runs/{run_id}", None, "read"),
     ("GET", "/api/runs/{run_id}/events", None, "read"),
     ("POST", "/api/runs/{run_id}/cancel", None, "change"),

@@ -94,6 +94,7 @@ If a new term comes up, add it here.
 | Enrichment | AI-written descriptions, keys and PII flags for tables and columns, owned by the project. |
 | Relationship | A link between two source columns, found by the relationships step (v2: Analysis Result). |
 | Subject area | A business group of tables, like Sales. Decides which tables a Silver or Gold Run works on. A table can be in more than one. |
+| Suggested order | The order the Silver and Gold Run dialogs list the subject areas in: an area after the areas its tables point at. A suggestion only. |
 | Related table | A table outside the subject area at the other end of a link from one of the area's tables. Given to the Run with only its keys and linking columns, marked as related. |
 | Related entity | An entity outside the area's own that the area's entities link to, or that is built from a related table. Given to a model Run as one short line. |
 | Foreign key candidate | A column that points at another record, such as Contact.AccountId. Marked in attribute enrichment (`is_foreign_key_candidate`). |

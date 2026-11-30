@@ -190,3 +190,9 @@ def test_a_cancelled_model_run_sends_no_call(s):
     run = runs.get_run(s.conn, s.ben, run_id)
     assert (run["run_status"], run["failure_message"]) == ("failed", "Cancelled by Ben (Developer).")
     assert "ai_call" not in [e["run_event_stage"] for e in run["events"]]
+
+
+def test_the_runs_list_names_the_area_a_model_run_was_for(s):
+    run_id = runs.start_run(s.conn, s.ben, s.sales, "operational", {"subject_area_name": "Workforce"})
+    [listed] = [r for r in runs.list_runs(s.conn, s.ben, s.sales) if r["run_id"] == run_id]
+    assert (listed["project_workflow"], listed["subject_area_name"]) == ("operational", "Workforce")

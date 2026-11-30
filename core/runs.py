@@ -267,6 +267,7 @@ def list_runs(conn, principal_id, project_id, limit=20, via_mcp=False):
         require(conn, principal_id, project["tenant_id"], READ, project_id=project_id, via_mcp=via_mcp)
         cur.execute(
             """SELECT r.run_id, r.project_workflow, r.run_status, r.started_time, r.completed_time, r.failure_message,
+                      r.run_request_document ->> 'subject_area_name' AS subject_area_name,
                       r.project_change_set_id, cs.project_change_set_status, m.agent_model_display_name,
                       (SELECT sum(cost_usd) FROM application.run_model_request AS q WHERE q.run_id = r.run_id) AS cost_usd
                  FROM application.run AS r

@@ -186,6 +186,7 @@ export type RunSummary = {
   failure_message: string | null;
   project_change_set_id: number | null;
   project_change_set_status: string | null;
+  subject_area_name: string | null; // a Silver or Gold model Run's area
   agent_model_display_name: string | null;
   cost_usd: number | null;
 };
