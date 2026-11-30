@@ -1,8 +1,9 @@
 """Load order: the order a model's entities must load in, parents first, worked out from the links without AI
 (design/workflows/silver-model.md, "Load order"). Entities whose parents have all loaded share a number, so they can
 load at the same time. It writes a draft like every change; a person can also edit the order by hand. A link from an
-entity to itself is ignored. Entities in a loop are named and ordered by name after the others. A locked entity keeps
-its order.
+entity to itself is ignored. Entities that link to each other in a loop load as one group, sharing a number after
+the group's parents, and are named (Nov 30: each used to get a number of its own, and so did every entity below
+them, which numbered a big model one by one). A locked entity keeps its order.
 """
 
 from psycopg.rows import dict_row
@@ -15,25 +16,34 @@ from core.problems import NotFound
 
 def work_out(ledger):
     """({entity key: order from 1}, entities in a loop): every active entity after all its parents, sharing its number
-    with every entity that can load at the same time."""
+    with every entity that can load at the same time; the entities of a loop share one."""
     m = ledger.model.m
     active = {k: e for k, e in ledger.entities.items() if e["is_active"]}
     parents = {k: {ledger.model.key(a["link_to"], "parent_") for a in e["attributes"].values()
                    if a["is_active"] and a["link_to"] and a["link_to"].get("is_active", True)} & active.keys() - {k}
                for k, e in active.items()}
+    above = {k: _above(k, parents) for k in active}  # every entity k needs loaded first, directly or not
+    group = {k: {j for j in above[k] if k in above[j]} | {k} for k in active}  # k's loop, or k alone
+    needs = {k: set().union(*(parents[j] for j in group[k])) - group[k] for k in active}
     order, placed, step = {}, set(), 0
     while len(placed) < len(active):
-        ready = [k for k in active if k not in placed and parents[k] <= placed]
-        if not ready:
-            break
+        ready = [k for k in active if k not in placed and needs[k] <= placed]
         step += 1
         order.update({k: step for k in ready})
         placed |= set(ready)
-    loop = sorted(k for k in active if k not in placed)
-    for k in loop:
-        step += 1
-        order[k] = step
+    loop = sorted(k for k in active if len(group[k]) > 1)
     return order, [f"{active[k][f'{m}_entity_schema_name']}.{active[k][f'{m}_entity_name']}" for k in loop]
+
+
+def _above(key, parents):
+    """The entities `key` links up to, directly or through others."""
+    seen, todo = set(), list(parents[key])
+    while todo:
+        k = todo.pop()
+        if k not in seen:
+            seen.add(k)
+            todo += parents[k]
+    return seen
 
 
 def make_draft(conn, principal_id, project_id, model_name, via_mcp=False):
