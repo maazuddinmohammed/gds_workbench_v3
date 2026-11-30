@@ -155,3 +155,31 @@ def test_subject_area_001_a_table_taken_out_of_scope_while_an_area_has_it(a):
                                                   "connection_code": "sap_erp", "object_schema": "sap",
                                                   "object_name": "KNA1", "is_active": False}]})
     assert [p.split(":")[0] for p in problems] == ["SUBJECT-AREA-001", "SUBJECT-AREA-001"]
+
+
+def link(f, fc, t, tc):
+    return {"from_object_schema": f[0], "from_object_name": f[1], "from_attribute_name": fc,
+            "to_object_schema": t[0], "to_object_name": t[1], "to_attribute_name": tc, "relationship_kind": "foreign_key"}
+
+
+ACCOUNT, CONTACT, DEAL = ("salesforce", "Account"), ("salesforce", "Contact"), ("salesforce", "Opportunity")
+KNA1, KNVV = ("sap", "KNA1"), ("sap", "KNVV")
+
+
+def test_areas_run_after_the_areas_they_point_at_and_a_loop_starts_with_the_most_pointed_at(a):
+    areas = {"Deals": [DEAL], "Organisations": [ACCOUNT], "People": [CONTACT], "Customers": [KNA1, KNVV]}
+    assert apply(a, {"subject_area": [{"subject_area_name": n, "subject_area_definition": n} for n in areas],
+                     "subject_area_table": [{"subject_area_name": n, "object_schema": s, "object_name": t}
+                                            for n, tables in areas.items() for s, t in tables]}) == []
+    assert apply(a, {"analysis_result": [link(DEAL, "AccountId", ACCOUNT, "Id"), link(CONTACT, "AccountId", ACCOUNT, "Id"),
+                                         link(ACCOUNT, "SAP_Customer_Number__c", KNA1, "KUNNR"),
+                                         link(KNVV, "KUNNR", KNA1, "KUNNR")]}) == []  # inside Customers: no order
+    assert subject_areas.run_order(a.conn, a.ben, a.sales) == ["Customers", "Organisations", "Deals", "People"]
+    # Organisations and People now point at each other: Organisations, which two areas point at, goes first.
+    assert apply(a, {"analysis_result": [link(ACCOUNT, "OwnerId", CONTACT, "Id")]}) == []
+    assert subject_areas.run_order(a.conn, a.ben, a.sales) == ["Customers", "Organisations", "Deals", "People"]
+    # Switched-off links do not count: Organisations and Customers can then go first, Organisations as the one pointed
+    # at, though Customers comes first by name.
+    assert apply(a, {"analysis_result": [link(ACCOUNT, "SAP_Customer_Number__c", KNA1, "KUNNR") | {"is_active": False},
+                                         link(ACCOUNT, "OwnerId", CONTACT, "Id") | {"is_active": False}]}) == []
+    assert subject_areas.run_order(a.conn, a.ben, a.sales) == ["Organisations", "Customers", "Deals", "People"]

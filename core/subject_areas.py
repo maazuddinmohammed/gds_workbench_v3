@@ -2,17 +2,54 @@
 
 One one shot call for the whole scope, without samples. An area the AI gives back carries its complete table list:
 a saved table missing from it is switched off, unless locked. Areas it leaves out stay as they are.
+
+`run_order` suggests the order to run the Silver and Gold models in, area by area.
 """
 
+from psycopg.rows import dict_row
+
 from core import blocks, prompts
+from core.access import READ, require
 from core.enrichment import label
 from core.parts import PARTS
+from core.problems import NotFound
 from core.relationships import saved_links
 from core.runs import Step, run_005
 
 SCOPE_FIELDS = ("object_schema", "object_name", "system_code", "object_definition", "object_grain", "row_count",
                 "column_count", "subject_area_names")
 WHOLE_SCOPE = "the whole scope"
+
+
+def run_order(conn, principal_id, project_id, via_mcp=False):
+    """The active areas' names in the order suggested for the Silver and Gold Runs (Nov 30, Maaz). An area comes
+    after the areas its tables point at with a foreign key, because a Run links to the entities already built; when
+    areas point at each other, the one the others point at most goes first. Areas that could go at the same point go
+    most pointed-at first, then by name. A suggestion only: any area may be run at any time."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT tenant_id FROM project.project WHERE project_id = %s AND is_active", (project_id,))
+        project = cur.fetchone()
+        if project is None:
+            raise NotFound("ACCESS-001", "Project not found.")
+        require(conn, principal_id, project["tenant_id"], READ, project_id=project_id, via_mcp=via_mcp)
+        areas = {a["subject_area_name"]: {label(t).lower() for t in a["tables"] if t["is_active"]}
+                 for a in _saved(cur, project_id).values() if a["is_active"]}
+        links = [(f"{x['from_object_schema']}.{x['from_object_name']}".lower(),
+                  f"{x['to_object_schema']}.{x['to_object_name']}".lower())
+                 for x in saved_links(cur, project_id) if x["is_active"] and x["relationship_kind"] == "foreign_key"]
+    parents = {a: {b for b in areas if b != a and any(f in areas[a] and t in areas[b] - areas[a] for f, t in links)}
+               for a in areas}
+
+    def pointed_at(a, among):  # links into the area from the tables of the other areas among these
+        return sum(1 for f, t in links if t in areas[a] and f not in areas[a] and any(f in areas[b] for b in among))
+
+    order, left = [], set(areas)
+    while left:
+        ready = [a for a in left if not parents[a] & left] or [max(sorted(left), key=lambda a: pointed_at(a, left))]
+        ready.sort(key=lambda a: (-pointed_at(a, left), a.lower()))
+        order += ready
+        left -= set(ready)
+    return order
 
 
 def items(cur, project_id, request):

@@ -86,6 +86,16 @@ every scope table is in an area.
 - The step can be run again, with no restrictions.
 - No sample values are used here.
 
+### The order to run the areas in (Nov 30, Maaz)
+
+- The Run Silver Model and Run Gold Model dialogs list the areas in a suggested order (`subject_areas.run_order`),
+  numbered, each with its last Run of that model (Applied, Draft waiting, Rejected, No change, Failed or Not run).
+  Whether entities are built says less: a Run for one area also builds entities from tables other areas share.
+- The order: an area after the areas its tables point at with a foreign key (the relationships step), because a Run
+  links to the entities already built and makes a placeholder for a parent that is not. When areas point at each
+  other, the one the others point at most goes first; areas that could go at the same point go most pointed-at
+  first, then by name. Only a suggestion: any area may be run at any time.
+
 ## Built (Nov 28)
 
 - `core/subject_areas.py`, with the starter prompt `database/seed/prompts/subject_area.md`.

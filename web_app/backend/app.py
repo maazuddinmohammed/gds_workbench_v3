@@ -28,7 +28,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core import access, catalog, change_sets, load_order, metadata, profiling, projects, prompts, runs, tenant_lock
+from core import (access, catalog, change_sets, load_order, metadata, profiling, projects, prompts, runs, subject_areas,
+                  tenant_lock)
 from core.problems import NotFound, Refused
 
 HERE = Path(__file__).resolve().parent
@@ -426,6 +427,11 @@ def start_run(project_id: int, body: NewRun, user=Depends(signed_in), conn=Depen
 @app.get("/api/projects/{project_id}/runs")
 def project_runs(project_id: int, limit: int = 20, user=Depends(signed_in), conn=Depends(database)):
     return runs.list_runs(conn, user.principal_id, project_id, limit)
+
+
+@app.get("/api/projects/{project_id}/subject-areas/run-order")
+def subject_area_run_order(project_id: int, user=Depends(signed_in), conn=Depends(database)):
+    return subject_areas.run_order(conn, user.principal_id, project_id)
 
 
 @app.get("/api/runs/{run_id}")
