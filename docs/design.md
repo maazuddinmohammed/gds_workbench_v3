@@ -689,7 +689,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   (`read_records(with_times=True)`, used by the web app only); a draft never saves it (`well_formed` drops
   `updated_time`). A code file or validation group is Stale when its entity's mapping changed after it.
   **Add mapping** starts a new mapping by hand: the entity, the source system, then the editor with the model's
-  sources as its tables.
+  sources as its tables. Since Nov 30 (Maaz: one long dropdown of entities was hard to get around) the dialog lists
+  every entity and source system that has no mapping yet, with a search box and a box to show the mapped ones too
+  (each with an Open link), instead of two dropdowns.
 - **A mapping line's Source attributes** (Nov 29, Maaz: "same as prototype") are the model's attribute sources that
   come from the mapping's own tables, shown by the table's alias (`kata.entity_id`); nothing new is stored. Each line
   has Edit, which opens the mapping editor. The prototype's Default record is not a field of its own: the default
