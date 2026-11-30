@@ -217,3 +217,13 @@ def test_health_needs_no_sign_in(web):
     answer = TestClient(app).get("/health")
     assert answer.status_code == 200
     assert answer.json()["status"] == "ok"
+
+
+def test_a_failure_of_the_server_tells_the_page_what_failed(web, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("the database refused it")
+
+    monkeypatch.setattr("web_app.backend.app.change_sets.get_change_set", broken)
+    answer = TestClient(app, raise_server_exceptions=False).get(f"/api/change-sets/project/{web.draft}",
+                                                               headers={"X-Forwarded-Email": "ben@demo.local"})
+    assert (answer.status_code, answer.json()) == (500, {"message": "The server failed: RuntimeError: the database refused it"})

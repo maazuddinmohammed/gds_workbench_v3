@@ -76,6 +76,13 @@ def _refused(request: Request, exc: Refused):
     return JSONResponse(status_code=403, content={"rule_id": exc.rule_id, "message": exc.message})
 
 
+@app.exception_handler(Exception)
+def _failed(request: Request, exc: Exception):
+    """Anything else is the server's fault: the page shows what failed (Nov 30: a bare Internal Server Error sent the
+    person to the App's logs). The log still keeps the whole error."""
+    return JSONResponse(status_code=500, content={"message": f"The server failed: {type(exc).__name__}: {exc}"})
+
+
 @app.exception_handler(ValueError)
 def _bad_request(request: Request, exc: ValueError):
     return JSONResponse(status_code=422, content={"message": str(exc)})

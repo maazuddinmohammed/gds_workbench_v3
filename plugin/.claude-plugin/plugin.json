@@ -1,6 +1,6 @@
 {
   "name": "atlas",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Atlas (GDS Workbench) from VS Code or Claude Code: pull a project or a tenant's metadata into files, change them with the AI or by hand, push them back as a change set, check it and apply it after review.",
   "author": { "name": "GDS Workbench" }
 }

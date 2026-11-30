@@ -357,3 +357,13 @@ def test_a_pull_and_a_push_go_through_the_local_storage_folder(mcp, monkeypatch,
     assert checked["upload_number"] == again["upload_number"]
     assert "SCOPE-001" in [p["rule_id"] for p in checked["problems"]]  # the Silver table, after a blank line
     assert {(p["file"], p["line"]) for p in checked["problems"]} == {("scope.jsonl", len(scope) + 2)}
+
+
+def test_a_failure_of_the_server_tells_the_agent_what_failed(mcp, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("the database refused it.")
+
+    monkeypatch.setattr(mcp_app.change_sets, "get_change_set", broken)
+    is_error, text = result(mcp.call("get_change_set", {"kind": "project", "change_set_id": 1}))
+    assert is_error and text == ("Error executing tool get_change_set: The server failed: RuntimeError: the database "
+                                 "refused it. This is not in your files: tell the person.")  # not only the first part
