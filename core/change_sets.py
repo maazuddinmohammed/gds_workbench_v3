@@ -17,6 +17,7 @@ Nothing is ever deleted: a record with `"is_active": false` switches its row off
 keeps the saved value. Problems are never stored; they are worked out fresh each time.
 """
 
+import json
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -34,6 +35,16 @@ LOCK_RESPECTING_SOURCES = ("ai_run", "vscode_push")  # CHANGE-SET-005: these may
 PAGE_SIZE = 50
 JSON_VALUES = {"validation_comparison_value"}  # a JSONB column that may hold a plain number or text
 REFUSALS = (psycopg.errors.IntegrityError, psycopg.errors.DataError)  # a record the database refuses: a DATABASE problem
+LIST_FIELDS = {  # CHANGE-SET-014: each holds a list, shown as it should look
+    "operational_schemas": '[{"schema_name": "silver_sales", "description": "..."}]',
+    "dimensional_schemas": '[{"schema_name": "gold_sales", "description": "..."}]',
+    "operational_audit_columns": '[{"name": "CreatedDate", "data_type": "TIMESTAMP", "nullable": false, "definition": "..."}]',
+    "dimensional_audit_columns": '[{"name": "CreatedDate", "data_type": "TIMESTAMP", "nullable": false, "definition": "..."}]',
+    "sample_values": '["A-100", "A-101"]',
+    "operational_object_mapping_tables": '[{"alias": "k", "role": "source", "object_schema": "sap", "object_name": "KNA1"}]',
+    "dimensional_object_mapping_tables": '[{"alias": "c", "role": "source", "operational_entity_schema_name": "silver_sales", '
+                                         '"operational_entity_name": "Customer"}]',
+}
 
 
 @dataclass(frozen=True)
@@ -326,7 +337,8 @@ def _work_out(cur, draft):
         saved = {row.pop("id"): row for row in cur.fetchall()}
         seen, found, checked = {}, [], []
         for index, record in enumerate(records):
-            problem = change_set_013(part, record, index, seen) or change_set_012(part, record, index)
+            problem = (change_set_013(part, record, index, seen) or change_set_012(part, record, index)
+                       or change_set_014(part, record, index))
             if problem:
                 found.append(problem)
             else:
@@ -514,6 +526,15 @@ def change_set_013(part, record, index, seen):
         return Problem("CHANGE-SET-013", f"{_name(part, record)} is in the draft twice (records {seen[key]} and "
                                          f"{index}).", index, part.name)
     seen[key] = index
+    return None
+
+
+def change_set_014(part, record, index):
+    """CHANGE-SET-014: a list field holds a list, or nothing."""
+    for field, example in LIST_FIELDS.items():
+        if record.get(field) is not None and not isinstance(record[field], list):
+            return Problem("CHANGE-SET-014", f"{_name(part, record)}: {field} must be a list, such as {example}. It holds "
+                                             f"{json.dumps(record[field])[:80]}.", index, part.name)
     return None
 
 
