@@ -10,7 +10,8 @@ How a draft is worked out: its records are saved on the project as it is now, pa
 transaction. That shows what each record does (added, changed, switched off or unchanged) and what the project would
 look like after Apply, so the rules of docs/rules/ can be checked on it (core/rules.py). Validating and listing the
 changes then roll that transaction back; Apply keeps it when no problem blocks it. So there is one way to work out a
-draft, and Apply can never save something the review did not show.
+draft, and Apply can never save something the review did not show. Each part's lookups, and then its saves, go to
+the database in one batch (Nov 30): one round trip per record made a big draft take minutes on Azure.
 
 Nothing is ever deleted: a record with `"is_active": false` switches its row off. A record that leaves a field out
 keeps the saved value. Problems are never stored; they are worked out fresh each time.
@@ -322,56 +323,80 @@ def _work_out(cur, draft):
             continue
         cur.execute(part.read, {k.owner: owner_id})
         saved = {row.pop("id"): row for row in cur.fetchall()}
-        seen = {}
+        seen, found, checked = {}, [], []
         for index, record in enumerate(records):
-            found = change_set_013(part, record, index, seen) or change_set_012(part, record, index)
-            if found:
-                problems.append(found)
-                continue
-            ids = _resolve(cur, part, record, {k.owner: owner_id})
+            problem = change_set_013(part, record, index, seen) or change_set_012(part, record, index)
+            if problem:
+                found.append(problem)
+            else:
+                checked.append((index, record))
+        writes = []
+        for (index, record), (ids, row_id) in zip(checked, _look_up(cur, part, [r for _, r in checked], {k.owner: owner_id})):
             if ids is None:
-                problems.append(change_set_003(part, record, index, k.word))
+                found.append(change_set_003(part, record, index, k.word))
                 continue
-            row_id = _row_id(cur, part, ids)
             change, current = _compare(part, record, saved.get(row_id))
             locked = change_set_005(draft["source"], part, record, saved.get(row_id), change, index)
             if locked:
-                problems.append(locked)
-            try:
-                with cur.connection.transaction():
-                    row_id = _save(cur, part, ids, record, row_id, change)
-            except psycopg.errors.IntegrityError as error:
-                problems.append(_database_problem(part, record, index, error))
+                found.append(locked)
+            writes.append((index, record, ids, row_id, change, current))
+        for (index, record, _, _, change, current), (row_id, refused) in zip(writes, _save_all(cur, part, writes)):
+            if refused is not None:
+                found.append(_database_problem(part, record, index, refused))
                 continue
             changes.append({"part": part.name, "index": index, "change": change, "record": record, "current": current})
             if row_id is not None:
                 touched[(part.name, row_id)] = index
+        problems += sorted(found, key=lambda p: p.record)  # record by record, as the part lists them
     for problem in rules.check(cur, owner_id, set(draft["documents"]), touched):
         problems.append(problem)
     return changes, problems
 
 
-def _resolve(cur, part, record, owner):
-    """The record's key and reference ids, or None when a name it gives is unknown (CHANGE-SET-003). `owner` names
-    the project or tenant the change set changes."""
-    columns = {**part.key, **{c: r for c, r in (part.refs or {}).items() if all(f in record for f in r[0])}}
-    if not columns:
-        return {}
-    params = {field: record.get(field) for field in part.fields} | owner
-    cur.execute("SELECT " + ", ".join(f"{sql} AS {column}" for column, (_, sql) in columns.items()), params)
-    ids = cur.fetchone()
-    for column, (fields, _) in columns.items():
-        if ids[column] is None and (column in part.key or any(record[f] is not None for f in fields)):
-            return None
-    return ids
+def _look_up(cur, part, records, owner):
+    """For each record, (its key and reference ids, its row's id), or (None, None) when a name it gives is unknown
+    (CHANGE-SET-003). `owner` names the project or tenant the change set changes. One query per record, all sent
+    in one batch: a database a few milliseconds away would otherwise take minutes over a big draft (Nov 30)."""
+    sent = []
+    with cur.connection.pipeline():
+        for record in records:
+            columns = {**part.key, **{c: r for c, r in (part.refs or {}).items() if all(f in record for f in r[0])}}
+            params = {field: record.get(field) for field in part.fields} | owner
+            query = cur.connection.cursor(row_factory=dict_row)
+            query.execute(f"""SELECT k.*, (SELECT t.{part.id_column} FROM {part.table} AS t
+                                           WHERE {' AND '.join(f't.{c} = k.{c}' for c in part.key)}) AS row_id
+                                FROM (SELECT {', '.join(f'{sql} AS {column}' for column, (_, sql) in columns.items())}) AS k""",
+                          params)
+            sent.append((query, columns, record))
+    found = []
+    for query, columns, record in sent:
+        ids = query.fetchone()
+        row_id = ids.pop("row_id")
+        unknown = any(ids[column] is None and (column in part.key or any(record[f] is not None for f in fields))
+                      for column, (fields, _) in columns.items())
+        found.append((None, None) if unknown else (ids, row_id))
+    return found
 
 
-def _row_id(cur, part, ids):
-    keys = list(part.key)
-    cur.execute(f"SELECT {part.id_column} FROM {part.table} WHERE "
-                + " AND ".join(f"{c} = %({c})s" for c in keys), {c: ids[c] for c in keys})
-    row = cur.fetchone()
-    return None if row is None else row[part.id_column]
+def _save_all(cur, part, writes):
+    """Save the part's records: for each, (its row's id, the database's refusal or None). All in one batch; when the
+    database refuses one, again one by one, each in its own savepoint, so each refused record is named."""
+    conn = cur.connection
+    try:
+        with conn.transaction(), conn.pipeline():
+            sent = [_save(conn.cursor(row_factory=dict_row), part, ids, record, row_id, change)
+                    for _, record, ids, row_id, change, _ in writes]
+        return [(saved(), None) for saved in sent]
+    except psycopg.errors.IntegrityError:
+        pass
+    found = []
+    for _, record, ids, row_id, change, _ in writes:
+        try:
+            with conn.transaction():
+                found.append((_save(cur, part, ids, record, row_id, change)(), None))
+        except psycopg.errors.IntegrityError as error:
+            found.append((None, error))
+    return found
 
 
 def _compare(part, record, saved):
@@ -399,9 +424,10 @@ def _same(saved, new, is_name):
 
 
 def _save(cur, part, ids, record, row_id, change):
-    """Write the record's fields on its row; add the row when it is new. Returns the row's id."""
+    """Send the statement that writes the record's fields on its row, or adds the row when it is new. Returns a
+    function giving the row's id, to call once the statement has run (in a batch, that is after the batch)."""
     if change == "unchanged":
-        return row_id
+        return lambda: row_id
     values = {c: ids[c] for c in (part.refs or {}) if c in ids}
     values |= {f: Jsonb(record[f]) if isinstance(record[f], (list, dict)) or f in JSON_VALUES else record[f]
                for f in part.values if f in record}
@@ -409,12 +435,12 @@ def _save(cur, part, ids, record, row_id, change):
         values |= {c: ids[c] for c in part.key}
         cur.execute(f"INSERT INTO {part.table} ({', '.join(values)}) VALUES ({', '.join(f'%({c})s' for c in values)})"
                     f" RETURNING {part.id_column}", values)
-        return cur.fetchone()[part.id_column]
+        return lambda: cur.fetchone()[part.id_column]
     if values:
         cur.execute(f"UPDATE {part.table} SET {', '.join(f'{c} = %({c})s' for c in values)}, "
                     f"updated_time = CURRENT_TIMESTAMP, updated_by = CURRENT_USER "
                     f"WHERE {part.id_column} = %(row_id)s", values | {"row_id": row_id})
-    return row_id
+    return lambda: row_id
 
 
 def _database_problem(part, record, index, error):

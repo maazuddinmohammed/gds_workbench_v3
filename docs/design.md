@@ -636,6 +636,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   `openai` provider with GPT-6.2 Sol and GPT-6 Luna (prices as on Foundry, cached input at a tenth); a deployment's
   install (`scripts/db_install.py`) switches off every model but Foundry's OpenAI ones (Nov 29, Maaz). With no model
   set on the project, a Run uses the first active model of a provider core/ can call.
+- **Working out a draft in batches** (Nov 30, first deployment): `core/change_sets.py` sends each part's lookups,
+  and then its saves, in one batch (psycopg's pipeline mode), not one round trip per record. A 2,352-record
+  attribute enrichment draft took 77 s per review call over a link 2 ms each way (past the Databricks App's request
+  limit), now 1.7 s. If the database refuses a save, that part's records are saved again one by one, each in a
+  savepoint, so the problem names the refused record as before.
 - **Cancel a Run** (Nov 30, Maaz): `runs.cancel_run` and **Cancel run** in the web app; see `design/overview/run.md`.
   No new status, rule or table: a cancelled Run is `failed` with "Cancelled by <name>.", and `finish` ends only a
   Run that is still running, so nothing overwrites that end. VS Code has no cancel tool.
