@@ -121,6 +121,10 @@ tool's own description say the same. What was decided:
 - `scripts/db_install.py` runs the install and seed scripts and the starter prompts against a database you name
   (Nov 29): host, port, database and login are variables at the top of the file, the password is asked for
   when it runs, and named files (or `prompts`) run only those.
+- `database/manual/project_settings.sql` (Nov 30, Maaz) sets the Silver and Gold naming instructions, SCD types and
+  audit columns of the projects it names by tenant code and project name, replacing what they had, and moves each to
+  a new version. Run by hand, never by the install. Its values are the GRDM projects' settings, with ID and key naming
+  examples that follow the Silver and Gold prompts' own conventions (`<Entity>ID`, `<Name>Key`), and no tenant names.
 - The build and the install also run on Windows (Nov 29, first deployment): the scripts read the repo's files as
   UTF-8 (the starter prompts are not plain ASCII), find `npm` by its full path, and `.gitattributes` keeps `.sh` files
   with Linux line endings, because App Service cannot run `startup.sh` with Windows ones.

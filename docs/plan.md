@@ -17,8 +17,10 @@ scope table but one code table modeled, 0 of 93 Gold mappings invalid SQL, fact 
 only partly filled in (Next, item 11). Decisions Claude made
 for Maaz to check are marked "for Maaz to check" in `docs/design.md` and `design/vscode/plugin.md`.
 
-Not tried yet: anything on Azure or Databricks (the deploy, storage links, Foundry, profiling and
-`execute_databricks_sql`), Copilot with the plugin, and Windows. Deploying follows `docs/deploy.md`.
+The first deployment started Nov 29 evening from a Windows VM (`docs/deploy.md`). It fixed building and installing
+on Windows (#123), the database password paste and a profiling Run that hung instead of failing (#124), and added
+**Cancel run** (#125) and `database/manual/project_settings.sql`. Still not tried: profiling and
+`execute_databricks_sql` on a real workspace, Foundry Runs, storage links, Copilot with the plugin.
 
 ## Next
 
