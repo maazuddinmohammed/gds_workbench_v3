@@ -56,6 +56,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 12. The evaluation as a plugin skill (Dec 1, Maaz; `docs/design.md`, Evaluation), in three steps: the facts and the
    counting script `plugin/scripts/kpis.py` (done), then the skill `atlas-evaluation`, then a try on GRDM against the
    Nov 29 numbers, after which `evaluation/` goes.
+13. GDS export and import on the Metadata page (Dec 1, Maaz; `design/shared/gds-workbook.md`), one pull request at a
+   time: the export in `core/` (`core/gds.py`, done), the export on the page, the import in `core/` (reference lists as
+   draft parts, the check with rules IMPORT-001 to 003, the draft), the import on the page.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

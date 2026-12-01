@@ -717,7 +717,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Also decided Nov 29 (Maaz):** adding and removing people stays in the separate user load, not in the app; so
   does creating lanes and tenants. Deleting and cleaning up in the catalog and in projects comes with extracts in the
   V2 release, not now; until then rows are switched off. A new project gets no starter Context. v2's Optimize Run is
-  left out of v1. Excel import and export stay parked. A driving source is usually one per source system, but more
+  left out of v1. Excel import and export stay parked (apart from the catalog's GDS export and import, decided Dec 1). A driving source is usually one per source system, but more
   are allowed (for a union, say), so no rule checks it.
 - **Decided Nov 29 (Maaz), built one by one:** Tenant Access is edited in the app, as the prototype draws it: a
   member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
@@ -828,3 +828,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   inputs; how Atlas would compute it is not judged. Natural Key Match: only from keys the person gives, never read from
   code; the exact Bronze columns; model stage. Fact or Dimension Match: Gold, model stage; the person says how to tell
   a fact from a dimension in the reference; one table built both ways is not counted against Atlas.
+
+## GDS export and import (Nov 30 to Dec 1, Maaz)
+
+- The Metadata page exports the tenant's catalog as a GDS workbook and imports one into a metadata draft, until every
+  project is onboarded to Atlas. The flow and what is decided: `design/shared/gds-workbook.md`. Every sheet and column,
+  and what each side does with it: the Claude doc "GDS export and import: column mapping".
+- Web app only, not the MCP server or the Bridge. Export and Import are menus of formats, so an Atlas export or
+  mapping exports join them later.
+- Built in four steps, one pull request each: the export in `core/`, the export on the page, the import in `core/`,
+  the import on the page.
