@@ -627,3 +627,18 @@ input[type=checkbox]:not(.atlas-switch input):not(.atlas-seg input):disabled:che
 .atlas-map-panel .mapping-logic-expression { font-family: inherit; font-size: .84rem; }
 .atlas-map-panel .mapping-logic-expression.is-code, .atlas-map-panel .mapping-logic-value > input.is-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; }
 .atlas-map-lines .atlas-map-src { min-width: 15rem; }
+
+/* GDS export (Dec 1): the Export menu's dialog on the Metadata page */
+.gds-dialog > p { margin-top: .8rem; }
+.gds-fields { display: grid; grid-template-columns: 13rem 1fr; gap: 1rem; margin-top: 1.1rem; }
+.gds-file { display: flex; align-items: center; min-height: 2.6rem; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; overflow-wrap: anywhere; }
+.gds-dialog > footer { position: sticky; bottom: -1.35rem; margin: 1.2rem -1.35rem -1.35rem; padding: 1rem 1.35rem 1.35rem; background: rgba(250, 251, 253, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.gds-all { display: flex; justify-content: space-between; align-items: center; margin-top: 1.3rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line); }
+.gds-all > span, .gds-group header > span { color: var(--muted); font-size: .7rem; }
+.gds-groups { display: grid; gap: .7rem; margin-top: .8rem; }
+.gds-group { border: 1px solid var(--glass-line); border-radius: var(--radius-medium); background: rgba(255, 255, 255, .55); }
+.gds-group header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+.gds-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 .8rem; padding: .45rem .75rem; }
+.gds-check { display: inline-flex; align-items: center; gap: .55rem; min-height: 1.95rem; color: var(--ink); font-size: .78rem; cursor: pointer; }
+.gds-check strong { font-size: .8rem; font-weight: 600; }
+@media (width <= 42rem) { .gds-fields { grid-template-columns: 1fr; } }
