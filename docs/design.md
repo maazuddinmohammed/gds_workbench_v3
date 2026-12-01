@@ -803,8 +803,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 ## Evaluation (Dec 1, Maaz)
 
 - **An evaluation compares Atlas with a reference**: one good model of the same Bronze tables, usually a team's own
-  code. It becomes a skill of the Atlas plugin (`atlas-evaluation`), replacing `evaluation/guide.md` and `prompt.md`
-  once tried on GRDM. Without reference code there is no evaluation. A low number is a place to look, not proof that
+  code. It is a skill of the Atlas plugin (`atlas-evaluation`). It replaced `evaluation/guide.md` and `prompt.md`,
+  which were removed once it was tried on GRDM. Without reference code there is no evaluation. A low number is a place to look, not proof that
   Atlas is wrong. The build skills do not read it; teaching them what the KPIs measure is for later.
 - **Facts are compared, not code.** The agent reads all code with understanding (the reference's, and Atlas's mappings
   and load SQL) and writes what it finds in one fixed shape (`plugin/skills/atlas-evaluation/facts.md`), noting each
