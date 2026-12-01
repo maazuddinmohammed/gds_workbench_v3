@@ -58,7 +58,8 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    Nov 29 numbers, after which `evaluation/` goes.
 13. GDS export and import on the Metadata page (Dec 1, Maaz; `design/shared/gds-workbook.md`), one pull request at a
    time: the export in `core/` (`core/gds.py`, done), the export on the page (`Gds.tsx`, done), the import in `core/`
-   (done: the check with rules IMPORT-001 to 003 and the draft; Reference stays export only), the import on the page.
+   (done: the check with rules IMPORT-001 to 003 and the draft; Reference stays export only), the import on the page
+   (done).
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

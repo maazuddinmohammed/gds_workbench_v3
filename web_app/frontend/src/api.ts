@@ -34,14 +34,15 @@ export class ApiError extends Error {
   }
 }
 
+// A body is sent as JSON, or a file (Blob) as it is.
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined && !(body instanceof Blob)) headers["Content-Type"] = "application/json";
   if (IS_LOCAL) headers["X-Forwarded-Email"] = demoUser();
   const response = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
