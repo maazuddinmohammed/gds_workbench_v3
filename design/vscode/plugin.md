@@ -70,7 +70,9 @@ It uses the Claude Code layout, which VS Code also reads, so there is one manife
 
 ```text
 plugin/
-├── .claude-plugin/plugin.json   name, version, description
+├── .claude-plugin/
+│   ├── plugin.json              name, version, description
+│   └── marketplace.json         lists this folder's plugin, for Claude Code
 ├── .mcp.json                    the MCP server's address ("atlas")
 ├── README.md                    setup and use, for people
 ├── skills/
@@ -96,6 +98,9 @@ plugin/
   by itself, as in v2.
 - **Versions start at 1.0.0** (Nov 29): v2's plugin is also named `atlas` (0.5.0) and v2's extension has the same ID,
   `gds-workbench.atlas-bridge` (0.4.0), so v3's must be higher to replace them. Raise both with every release.
+- **Claude Code adds the plugin from its folder** (Dec 1, Maaz): its `/plugins` panel, and `claude plugin marketplace
+  add`, take only a marketplace, so the plugin folder is its own one-plugin marketplace (`marketplace.json`, source
+  `./`). Claude Code reads the plugin where it was unzipped, so a newer zip needs only `/reload-plugins`.
 
 **The helper script**, `scripts/atlas.py`, is one Python file using only what comes with Python. It moves files and
 shows them; it has no rules and no sign-in.

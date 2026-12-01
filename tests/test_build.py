@@ -100,7 +100,8 @@ def test_plugin_zip_has_every_skill_named_as_its_folder_and_the_given_mcp_addres
         names = archive.namelist()
         mcp = json.loads(archive.read("atlas/.mcp.json"))
         skills = {name.split("/")[2]: archive.read(name).decode() for name in names if name.endswith("/SKILL.md")}
-    assert {"atlas/.claude-plugin/plugin.json", "atlas/scripts/atlas.py", "atlas/scripts/workbench.html"} <= set(names)
+    assert {"atlas/.claude-plugin/plugin.json", "atlas/.claude-plugin/marketplace.json", "atlas/scripts/atlas.py",
+            "atlas/scripts/workbench.html"} <= set(names)
     assert mcp["mcpServers"]["atlas"] == {"type": "http", "url": "http://127.0.0.1:8001/mcp"}
     assert set(skills) == {"atlas", "atlas-steps", "atlas-metadata", "atlas-evaluation"}
     for folder, text in skills.items():

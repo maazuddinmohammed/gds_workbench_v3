@@ -49,6 +49,9 @@ The full design page from the planning thread has more detail; this file is the 
   pick needs, as v2 did. SQL access (a Tenant Admin's switch) says whether SQL may run; the SQL policy (Never,
   Essential, Proactive) says how much the AI uses it in that chat, and is asked only when SQL access is on. A
   sub-agent policy is asked for large work. Neither is saved. Details in `design/vscode/plugin.md`.
+- **Claude Code adds the plugin from its folder** (Dec 1, Maaz): the plugin folder is also its own marketplace
+  (`.claude-plugin/marketplace.json`), because Claude Code's `/plugins` panel adds only marketplaces. Details in
+  `design/vscode/plugin.md`.
 - **Check runs on the server** (rules exist once, in `core/`). The laptop runs no rules for now; a local check can
   come later if real use asks for it.
 - The **Local Workbench** stays, lean: one HTML page that reads the project folder, the same with either bridge. It

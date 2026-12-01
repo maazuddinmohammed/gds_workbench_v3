@@ -1,0 +1,6 @@
+{
+  "name": "atlas",
+  "description": "The Atlas plugin, added in Claude Code from the folder it was unzipped to.",
+  "owner": { "name": "GDS Workbench" },
+  "plugins": [{ "name": "atlas", "source": "./" }]
+}

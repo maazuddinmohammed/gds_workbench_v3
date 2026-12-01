@@ -33,9 +33,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 4. Try profiling on a real workspace (seed the connection parameters `databricks_host_name`, `databricks_http_path`,
    `databricks_token`) and the snapshot links on the real storage account.
 5. Try the Atlas plugin with Copilot in VS Code (built Nov 29, `plugin/README.md`; Claude Code with it is proven
-   locally): on the local server (build with `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links,
-   the extension's Microsoft sign-in). Claude Code on Azure needs a client ID registered for it in Entra; decide
-   whether that is wanted.
+   locally, and adds it from its `/plugins` panel since Dec 1): on the local server (build with
+   `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links, the extension's Microsoft sign-in). Claude
+   Code on Azure needs a client ID registered for it in Entra; decide whether that is wanted.
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).

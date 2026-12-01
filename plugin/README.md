@@ -32,8 +32,15 @@ time, or allow `atlas.py` once in VS Code's terminal auto-approve settings.
 
 ## Set up Claude Code
 
-Start Claude Code in your working folder with the plugin: `claude --plugin-dir ~/Tools/atlas`. On the local server
-(below) this needs no sign-in. Signing in to the MCP server on Azure from Claude Code is not set up yet.
+1. Unzip `plugin.zip` into any folder you like, for example `~/Tools`. You get `~/Tools/atlas/`.
+2. Add that folder once. In VS Code, type `/plugins` in the Claude Code prompt box, enter `~/Tools/atlas` on the
+   **Marketplaces** tab, then install **atlas** on the **Plugins** tab. In a terminal, run
+   `claude plugin marketplace add ~/Tools/atlas`, then `claude plugin install atlas@atlas`.
+3. Claude Code reads the plugin from that folder. After you unzip a newer `plugin.zip` over it, run `/reload-plugins`
+   or start a new chat. If you move the folder, remove the `atlas` marketplace and add the folder again.
+
+On the local server (below) this needs no sign-in. Signing in to the MCP server on Azure from Claude Code is not set
+up yet.
 
 ## Use it
 
@@ -79,6 +86,7 @@ or tell the AI to apply after you have looked.
 | `scripts/workbench.html` | The Local Workbench page |
 | `scripts/kpis.py` | The evaluation's counting: compares an Atlas project's facts with a reference's (`skills/atlas-evaluation/facts.md`) |
 | `.mcp.json` | The Atlas MCP server's address |
+| `.claude-plugin/marketplace.json` | Lists this folder's plugin, so Claude Code can add the folder (Claude Code adds only marketplaces) |
 
 ## Trying it on your own computer
 
