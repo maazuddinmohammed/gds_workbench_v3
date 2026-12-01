@@ -12,7 +12,8 @@ Every AI step (enrichment, relationships, subject areas, Silver and Gold models,
 the web app's Run button and from VS Code through the plugin. Both GRDM projects were run end to end through the
 OpenAI API, and fresh Claude Code sessions did every step on all 93 GRDM tables with only the plugin. The eight
 prompts were rewritten, fixed after the plugin's full GRDM run and scored against v2's GRDM code on Nov 29
-(`evaluation/guide.md`; run folders in the git-ignored `atlas-kpi/`). The latest Luna run: 9 subject areas, every
+(with the evaluation guide of then, now the plugin's `atlas-evaluation` skill; run folders in the git-ignored
+`atlas-kpi/`). The latest Luna run: 9 subject areas, every
 scope table but one code table modeled, 0 of 93 Gold mappings invalid SQL, fact or dimension 82%, and the User entity
 only partly filled in (Next, item 11). Decisions Claude made
 for Maaz to check are marked "for Maaz to check" in `docs/design.md` and `design/vscode/plugin.md`.
@@ -55,7 +56,7 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    area, got only 21 of its 97 columns from its own area (Silver columns 89%).
 12. The evaluation as a plugin skill (Dec 1, Maaz; `docs/design.md`, Evaluation): the facts and the counting script
    `plugin/scripts/kpis.py` (done), the skill `atlas-evaluation` (done, tried on GRDM in a fresh session: the same
-   tables scored and close numbers to Nov 29). Left: remove `evaluation/guide.md` and `prompt.md` when Maaz agrees.
+   tables scored and close numbers to Nov 29), and the old `evaluation/` guide and prompt removed (done).
 13. GDS export and import on the Metadata page (Dec 1, Maaz; `design/shared/gds-workbook.md`), one pull request at a
    time: the export in `core/` (`core/gds.py`, done), the export on the page (`Gds.tsx`, done), the import in `core/`
    (done: the check with rules IMPORT-001 to 003 and the draft; Reference stays export only), the import on the page
