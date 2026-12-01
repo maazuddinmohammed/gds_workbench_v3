@@ -60,6 +60,7 @@ Or ask in plain words. Some examples:
 - `Review change set 412 with me.` Then, after you have looked: `Yes, apply it.`
 - `Describe the columns of sap.VBAK in our metadata.`
 - `Remember that "GL" means the general ledger.`
+- `Evaluate the Sales project against our team's code in ./team-code.`
 
 Or work by hand: **Atlas: Pull** puts a project's files in your working folder, you or the AI change them, **Atlas:
 Push** sends them as a change set and saves its problems in `problems.json`, and **Atlas: Open Local Workbench** shows
@@ -73,6 +74,7 @@ or tell the AI to apply after you have looked.
 | `skills/atlas/` | Start here: the guided start, the rules that always hold, pull, push, check, review and apply |
 | `skills/atlas-steps/` | A project's steps, from scope to validation checks, done in the files |
 | `skills/atlas-metadata/` | The tenant's catalog: tables, columns, lineage and ingestion groups |
+| `skills/atlas-evaluation/` | Evaluate a project against a reference, the team's own code for the same tables; `facts.md` is the shape of what it compares |
 | `scripts/atlas.py` | The helper script: `pull`, `push` and `view` (the Local Workbench) |
 | `scripts/workbench.html` | The Local Workbench page |
 | `scripts/kpis.py` | The evaluation's counting: compares an Atlas project's facts with a reference's (`skills/atlas-evaluation/facts.md`) |

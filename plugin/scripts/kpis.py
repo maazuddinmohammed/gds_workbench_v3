@@ -277,7 +277,7 @@ def totals(kpi, columns, rows):
 
 # --- The report ----------------------------------------------------------------------------------------------------
 
-def report(gds, reference, notes, scope_rows, summary):
+def report(gds, reference, scope_rows, summary):
     """One page: the reference, the tables scored and left out, one table for each model, and the three biggest
     losses."""
     scored = sum(r[2] == r[3] == "true" for r in scope_rows)
@@ -287,7 +287,7 @@ def report(gds, reference, notes, scope_rows, summary):
              f"Reference `{reference}`, snapshot version {gds['project_version']} of {gds['snapshot_id'][:10]}.", "",
              f"Tables scored: {scored}, the ones in both. Left out: {only_ref} only in the reference and {only_atlas} "
              "only in Atlas (`scope.csv`).", "",
-             f"Notes on how the reference code was read: {notes}, in the reference's `notes.md`.", ""]
+             "How the reference code was read, and its quirks, is in the reference's `notes.md`.", ""]
     losses = []
     for model in dict.fromkeys(r[0] for r in summary):
         lines += [f"## {model.capitalize()} ({ZONES[model]})", "",
@@ -364,8 +364,7 @@ def main(run_folder):
             summary += [(model, *t) for t in totals(kpi, columns, rows)]
     write(results / "kpis.csv", ["model", "kpi", "stage", "found", "counted", "percent"], summary)
     gds = json.loads((snapshot / "gds.json").read_text())
-    notes = sum(line.startswith("## ") for line in (reference / "notes.md").read_text().splitlines())
-    (results / "report.md").write_text(report(gds, reference.name, notes, scope_rows, summary))
+    (results / "report.md").write_text(report(gds, reference.name, scope_rows, summary))
 
 
 if __name__ == "__main__":

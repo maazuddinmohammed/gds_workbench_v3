@@ -76,13 +76,15 @@ plugin/
 ├── skills/
 │   ├── atlas/SKILL.md           start here: what holds always, the pull, push and apply loop
 │   ├── atlas-steps/SKILL.md     doing a project step in the files, enrichment to validation
-│   └── atlas-metadata/SKILL.md  the tenant's catalog
+│   ├── atlas-metadata/SKILL.md  the tenant's catalog
+│   └── atlas-evaluation/        evaluating a project against a reference (evaluation.md): SKILL.md, facts.md
 └── scripts/
     ├── atlas.py                 the helper script
+    ├── kpis.py                  the evaluation's counting
     └── workbench.html           the Local Workbench page
 ```
 
-- **Three skills.** Each says when to use it, what to read, the steps, when it is done and when to ask the person.
+- **Four skills** (the fourth, `atlas-evaluation`, added Dec 1). Each says when to use it, what to read, the steps, when it is done and when to ask the person.
   What holds always is written once, in `atlas`. The file shapes are in the snapshot's README and never repeated in
   a skill.
 - **One source for how a step is done.** A project snapshot carries the prompt each step's web Run uses,
