@@ -178,9 +178,17 @@ them. Try them yourself first, then share.
 
 **Check:** `Start Atlas` lists your tenants, and **Atlas: Pull** puts a project's files in your folder.
 
-For every release, raise `version` in `plugin/.claude-plugin/plugin.json` and `bridge/package.json`. Claude Code works
-with the plugin the same way (`claude --plugin-dir <folder>`), but signing in to the MCP server on Azure needs a
-client ID registered for Claude Code in Entra. That is not set up.
+For every release, raise `version` in `plugin/.claude-plugin/plugin.json` and `bridge/package.json`.
+
+Claude Code adds the same plugin from its `/plugins` panel (`plugin/README.md`) and signs in with its own Entra app
+registration, `gds-atlas-claude-code`, whose client ID is in `plugin/.mcp.json` (set up Dec 1). To set it up again:
+
+1. A new app registration, this tenant only, with the redirect URI `http://localhost:8765/callback` on the **Public
+   client/native (mobile & desktop)** platform. No secret.
+2. On the API registration (App Service **Authentication**, the Microsoft provider's app), **Expose an API →
+   Authorized client applications**: the new client ID with `workbench.access`.
+3. On the App Service, **Authentication → Microsoft → Edit → Allowed client applications**: the new client ID next to
+   VS Code's.
 
 ## Going back to v2
 
