@@ -451,6 +451,7 @@ tool's own description say the same. What was decided:
   the neighbour it links to most (Maaz chose this over the Nov 28 wording, which left 17 small areas on GRDM). Details in `design/workflows/`.
 - **Link recall counts each join column** (Nov 29, Maaz): a link is the child's Bronze column it joins on and the
   parent's table, so one Atlas link from Holding to ListCode no longer stands for every Holding link to a list code.
+  Replaced on Dec 1 by Relationship Recall (Evaluation, below).
 - VS Code does not read these prompts (Nov 21, Maaz, replacing the Nov 18 note): there the plugin's skills are the
   instructions. The prompts are written for Runs in the web app.
 
@@ -799,3 +800,31 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   Silver link, which holds the Silver parent's surrogate key, so finding the Gold parent by its natural key needs the
   Silver parent's row. Without it, the GRDM Runs left most Gold links unmapped, rightly.
 
+## Evaluation (Dec 1, Maaz)
+
+- **An evaluation compares Atlas with a reference**: one good model of the same Bronze tables, usually a team's own
+  code. It becomes a skill of the Atlas plugin (`atlas-evaluation`), replacing `evaluation/guide.md` and `prompt.md`
+  once tried on GRDM. Without reference code there is no evaluation. A low number is a place to look, not proof that
+  Atlas is wrong. The build skills do not read it; teaching them what the KPIs measure is for later.
+- **Facts are compared, not code.** The agent reads all code with understanding (the reference's, and Atlas's mappings
+  and load SQL) and writes what it finds in one fixed shape (`plugin/skills/atlas-evaluation/facts.md`), noting each
+  quirk of the reference code in its `notes.md`. The script `plugin/scripts/kpis.py` (standard library only, no SQL
+  parser) writes Atlas's model facts from the snapshot and does all the counting. A project's quirks, such as views or
+  table prefixes, stay with the agent, so the script works for every project.
+- **The reference is prepared once**, checked by the person, and reused for every Atlas run.
+- **Only Bronze tables and columns are compared**, never entity or attribute names. The scored tables are the ones in
+  both Atlas's scope and the tables the reference code reads in any way; the report says how many were left out on
+  each side.
+- **Recall from the reference's view**: every reference item in scored tables is counted at every stage, with no
+  exceptions. What Atlas has beyond the reference never counts for or against it.
+- **Stages**: relationships, model, mapping, code. The first stage where a KPI drops names the step to fix.
+- **Gold is followed down through the same side's Silver to Bronze**, so a Silver loss shows in Gold too: fix Silver
+  first. A join end with no Bronze column (a surrogate key) stands for its entity's driving tables.
+- **Six KPIs.** Relationship Recall: every reference join between two scored tables, direct or through a Silver or Gold
+  table followed one hop to Bronze; it replaces relationship recall and link recall. In Atlas's model a join is a link,
+  or two tables of one entity, at table level. Table Coverage: driving tables only, on both sides, or it would always
+  be near 100%. Column Coverage: any Atlas attribute in any entity counts, so normalizing differently still counts.
+  Calculated Column Completeness: a reference column computed from Bronze columns is complete when Atlas has all its
+  inputs; how Atlas would compute it is not judged. Natural Key Match: only from keys the person gives, never read from
+  code; the exact Bronze columns; model stage. Fact or Dimension Match: Gold, model stage; the person says how to tell
+  a fact from a dimension in the reference; one table built both ways is not counted against Atlas.

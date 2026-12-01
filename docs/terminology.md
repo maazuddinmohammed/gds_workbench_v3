@@ -166,6 +166,18 @@ If a new term comes up, add it here.
 | Tenant prompt | A prompt that belongs to one tenant. The tenant's default comes before the global default. |
 | Extra instructions | Text added for one Run only, without changing the prompt. |
 
+## Evaluation
+
+| Term | Meaning |
+|---|---|
+| Evaluation | Comparing an Atlas project with a reference, to see where Atlas misses what the reference has (the plugin's `atlas-evaluation` skill, Dec 1). |
+| Reference | One good model of the same Bronze tables, usually a team's own Silver and Gold code. Prepared once into facts, checked by a person, reused for every run. No reference, no evaluation. |
+| Facts | The fixed-shape lists both sides are written in, such as entity sources, attribute sources and joins (`plugin/skills/atlas-evaluation/facts.md`). The agent reads code into facts; the script `plugin/scripts/kpis.py` counts them. |
+| Scored tables | The Bronze tables in both Atlas's scope and the reference's. Only they count; the report says how many were left out on each side. |
+| Stage | Where a KPI is measured: relationships, model, mapping, code. The first stage where a KPI drops names the step to look at. |
+| KPI | One of the six numbers: Relationship Recall, Table Coverage, Column Coverage, Calculated Column Completeness, Natural Key Match, Fact or Dimension Match. Each is the share of the reference's items that Atlas has at a stage. |
+| Calculated column | A reference column computed from Bronze columns, not copied. Those columns are its inputs. |
+
 ## Deployment
 
 | Term | Meaning |
