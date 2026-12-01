@@ -28,6 +28,7 @@ Read these to follow the code. Each file has one diagram and a few short lists.
 | `vscode/` | [agent-notes.md](vscode/agent-notes.md) | Agent context: shared knowledge for AI sessions in VS Code |
 | `vscode/` | [bridge.md](vscode/bridge.md) | The snapshot folder: what the AI pulls, reads, edits and pushes |
 | `vscode/` | [plugin.md](vscode/plugin.md) | The plugin's skills and MCP address, the helper script, the Local Workbench and the extension |
+| `vscode/` | [evaluation.md](vscode/evaluation.md) | Evaluating a project against a reference: the facts, the script and the six KPIs |
 
 ## How each file is laid out
 

@@ -192,7 +192,6 @@ def run(tmp_path):
     """A prepared reference and a run folder with its snapshot and the agent's mapping and code facts."""
     reference = tmp_path / "atlas-reference" / "shop"
     write_lists(reference / "facts", REFERENCE)
-    (reference / "notes.md").write_text("# Notes\n\n## v_ views\n\nRead through.\n\n## Batch column\n\nLeft out.\n")
     folder = tmp_path / "atlas-evaluation" / "ACME-Sales-2026-12-01-1015"
     for path, lines in SNAPSHOT.items():
         (folder / "snapshot" / path).parent.mkdir(parents=True, exist_ok=True)
@@ -290,7 +289,6 @@ def test_the_report_gives_the_numbers_and_the_three_biggest_losses(run):
     assert "# Sales (ACME): Atlas compared with the reference" in report
     assert "Reference `shop`, snapshot version 7 of 2026-12-01." in report
     assert "Tables scored: 3, the ones in both. Left out: 1 only in the reference and 1 only in Atlas" in report
-    assert "Notes on how the reference code was read: 2," in report
     assert "| Column Coverage |  | 89% (8/9) | 56% | 56% |" in report
     assert "| Calculated Column Completeness |  | n/a | n/a | n/a |" in report
     assert report.split("## Where to look\n\n")[1].splitlines()[:3] == [
@@ -319,6 +317,6 @@ def test_where_names_the_atlas_step_of_the_stage_that_drops():
     assert kpis.where("dimensional", "Table Coverage", "code", 100, 50) == (
         "- Dimensional Table Coverage drops from 100% to 50% at the code stage: look at the Gold load SQL step.")
     report = kpis.report({"project_name": "Sales", "tenant_code": "ACME", "project_version": 7,
-                          "snapshot_id": "2026-12-01-101500"}, "shop", 0, [("raw", "orders", "true", "true")],
+                          "snapshot_id": "2026-12-01-101500"}, "shop", [("raw", "orders", "true", "true")],
                          [("operational", "table_coverage", "model", 1, 1, "100.0")])
     assert "Nothing drops: every KPI is at 100%." in report

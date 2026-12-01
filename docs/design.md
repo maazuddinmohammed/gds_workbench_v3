@@ -828,6 +828,17 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   inputs; how Atlas would compute it is not judged. Natural Key Match: only from keys the person gives, never read from
   code; the exact Bronze columns; model stage. Fact or Dimension Match: Gold, model stage; the person says how to tell
   a fact from a dimension in the reference; one table built both ways is not counted against Atlas.
+- **The skill** (`plugin/skills/atlas-evaluation/SKILL.md`, Dec 1, Maaz: "test it with a session that has none of
+  this chat") puts the principles first, then two jobs: prepare a reference once, evaluate a project. Reading rules
+  it adds: a table that is not Bronze (a list of source systems) is left out and noted; a condition on a constant or
+  one that only lines up the lake's load columns (`gds_batch_id`) is a filter, not a join; Gold is written in Silver
+  terms, a join to another Gold table followed one hop to the Silver entity behind it. The report points to the
+  reference's `notes.md` without counting its notes, since sub-agents' merged notes made the count misleading.
+- **Tried in fresh sessions with only the plugin** (Dec 1): a small made-up project with an answer key (its facts
+  matched on every list but one join, which the session rightly left out because a `WEB-` prefix means it can never
+  match), a request with no reference code (it stopped and asked for it), and all of GRDM (241 files, sub-agents,
+  about 20 minutes): 84 tables scored as on Nov 29, Column Coverage 89% Silver and 83% Gold at the model stage as on
+  Nov 29, Fact or Dimension Match 79% against 82%.
 
 ## GDS export and import (Nov 30 to Dec 1, Maaz)
 

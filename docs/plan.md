@@ -4,7 +4,7 @@
 
 Everything but the deploy and the pipelines screens is built and tested locally (Nov 18 to 29): the database
 (install, seed and starter prompts), `core/`, the web app with every page of the Atlas prototype, the MCP server with
-all 20 tools, the Atlas plugin (three skills with a guided start, the helper script and the Local Workbench), the
+all 20 tools, the Atlas plugin (four skills with a guided start, the helper script and the Local Workbench), the
 Atlas Bridge extension, and `scripts/build.py` for the four uploads. How each part works is in `design/`, the
 decisions in `docs/design.md`, the rules in `docs/rules/`. The history of each step is in git and its pull request.
 
@@ -53,9 +53,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 11. Not tried yet (Nov 29, Maaz: add it, no rerun): the Silver prompt's check now also asks that each business
    column of an area table feeds an attribute. On the last Luna run, User, made as a keys-only parent by an earlier
    area, got only 21 of its 97 columns from its own area (Silver columns 89%).
-12. The evaluation as a plugin skill (Dec 1, Maaz; `docs/design.md`, Evaluation), in three steps: the facts and the
-   counting script `plugin/scripts/kpis.py` (done), then the skill `atlas-evaluation`, then a try on GRDM against the
-   Nov 29 numbers, after which `evaluation/` goes.
+12. The evaluation as a plugin skill (Dec 1, Maaz; `docs/design.md`, Evaluation): the facts and the counting script
+   `plugin/scripts/kpis.py` (done), the skill `atlas-evaluation` (done, tried on GRDM in a fresh session: the same
+   tables scored and close numbers to Nov 29). Left: remove `evaluation/guide.md` and `prompt.md` when Maaz agrees.
 13. GDS export and import on the Metadata page (Dec 1, Maaz; `design/shared/gds-workbook.md`), one pull request at a
    time: the export in `core/` (`core/gds.py`, done), the export on the page (`Gds.tsx`, done), the import in `core/`
    (done: the check with rules IMPORT-001 to 003 and the draft; Reference stays export only), the import on the page

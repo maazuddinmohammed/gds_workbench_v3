@@ -59,7 +59,8 @@ When the person says "start Atlas", or asks for Atlas work without saying what:
    7. Mapping, load SQL and validation checks.
    8. All of it, end to end, from scope to validation checks.
    9. Review a change set, yours or one made in the web app, and apply it.
-   10. Something else: say it in your own words.
+   10. Evaluate a project against a reference: the team's own code for the same tables. Nothing changes.
+   11. Something else: say it in your own words.
 
    When their message already says what they want, skip the list.
 3. Work out what the pick needs, then ask everything still open in one message, each question with your suggestion:
@@ -96,7 +97,7 @@ Their answers hold for this chat; ask again in a new one.
    reading it all.
 4. For a project step (scope, enrichment, relationships, subject areas, the Silver or Gold model, mapping, load SQL,
    validation checks) use the `atlas-steps` skill. For the tenant's tables, columns, lineage and ingestion groups, the
-   `atlas-metadata` skill.
+   `atlas-metadata` skill. To evaluate a project against a reference, the `atlas-evaluation` skill.
 
 ## Push, check, fix
 
