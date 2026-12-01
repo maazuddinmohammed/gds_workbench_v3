@@ -69,6 +69,7 @@ The rule above is only an example of the layout. It is not approved.
 | Code | [code.md](rules/code.md) | the SQL |
 | Validation | [validation.md](rules/validation.md) | the checks on the loaded tables |
 | Databricks SQL | [databricks-sql.md](rules/databricks-sql.md) | a person's own SQL run on Databricks through MCP |
+| GDS import | [gds-import.md](rules/gds-import.md) | the check of a GDS workbook before it moves to a metadata draft |
 
 Still to come, each in its own small step: the database checks of the groups above that say "Not listed yet",
 and new groups for the pipelines, Notes, profiling, and the install itself (audit columns, what

@@ -4,10 +4,12 @@ mapping"), so a tenant onboarded in Atlas can still be loaded into GDS.
 GDS's loader notebook finds each sheet by its name and each column by its heading. It names a tenant and a reference
 row by their names, never by a code. Each sheet is a MERGE that overwrites every column it reads and fails without
 one, so a sheet carries every column the loader reads; those Atlas does not keep are left blank.
+
+An import reads the Tables and Operational sheets of a GDS workbook into a metadata draft (design/shared/gds-workbook.md).
 """
 
-from core import workbook
-from core.access import READ, require
+from core import change_sets, workbook
+from core.access import CHANGE, READ, require
 from core.parts import lineage_joins
 
 # Reference lists by GDS sheet: <Sheet>Name, <Sheet>Description and IsActive, as Atlas keeps them for every tenant.
@@ -196,3 +198,247 @@ def export(conn, principal_id, tenant_id, chosen, environment="dev"):
         cur.execute("SELECT tenant_name FROM core.tenant WHERE tenant_id = %s", (tenant_id,))
         tenant_name = cur.fetchone()[0]
     return f"{tenant_name}_GDS_Metadata_{environment}.xlsx", workbook.write(found)
+
+
+# --- Import: the Tables and Operational sheets of a GDS workbook into a metadata draft ------------------------------
+
+IMPORTED = TABLES | OPERATIONAL
+SKIPPED = {sheet: "Reference is export only" for sheet in REFERENCE} | {
+    sheet: "Foundational is export only" for sheet in FOUNDATIONAL}
+
+# Each imported sheet's tenant cells: True where the cell names a table's connection, which may be a data lake
+# tenant's; otherwise it names the tenant you're in (IMPORT-003).
+TENANT_CELLS = {sheet: {"TenantName": True} for sheet in TABLES} | {
+    "CopyGroup": {"TenantName": False}, "Copy": {"SourceTenantName": True, "TargetTenantName": True},
+    "MemberGroup": {"TenantName": False}, "Member": {"TenantName": False}, "ProcessGroup": {"TenantName": False},
+    "Process": {"ProcessGroupTenantName": False, "TenantName": True},
+}
+TABLE_KEY = ("TenantName", "SystemCode", "ConnectionCode", "ObjectSchema", "ObjectName")
+TABLE_CELLS = ("ObjectDescription", "ObjectTypeName", "ZoneName")  # the table's other cells, the same on its every row
+
+
+def check(conn, principal_id, tenant_id, data):
+    """What importing the workbook would do, saving nothing: each sheet it imports, with its rows and its problems
+    (IMPORT-001 to 003, grouped by rule), and each sheet it skips, with why. Anyone who can read the tenant may check."""
+    require(conn, principal_id, tenant_id, READ)
+    sheets, skipped = _check(conn, tenant_id, workbook.read(data))
+    return {"sheets": sheets, "skipped": skipped}
+
+
+def draft(conn, principal_id, tenant_id, file_name, data):
+    """The workbook's Tables and Operational sheets as a new metadata draft titled with the file's name; returns its
+    id. Every sheet must be OK first (`check`). A field GDS has no cell for is left out of its record, so a new row
+    gets Atlas's default (active, for one) and a saved row keeps its value."""
+    require(conn, principal_id, tenant_id, CHANGE)
+    book = workbook.read(data)
+    sheets, _ = _check(conn, tenant_id, book)
+    if any(sheet["problems"] for sheet in sheets):
+        raise ValueError("Every sheet must be OK before the workbook moves to a draft. Check it again.")
+    code = _codes(conn)
+    documents = {}
+    for sheet, (_, rows) in book.items():
+        if sheet not in IMPORTED:
+            continue
+        for row in rows:
+            for part, record in RECORDS[sheet](row, code) if any(row.values()) else []:
+                documents.setdefault(part, {})[tuple(record.items())] = record  # a table's many rows give it once
+    if not documents:
+        raise ValueError("The workbook has no rows on its Tables and Operational sheets.")
+    return change_sets.make_draft(conn, principal_id, tenant_id, {part: list(records.values())
+                                                                  for part, records in documents.items()},
+                                  f"GDS import · {file_name}")
+
+
+def _check(conn, tenant_id, book):
+    """([each imported sheet with its rows and problems], [each skipped sheet with why]), in the workbook's order. A
+    sheet missing a column is checked no further."""
+    own = conn.execute("SELECT tenant_name FROM core.tenant WHERE tenant_id = %s", (tenant_id,)).fetchone()[0]
+    lakes = {name.strip().lower() for name, in conn.execute("SELECT tenant_name FROM core.tenant WHERE is_data_lake")}
+    sheets, skipped = [], []
+    with conn.cursor() as cur:
+        for sheet, (headings, rows) in book.items():
+            if sheet not in IMPORTED:
+                skipped.append({"sheet": sheet, "why": SKIPPED.get(sheet, "Not an Atlas table")})
+                continue
+            cur.execute(IMPORTED[sheet], {"t": None})  # no tenant, so no rows: only the export's headings
+            rows = [(number, row) for number, row in enumerate(rows, 2) if any(row.values())]  # Excel's row numbers
+            missing = import_001(headings, [column.name for column in cur.description])
+            problems = [missing] if missing else [import_002(rows) if sheet in TABLES else None,
+                                                  import_003(rows, TENANT_CELLS[sheet], own, lakes)]
+            sheets.append({"sheet": sheet, "rows": len(rows), "problems": [p for p in problems if p]})
+    return sheets, skipped
+
+
+def import_001(headings, needed):
+    """IMPORT-001: a sheet has every column the GDS loader reads, the columns a GDS export writes."""
+    missing = [heading for heading in needed if heading not in headings]
+    if missing:
+        return _problem("IMPORT-001", f"{_count(len(missing), 'column')} missing. A sheet needs every column the GDS "
+                                      "loader reads.", ["Missing column"], [[m] for m in missing])
+    return None
+
+
+def import_002(rows):
+    """IMPORT-002: every row of one table gives the same table cells. GDS would find two rows for one table and fail
+    the sheet, and the import picks neither quietly."""
+    tables = {}
+    for number, row in rows:
+        tables.setdefault(tuple((row[c] or "").strip().lower() for c in TABLE_KEY), []).append((number, row))
+    found = []
+    for table_rows in tables.values():
+        differ = [c for c in TABLE_CELLS if len({row[c] for _, row in table_rows}) > 1]
+        if differ:
+            first = table_rows[0][1]
+            found.append([f"{first['ObjectSchema']}.{first['ObjectName']}", ", ".join(differ),
+                          _rows([number for number, _ in table_rows])])
+    if found:
+        return _problem("IMPORT-002", f"{_count(len(found), 'table')} with rows that give different table cells. Every "
+                                      "row of a table must give the same table cells.",
+                        ["Table", "Cells that differ", "Rows"], found)
+    return None
+
+
+def import_003(rows, cells, own, lakes):
+    """IMPORT-003: a row names the tenant you're in, `own`, or for a table's connection a data lake tenant."""
+    named = {}
+    for number, row in rows:
+        for cell, connection in cells.items():
+            name = (row[cell] or "").strip()
+            if name.lower() != own.strip().lower() and not (connection and name.lower() in lakes):
+                named.setdefault(name, set()).add(number)
+    if named:
+        count = len(set().union(*named.values()))
+        return _problem("IMPORT-003", f"{_count(count, 'row')} naming another tenant. A row names {own}; a table's "
+                                      "connection may also be a data lake tenant's.",
+                        ["Tenant named", "Rows"], [[name or "(blank)", _rows(sorted(n))] for name, n in named.items()], count)
+    return None
+
+
+def _problem(rule_id, message, head, items, count=None):
+    """A problem of a sheet as the check screen shows it: one rule, what it found, how many (`items` unless said),
+    and a short table of where."""
+    return {"rule_id": rule_id, "message": message, "count": count or len(items), "head": head, "items": items}
+
+
+def _count(number, noun):
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def _rows(numbers):
+    """Row numbers as a person finds them in Excel: 4, 5 and 9 to 13."""
+    runs = []
+    for number in numbers:
+        if runs and number == runs[-1][1] + 1:
+            runs[-1][1] = number
+        else:
+            runs.append([number, number])
+    words = [w for a, b in runs for w in ([str(a)] if a == b else [str(a), str(b)] if b == a + 1 else [f"{a} to {b}"])]
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def _codes(conn):
+    """code(kind, name): the code of the tenant, zone or object type with that name, ignoring case and outer spaces.
+    An unknown name comes back as it is, so the draft review names it (CHANGE-SET-003)."""
+    codes = {kind: {name.strip().lower(): code for name, code in conn.execute(sql)} for kind, sql in (
+        ("tenant", "SELECT tenant_name, tenant_code FROM core.tenant"),
+        ("zone", "SELECT zone_name, zone_code FROM reference.zone"),
+        ("object_type", "SELECT object_type_name, object_type_code FROM reference.object_type"))}
+    return lambda kind, name: codes[kind].get((name or "").strip().lower(), name)
+
+
+def _flag(cell):
+    """A GDS flag as a boolean: TRUE, 1 or yes is true; anything else, blank included, is false."""
+    return (cell or "").strip().lower() in ("true", "1", "yes")
+
+
+def _number(cell):
+    """A whole number, or the cell as it is, which the draft review then refuses with its record."""
+    return int(cell) if cell and cell.strip().isdigit() else cell
+
+
+def _table(row, code, gds="", atlas=""):
+    """A table's names in a draft record (`table_fields(atlas)` in core/parts.py), from the row's cells headed `gds`."""
+    return {f"{atlas}tenant_code": code("tenant", row[f"{gds}TenantName"]), f"{atlas}system_code": row[f"{gds}SystemCode"],
+            f"{atlas}connection_code": row[f"{gds}ConnectionCode"], f"{atlas}object_schema": row[f"{gds}ObjectSchema"],
+            f"{atlas}object_name": row[f"{gds}ObjectName"]}
+
+
+# Each imported sheet's row as draft records, (part, record). GDS's IsPurge, IsMapped and Copy's target file cells
+# have no place in Atlas and are not read.
+def _object(row, code):
+    """A row of an Object sheet: its table, and its column unless the row is the table alone (AttributeName blank or
+    NA). AttributeNullability reads Nullable, true or yes as nullable; anything else is not."""
+    table = _table(row, code)
+    yield "object", table | {"object_description": row["ObjectDescription"], "zone_code": code("zone", row["ZoneName"]),
+                             "object_type_code": code("object_type", row["ObjectTypeName"])}
+    if (row["AttributeName"] or "NA").strip() != "NA":
+        yield "attribute", table | {
+            "attribute_name": row["AttributeName"], "attribute_ordinal_position": _number(row["AttributeOrdinalPosition"]),
+            "attribute_description": row["AttributeDescription"], "attribute_data_type": row["AttributeDataType"],
+            "attribute_nullability": (row["AttributeNullability"] or "").strip().lower() in ("nullable", "true", "yes"),
+            "attribute_custom_code": row["AttributeCustomCode"], "is_surrogate_key": _flag(row["IsSurrogateKey"]),
+            "is_natural_key": _flag(row["IsNaturalKey"]), "is_meta_data": _flag(row["IsMetadata"]),
+            "is_masking_required": _flag(row["IsMaskingRequired"])}
+
+
+def _copy_group(row, code):
+    yield "copy_group", {"system_code": row["SystemCode"], "copy_group_name": row["CopyGroupName"],
+                         "copy_group_description": row["CopyGroupDescription"],
+                         "is_member_group_required": _flag(row["IsMemberGroupRequired"]), "is_active": _flag(row["IsActive"])}
+
+
+def _copy(row, code):
+    """A row of Copy: its table pair (added when Atlas does not have it) and the copy, in the group of the source's
+    system. A blank SourceDataOperation is the data operation None, as in GDS."""
+    pair = _table(row, code, "Source", "source_") | _table(row, code, "Target", "target_")
+    yield "ingestion_object_mapping", pair
+    yield "copy", pair | {
+        "system_code": row["SourceSystemCode"], "copy_group_name": row["CopyGroupName"],
+        "source_data_operation_name": row["SourceDataOperation"] or "None",
+        "target_data_operation_name": row["TargetDataOperation"], "chunk_type_name": row["CopySourceChunkType"],
+        "source_file_type_name": row["SourceFileType"], "copy_source_record_limit": _number(row["CopySourceRecordLimit"]),
+        "copy_source_record_limit_attribute": row["CopySourceRecordLimitAttribute"],
+        "copy_source_initial_sql_script": row["CopySourceSQLInitialScript"],
+        "copy_source_incremental_sql_script": row["CopySourceSQLIncrementalScript"],
+        "copy_source_file_name": row["CopySourceFile"], "copy_source_file_pattern": row["CopySourceFilePattern"],
+        "copy_source_file_delimiter": row["CopySourceFileDelimiter"], "copy_source_order": _number(row["CopySourceOrder"]),
+        "is_active": _flag(row["IsActive"])}
+
+
+def _member_group(row, code):
+    yield "member_group", {"system_code": row["SystemCode"], "member_group_name": row["MemberGroupName"],
+                           "member_group_description": row["MemberGroupDescription"],
+                           "member_group_initial_load_date": row["MemberGroupInitialLoadDate"]}
+
+
+def _member(row, code):
+    """A row of Member. A blank member cell is NA, as in GDS."""
+    yield "member", {"system_code": row["SystemCode"], "member_group_name": row["MemberGroupName"],
+                     "member_code": row["MemberCode"] or "NA", "member_name": row["MemberName"] or "NA",
+                     "member_description": row["MemberDescription"] or "NA",
+                     "member_attribute_name": row["MemberAttributeName"] or "NA"}
+
+
+def _process_group(row, code):
+    yield "process_group", {"system_code": row["SystemCode"], "zone_code": code("zone", row["ZoneName"]),
+                            "process_group_name": row["ProcessGroupName"],
+                            "process_group_description": row["ProcessGroupDescription"],
+                            "copy_group_name": row["CopyGroupName"], "is_active": _flag(row["IsActive"])}
+
+
+def _process(row, code):
+    """A row of Process. It runs on its table's connection, which GDS names once for both."""
+    table = _table(row, code, atlas="table_")
+    yield "process", {"system_code": row["ProcessGroupSystemCode"], "zone_code": code("zone", row["ProcessGroupZoneName"]),
+                      "process_group_name": row["ProcessGroupName"],
+                      "process_execution_order": _number(row["ProcessExecutionOrder"]),
+                      "process_location": row["ProcessLocation"], "process_executable": row["ProcessExecutable"],
+                      "process_tenant_code": table["table_tenant_code"], "process_system_code": table["table_system_code"],
+                      "process_connection_code": table["table_connection_code"], **table,
+                      "process_type_name": row["ProcessType"], "is_active": _flag(row["IsActive"])}
+
+
+RECORDS = {sheet: _object for sheet in TABLES} | {
+    "CopyGroup": _copy_group, "Copy": _copy, "MemberGroup": _member_group, "Member": _member,
+    "ProcessGroup": _process_group, "Process": _process,
+}

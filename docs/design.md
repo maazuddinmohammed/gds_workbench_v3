@@ -838,3 +838,6 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   mapping exports join them later.
 - Built in four steps, one pull request each: the export in `core/`, the export on the page, the import in `core/`,
   the import on the page.
+- The import takes the Tables and Operational sheets only. Reference stays export only (Dec 1, Maaz): a metadata
+  draft keeps each part in its own column, so importing the 12 lists would add 12 columns, and these lists are shared
+  by every tenant.
