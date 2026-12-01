@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 # these plus its group, so the web upload and the MCP upload each carry only what they use.
 dependencies = [
     "openai>=3.60.0",
+    "openpyxl>=3.1.5",
     "psycopg[binary]>=3.2",
     "sqlglot>=30.35.0",
 ]

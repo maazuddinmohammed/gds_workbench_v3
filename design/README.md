@@ -17,6 +17,7 @@ Read these to follow the code. Each file has one diagram and a few short lists.
 | `shared/` | [table-details.md](shared/table-details.md) | The one piece of code that describes a table |
 | `shared/` | [samples.md](shared/samples.md) | How sample values are fetched, stored and used |
 | `shared/` | [notes-and-prompt-builder.md](shared/notes-and-prompt-builder.md) | Notes, their types, and how the prompt builder puts them in a prompt |
+| `shared/` | [gds-workbook.md](shared/gds-workbook.md) | GDS export and import: the catalog to and from the old GDS framework's Excel workbooks |
 | `workflows/` | [analysis.md](workflows/analysis.md) | Profiling, enrichment and relationships |
 | `workflows/` | [subject-areas.md](workflows/subject-areas.md) | Grouping tables into subject areas |
 | `workflows/` | [silver-model.md](workflows/silver-model.md) | Building the Silver model |

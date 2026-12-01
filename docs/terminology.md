@@ -67,6 +67,10 @@ If a new term comes up, add it here.
 | Data lake connection | The lake instance a tenant's Bronze, Silver and Gold tables land in (`core.tenant.data_lake_connection_id`). |
 | Ingestion lineage | Which Bronze table and column came from which Source table and column. |
 | Pipeline tables | Ingestion and processing setup: copy groups, members, processes, notebooks and their reference lists. |
+| GDS framework | The old ingestion framework. Its loader notebook reads the catalog from Excel workbooks into its own tables. Not this product. |
+| GDS workbook | An Excel file in the GDS framework's format: one sheet per table, named as its loader expects (`ObjectSource`, `CopyGroup`), with tenants and reference rows named by their names. |
+| GDS export | The Metadata page's Export > GDS workbook: the tenant's catalog as a GDS workbook, for one environment. |
+| GDS import | The Metadata page's Import > GDS workbook: each sheet of an uploaded GDS workbook is checked, then the workbook is moved into a metadata draft. |
 
 ## Projects and workflow steps
 
