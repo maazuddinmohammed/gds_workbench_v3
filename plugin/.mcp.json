@@ -2,7 +2,8 @@
   "mcpServers": {
     "atlas": {
       "type": "http",
-      "url": "https://gds-workbench-v1.goamrasedevgdsgblai001.appserviceenvironment.net/mcp"
+      "url": "https://gds-workbench-v1.goamrasedevgdsgblai001.appserviceenvironment.net/mcp",
+      "oauth": { "clientId": "fc073687-144d-498d-87dc-a346845b245a", "callbackPort": 8765 }
     }
   }
 }

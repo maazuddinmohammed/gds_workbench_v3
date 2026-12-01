@@ -147,8 +147,11 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
 
 ## Decided when we build it
 
-- Claude Code on Azure: Microsoft sign-in needs a client ID registered for Claude Code (Entra has no dynamic
-  registration). Locally the MCP server needs no sign-in, so Claude Code works there now.
+- Claude Code on Azure (Dec 1, Maaz): Entra has no dynamic registration, so Claude Code signs in with its own app
+  registration, `gds-atlas-claude-code` (setup in `docs/deploy.md`). `.mcp.json` carries its client ID and a fixed
+  callback port, 8765, to match its redirect URI `http://localhost:8765/callback`. VS Code's client ID is not reused:
+  Entra returns only to VS Code's own addresses, and Claude Code would pose as VS Code. Locally the MCP server needs
+  no sign-in.
 - Copilot asks before each terminal command; the README says how a person can allow `atlas.py` once.
 
 ## Built (Nov 29, overnight)
