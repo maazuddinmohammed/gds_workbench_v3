@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
 from tests_helpers import apply_scope_draft, check_scope_draft, make_scope_draft
-from core import runs
+from core import change_sets, gds, runs, workbook
 from core.tenant_lock import take_lock
 from web_app.backend.app import app, database
 
@@ -22,6 +22,7 @@ SAP_VBAK = {"tenant_code": "ACME", "system_code": "SAP_ERP", "connection_code": 
 SF_ACCOUNT = {"tenant_code": "ACME", "system_code": "SALESFORCE_CRM", "connection_code": "salesforce_crm",
               "object_schema": "salesforce", "object_name": "Account", "is_active": True, "is_locked": False}
 SCOPE_DOC = {"project_input_scope": [SAP_VBAK]}
+WORKBOOK = workbook.write({"Zone": (["ZoneName"], [])})  # a file a route takes as it is, sent as the body
 SILVER = {"tenant_code": "GDS", "system_code": "GDS_US", "connection_code": "gds_us",
           "object_schema": "silver_sales", "object_name": "sales_order", "is_active": True, "is_locked": False}
 
@@ -47,6 +48,8 @@ def web(demo_data):
     client = TestClient(app)
 
     def call(email, method, path, **kwargs):
+        if isinstance(kwargs.get("json"), bytes):  # a file, sent as it is
+            kwargs["content"] = kwargs.pop("json")
         return client.request(method, path, headers={"X-Forwarded-Email": email}, **kwargs)
 
     d.call = call
@@ -70,6 +73,8 @@ ROUTES = [
     ("GET", "/api/tenants/{tenant_id}/metadata-columns", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/gds-workbook", None, "read"),
     ("POST", "/api/tenants/{tenant_id}/gds-workbook/export", {"sheets": ["Zone"]}, "read"),
+    ("POST", "/api/tenants/{tenant_id}/gds-workbook/check", WORKBOOK, "read"),
+    ("POST", "/api/tenants/{tenant_id}/gds-workbook/draft", WORKBOOK, "change"),
     ("GET", "/api/tenants/{tenant_id}/lock", None, "read"),
     ("POST", "/api/tenants/{tenant_id}/lock", {}, "change"),
     ("DELETE", "/api/tenants/{tenant_id}/lock", None, "change"),
@@ -110,7 +115,8 @@ def routes(d):
         path = path.format(tenant_id=d.acme, project_id=d.sales, change_set_id=d.draft, kind="project",
                            part="project_input_scope", run_id=d.run, model="operational",
                            prompt_id=d.prompt, group="reference", sheet="Zones")
-        query = {"/changes": "?part=project_input_scope", "/columns": "?object_schema=sap&object_name=VBAK"}
+        query = {"/changes": "?part=project_input_scope", "/columns": "?object_schema=sap&object_name=VBAK",
+                 "/draft": "?file_name=Acme.xlsx"}
         query["/metadata-columns"] = query["/columns"]
         filled.append((method, path + next((q for end, q in query.items() if path.endswith(end)), ""), body, kind))
     return filled
@@ -176,6 +182,17 @@ def test_a_gds_export_comes_as_a_file_named_for_its_tenant_and_environment(web):
                       json={"sheets": ["Zone", "Tenant"], "environment": "prod"})
     assert answer.headers["content-disposition"] == 'attachment; filename="Acme Retail_GDS_Metadata_prod.xlsx"'
     assert load_workbook(BytesIO(answer.content)).sheetnames == ["Zone", "Tenant"]
+
+
+def test_the_demo_catalog_exported_and_imported_through_http_is_a_draft_that_changes_nothing(web):
+    export = web.call("ben@demo.local", "POST", f"/api/tenants/{web.acme}/gds-workbook/export",
+                      json={"sheets": list(gds.IMPORTED)})
+    answer = web.call("ben@demo.local", "POST", f"/api/tenants/{web.acme}/gds-workbook/draft",
+                      params={"file_name": "Acme Retail_GDS_Metadata_dev.xlsx"}, content=export.content)
+    assert answer.status_code == 201
+    counts = change_sets.get_change_set(web.conn, web.ben, answer.json()["change_set_id"], kind="metadata")["counts"]
+    assert counts["attribute"]["unchanged"] > 0
+    assert sum(c["added"] + c["changed"] + c["switched_off"] for c in counts.values()) == 0, counts
 
 
 def test_the_project_runs_newest_first_as_many_as_asked(web):

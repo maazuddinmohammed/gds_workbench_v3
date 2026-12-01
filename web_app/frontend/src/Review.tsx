@@ -17,7 +17,7 @@ const SOURCE: Record<string, string> = { ai_run: "Run", vscode_push: "VS Code pu
 export const StatusBadge = ({ status }: { status: string }) => <Badge kind={STATUS[status][1]}>{STATUS[status][0]}</Badge>;
 export const sourceName = (source: string) => SOURCE[source] ?? source;
 
-const Banner = ({ kind, children }: { kind: string; children: React.ReactNode }) => (
+export const Banner = ({ kind, children }: { kind: string; children: React.ReactNode }) => (
   <div className={`atlas-banner is-${kind}`}><span className="atlas-banner-dot" aria-hidden="true" /><p>{children}</p></div>
 );
 

@@ -164,6 +164,24 @@ def gds_export(tenant_id: int, body: GdsExport, user=Depends(signed_in), conn=De
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+async def upload(request: Request):
+    """The request's body: a file the page sends as it is, such as a GDS workbook."""
+    return await request.body()
+
+
+@app.post("/api/tenants/{tenant_id}/gds-workbook/check")
+def gds_check(tenant_id: int, user=Depends(signed_in), data: bytes = Depends(upload), conn=Depends(database)):
+    """What importing the workbook would do, sheet by sheet. Nothing is saved."""
+    return gds.check(conn, user.principal_id, tenant_id, data)
+
+
+@app.post("/api/tenants/{tenant_id}/gds-workbook/draft", status_code=201)
+def gds_draft(tenant_id: int, file_name: str, user=Depends(signed_in), data: bytes = Depends(upload),
+              conn=Depends(database)):
+    """The workbook, checked again, as a new metadata draft."""
+    return {"change_set_id": gds.draft(conn, user.principal_id, tenant_id, file_name, data)}
+
+
 @app.get("/api/tenants/{tenant_id}/members")
 def members(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
     return access.list_members(conn, user.principal_id, tenant_id)

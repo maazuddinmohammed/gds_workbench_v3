@@ -628,7 +628,7 @@ input[type=checkbox]:not(.atlas-switch input):not(.atlas-seg input):disabled:che
 .atlas-map-panel .mapping-logic-expression.is-code, .atlas-map-panel .mapping-logic-value > input.is-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; }
 .atlas-map-lines .atlas-map-src { min-width: 15rem; }
 
-/* GDS export (Dec 1): the Export menu's dialog on the Metadata page */
+/* GDS export and import (Dec 1): the Export menu's dialog and the Import menu's panel on the Metadata page */
 .gds-dialog > p { margin-top: .8rem; }
 .gds-fields { display: grid; grid-template-columns: 13rem 1fr; gap: 1rem; margin-top: 1.1rem; }
 .gds-file { display: flex; align-items: center; min-height: 2.6rem; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; overflow-wrap: anywhere; }
@@ -641,4 +641,41 @@ input[type=checkbox]:not(.atlas-switch input):not(.atlas-seg input):disabled:che
 .gds-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 .8rem; padding: .45rem .75rem; }
 .gds-check { display: inline-flex; align-items: center; gap: .55rem; min-height: 1.95rem; color: var(--ink); font-size: .78rem; cursor: pointer; }
 .gds-check strong { font-size: .8rem; font-weight: 600; }
+.gds-import { display: flex; flex-direction: column; gap: 1.1rem; width: min(44rem, 100%); }
+.gds-import > * { flex: none; }
+.gds-import.is-wide { width: min(86rem, 100vw - 2rem); }
+.gds-head-actions { display: flex; align-items: center; gap: .5rem; }
+.gds-import > header small { color: var(--muted); letter-spacing: .1em; text-transform: uppercase; font-size: .62rem; }
+.gds-import > header h2 { margin: .3rem 0 0; font-size: 1.3rem; letter-spacing: -.03em; font-weight: 600; }
+.gds-import .atlas-banner { margin: 0; }
+.gds-drop { display: grid; justify-items: center; gap: .65rem; padding: 2.6rem 1.5rem; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-large); background: rgba(255, 255, 255, .5); text-align: center; }
+.gds-drop strong { font-size: .95rem; font-weight: 600; }
+.gds-drop p { max-width: 26rem; margin: 0 0 .4rem; color: var(--muted); font-size: .76rem; line-height: 1.55; }
+.gds-file-line { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.gds-file-line strong { display: block; font-size: .84rem; font-weight: 600; }
+.gds-file-line span { color: var(--muted); font-size: .7rem; }
+.gds-check-table { border: 1px solid var(--glass-line); border-radius: var(--radius-medium); background: rgba(255, 255, 255, .6); overflow: hidden; }
+.gds-check-table table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font-size: .78rem; }
+.gds-check-table th:nth-child(1) { width: 30%; } .gds-check-table th:nth-child(2) { width: 38%; } .gds-check-table th:nth-child(3) { width: 14%; }
+.gds-check-table :is(th, td) { padding: .55rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.gds-check-table thead th { color: var(--muted); font-size: .64rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.gds-check-table tbody th { color: var(--ink); font-size: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.gds-check-table .is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.gds-check-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.gds-check-table tr.is-bad :is(th, td) { border-bottom: 0; background: rgba(255, 240, 239, .6); }
+.gds-check-table tr.gds-why > td { padding-top: 0; background: rgba(255, 240, 239, .6); }
+.gds-toggle { display: block; margin-top: .3rem; font-size: .7rem; white-space: nowrap; }
+.gds-why section + section { margin-top: .8rem; }
+.gds-why section > p { display: flex; align-items: baseline; gap: .55rem; margin: 0 0 .45rem; color: var(--ink-2); font-size: .74rem; line-height: 1.5; }
+.gds-why code { flex: none; padding: .05rem .35rem; border: 1px solid var(--line); border-radius: .3rem; background: #fff; color: var(--ink); font-size: .68rem; }
+.gds-items { max-height: 11.5rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-small); background: #fff; }
+.gds-check-table .gds-items table { table-layout: auto; font-size: .72rem; }
+.gds-check-table .gds-items th { position: sticky; top: 0; width: auto; padding: .35rem .6rem; background: #fff; font-size: .6rem; }
+.gds-check-table .gds-items td { padding: .35rem .6rem; background: #fff; }
+.gds-skipped summary { color: var(--muted); font-size: .74rem; cursor: pointer; }
+.gds-skipped ul { display: grid; gap: .3rem; margin: .55rem 0 0; padding: 0; list-style: none; }
+.gds-skipped li { display: flex; gap: .6rem; font-size: .74rem; }
+.gds-skipped li span { color: var(--muted); }
+.gds-actions { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); }
+.gds-actions p { margin: 0; color: var(--muted); font-size: .72rem; line-height: 1.5; }
 @media (width <= 42rem) { .gds-fields { grid-template-columns: 1fr; } }
