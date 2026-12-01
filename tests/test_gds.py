@@ -1,12 +1,13 @@
-"""Tests for core/gds.py: the GDS export, on the test catalog of conftest.py (ERP owns Source table sap.VBAK on its
-own connection erp_db, and Bronze, Silver and Gold tables on the lake tenant GDS's connection gds_us)."""
+"""Tests for core/gds.py: the GDS export and import, on the test catalog of conftest.py (ERP owns Source table sap.VBAK
+on its own connection erp_db, and Bronze, Silver and Gold tables on the lake tenant GDS's connection gds_us)."""
 
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
 
-from core.gds import export
+from core import change_sets, workbook
+from core.gds import IMPORTED, check, draft, export
 from core.problems import NotFound
 
 
@@ -21,6 +22,15 @@ def read(data):
 
 def one(conn, sql, params=()):
     return conn.execute(sql, params).fetchone()[0]
+
+
+@pytest.fixture
+def ben(cat):
+    """Ben, a Developer in ERP holding its tenant lock, who may move a workbook to a draft."""
+    cat.conn.execute("""INSERT INTO security.tenant_principal_access (tenant_id, principal_id, tenant_role, granted_by_principal_id)
+                        VALUES (%s, %s, 'developer', %s)""", (cat.erp, cat.demo.ben, cat.demo.sam))
+    cat.demo.lock(cat.erp, cat.demo.ben)
+    return cat.demo.ben
 
 
 def column(conn, table, name, position, nullable=True, active=True):
@@ -76,7 +86,9 @@ def test_connection_locations_are_the_chosen_environments_and_the_file_name_says
     assert (connection["ConnectionCode"], connection["ConnectionStartHour"]) == ("erp_db", None)
 
 
-def test_copies_and_processes_name_their_tables_and_an_empty_sheet_keeps_its_headings(cat):
+def pipeline(cat, member_group_active=True):
+    """ERP's copy of VBAK to Bronze orders in copy group daily, a process loading Silver order, and member group
+    plants with one member."""
     conn = cat.conn
     op = one(conn, "INSERT INTO reference.data_operation (data_operation_name) VALUES ('Append') RETURNING data_operation_id")
     notebook = one(conn, "INSERT INTO reference.process_type (process_type_name) VALUES ('Notebook') RETURNING process_type_id")
@@ -96,10 +108,19 @@ def test_copies_and_processes_name_their_tables_and_an_empty_sheet_keeps_its_hea
                                               process_execution_order, process_location, process_executable)
                     VALUES (%s, %s, %s, %s, 1, '/notebooks', 'load_order')""",
                  (process_group, cat.gds_us, cat.erp_silver, notebook))
-    conn.execute("""INSERT INTO core.member_group (tenant_id, system_id, member_group_name, is_active)
-                    VALUES (%s, %s, 'plants', FALSE)""", (cat.erp, erp_system))
+    members = one(conn, """INSERT INTO core.member_group (tenant_id, system_id, member_group_name,
+                                                          member_group_initial_load_date, is_active)
+                           VALUES (%s, %s, 'plants', '2024-01-31', %s) RETURNING member_group_id""",
+                  (cat.erp, erp_system, member_group_active))
+    conn.execute("""INSERT INTO core.member (member_group_id, member_code, member_name, member_description,
+                                             member_attribute_name) VALUES (%s, '1000', 'Hamburg', 'NA', 'WERKS')""",
+                 (members,))
 
-    _, data = export(conn, cat.eve, cat.erp, ["Copy", "Process", "MemberGroup"])
+
+def test_copies_and_processes_name_their_tables_and_an_empty_sheet_keeps_its_headings(cat):
+    pipeline(cat, member_group_active=False)
+
+    _, data = export(cat.conn, cat.eve, cat.erp, ["Copy", "Process", "MemberGroup"])
     book = read(data)
 
     copy = book["Copy"][1][0]
@@ -124,3 +145,95 @@ def test_reference_sheets_name_rows_by_name(cat):
 def test_someone_outside_the_tenant_cannot_export_it(cat):
     with pytest.raises(NotFound):
         export(cat.conn, cat.gus, cat.erp, ["Tenant"])
+
+
+# --- Import ---------------------------------------------------------------------------------------------------------
+
+def sheet(headings, *rows):
+    """A sheet for workbook.write: each row given as {heading: cell}, the other cells blank."""
+    return headings, [[row.get(h) for h in headings] for row in rows]
+
+
+def headings(cat, *sheets):
+    """The headings of the sheets, as an export writes them."""
+    return {name: h for name, (h, _) in read(export(cat.conn, cat.eve, cat.erp, sheets)[1]).items()}
+
+
+ORDERS = {"TenantName": "Gds", "SystemCode": "GDS_US", "ConnectionCode": "gds_us", "ObjectSchema": "bronze_erp",
+          "ObjectName": "orders", "ObjectTypeName": "Table", "ZoneName": "Bronze"}
+
+
+def test_an_exported_workbook_imports_as_a_draft_that_changes_nothing(cat, ben):
+    column(cat.conn, cat.erp_source, "VBELN", 1, nullable=False)
+    column(cat.conn, cat.erp_source, "ERDAT", 2)
+    pipeline(cat)
+
+    name, data = export(cat.conn, ben, cat.erp, list(IMPORTED))
+    assert all(not s["problems"] for s in check(cat.conn, ben, cat.erp, data)["sheets"])
+    change_set_id = draft(cat.conn, ben, cat.erp, name, data)
+
+    found = change_sets.get_change_set(cat.conn, ben, change_set_id, kind="metadata")
+    assert found["metadata_change_set_title"] == "GDS import · Erp_GDS_Metadata_dev.xlsx"
+    assert {part: (c["unchanged"], c["added"] + c["changed"] + c["switched_off"]) for part, c in found["counts"].items()} == {
+        "object": (4, 0), "attribute": (2, 0), "ingestion_object_mapping": (1, 0), "copy_group": (1, 0), "copy": (1, 0),
+        "member_group": (1, 0), "member": (1, 0), "process_group": (1, 0), "process": (1, 0)}
+
+
+def test_the_check_names_each_rule_and_skips_the_sheets_it_does_not_import(cat, ben):
+    h = headings(cat, "ObjectBronze", "CopyGroup", "Member")
+    data = workbook.write({
+        "Zone": sheet(["ZoneName"], {"ZoneName": "Bronze"}),
+        "ObjectBronze": sheet(h["ObjectBronze"], ORDERS | {"ObjectDescription": "Orders", "AttributeName": "ID"},
+                              ORDERS | {"ObjectDescription": "Order lines", "AttributeName": "LINE"},
+                              ORDERS | {"TenantName": "Contoso", "ObjectName": "items", "AttributeName": "ID"},
+                              ORDERS | {"TenantName": "Contoso", "ObjectName": "items", "AttributeName": "QTY"}),
+        "CopyGroup": sheet(h["CopyGroup"], {"TenantName": "Gds", "SystemCode": "ERP_DB", "CopyGroupName": "daily"}),
+        "Member": sheet([c for c in h["Member"] if c != "MemberAttributeName"]),
+        "Purge": sheet(["PurgeGroupName"]),
+    })
+
+    found = check(cat.conn, cat.eve, cat.erp, data)
+
+    assert found["skipped"] == [{"sheet": "Zone", "why": "Reference is export only"},
+                                {"sheet": "Purge", "why": "Not an Atlas table"}]
+    assert {s["sheet"]: [(p["rule_id"], p["count"], p["items"]) for p in s["problems"]] for s in found["sheets"]} == {
+        "ObjectBronze": [("IMPORT-002", 1, [["bronze_erp.orders", "ObjectDescription", "2 and 3"]]),
+                         ("IMPORT-003", 2, [["Contoso", "4 and 5"]])],
+        # A copy group is the tenant's own, so the data lake tenant is another tenant here.
+        "CopyGroup": [("IMPORT-003", 1, [["Gds", "2"]])],
+        "Member": [("IMPORT-001", 1, [["MemberAttributeName"]])],
+    }
+    with pytest.raises(ValueError):
+        draft(cat.conn, ben, cat.erp, "Erp_GDS_Metadata_dev.xlsx", data)
+    assert one(cat.conn, "SELECT count(*) FROM application.metadata_change_set") == 0
+
+
+def test_cells_written_the_gds_way_come_in_as_atlas_keeps_them(cat, ben):
+    pipeline(cat)
+    cat.conn.execute("INSERT INTO reference.object_type (object_type_code, object_type_name) VALUES ('vw', 'View')")
+    h = headings(cat, "ObjectBronze", "Member")
+    items = ORDERS | {"ObjectName": "items", "ObjectTypeName": " view ", "ZoneName": "BRONZE", "AttributeDataType": "int"}
+    data = workbook.write({
+        "ObjectBronze": sheet(h["ObjectBronze"],
+                              items | {"AttributeName": "ID", "AttributeOrdinalPosition": "1",
+                                       "AttributeNullability": "NOT NULLABLE", "IsNaturalKey": "yes"},
+                              items | {"AttributeName": "QTY", "AttributeOrdinalPosition": 2.0,
+                                       "AttributeNullability": "true"},
+                              ORDERS | {"AttributeName": "NA"}),  # a table without columns
+        "Member": sheet(h["Member"], {"TenantName": "Erp", "SystemCode": "ERP_DB", "MemberGroupName": "plants",
+                                      "MemberCode": "2000"}),
+    })
+
+    change_set_id = draft(cat.conn, ben, cat.erp, "Erp_GDS_Metadata_dev.xlsx", data)
+    assert change_sets.apply(cat.conn, ben, change_set_id, kind="metadata") == []
+
+    columns = cat.conn.execute(
+        """SELECT o.object_name, t.object_type_code, a.attribute_name, a.attribute_ordinal_position,
+                  a.attribute_nullability, a.is_natural_key
+             FROM core.attribute AS a JOIN core.object AS o USING (object_id) JOIN reference.zone AS z USING (zone_id)
+             JOIN reference.object_type AS t USING (object_type_id)
+            WHERE o.object_schema = 'bronze_erp' AND lower(z.zone_code) = 'bronze' ORDER BY 1, 4""").fetchall()
+    assert columns == [("items", "vw", "ID", 1, False, True), ("items", "vw", "QTY", 2, True, False)]
+    member = cat.conn.execute("SELECT member_name, member_description, is_active FROM core.member "
+                              "WHERE member_code = '2000'").fetchone()
+    assert member == ("NA", "NA", True)

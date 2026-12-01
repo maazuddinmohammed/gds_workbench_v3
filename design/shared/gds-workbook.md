@@ -32,16 +32,25 @@ flowchart TD
   loader takes only a file whose name holds its environment; connection locations and values are that environment's.
   Tables are one row per column, on the sheet of the table's zone. Switched-off tables, columns, member groups and
   members are left out: GDS has no IsActive for them. AttributeNullability is `Nullable` or `Not Nullable`.
-- **Import:** Reference, Tables and Operational, never Foundational. Nothing is saved until Move to draft, which needs
-  every sheet OK and makes a metadata change set (source `web_app_edit`, the file in its title). A new row comes in
-  active; an existing row keeps what GDS has no column for. An import never switches a row off.
+- **Import:** Tables and Operational only; Reference and Foundational are export only (Reference decided Dec 1: a
+  draft would need a column for each of the 12 lists). Nothing is saved until Move to draft, which needs every sheet
+  OK and makes a metadata change set (source `web_app_edit`, the file in its title). A field GDS has no cell for is
+  left out of the record, so a new row gets Atlas's default and a saved row keeps its value. Tables, columns, member
+  groups and members have no IsActive in GDS, so a new one comes in active and an import never switches one off;
+  copy groups, copies, process groups and processes take GDS's IsActive.
+- **The check:** IMPORT-001 (a column is missing), IMPORT-002 (rows of one table disagree) and IMPORT-003 (a row
+  names another tenant), in `docs/rules/gds-import.md`. Problems come grouped by rule, each with a short table of
+  where. Move to draft sends the workbook again and checks it again.
+- **Cells:** names become codes by name (tenant, zone, object type), ignoring case and outer spaces; an unknown name
+  stays, for the draft review to name (CHANGE-SET-003). Flags read TRUE, 1 or yes as true, anything else false.
+  AttributeNullability reads Nullable, true or yes as nullable. A blank SourceDataOperation is None and a blank member
+  cell NA, as in GDS. A copy's SourceSystemCode is its group's system, and its table pair comes in with it.
 - **Export on the page:** the Export menu on the Metadata title bar has one item, GDS workbook (.xlsx). Its dialog
   chooses sheets (all, a group or one at a time; all at first) and an environment from the Environments reference list
   (dev at first). `GET /api/tenants/{id}/gds-workbook` lists the sheets; `POST .../gds-workbook/export` sends the file.
-- **Code:** `core/workbook.py` writes sheets to .xlsx; `core/gds.py` holds the sheets and the export; the page's part
-  is `web_app/frontend/src/Gds.tsx`.
+- **Code:** `core/workbook.py` writes and reads .xlsx; `core/gds.py` holds the sheets, the export, the import check
+  and the draft; the page's part is `web_app/frontend/src/Gds.tsx`.
 
 ## Decided when we build it
 
-- The import check, its rules and the draft (`core/gds.py`).
 - The import's routes and panel.
