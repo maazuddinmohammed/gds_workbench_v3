@@ -6,8 +6,11 @@ status and rule ID, and that the whole scope loop works through HTTP. The databa
 rolled back at the end.
 """
 
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from tests_helpers import apply_scope_draft, check_scope_draft, make_scope_draft
 from core import runs
@@ -65,6 +68,8 @@ ROUTES = [
     ("GET", "/api/tenants/{tenant_id}/metadata", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/metadata/{group}/{sheet}", None, "read"),
     ("GET", "/api/tenants/{tenant_id}/metadata-columns", None, "read"),
+    ("GET", "/api/tenants/{tenant_id}/gds-workbook", None, "read"),
+    ("POST", "/api/tenants/{tenant_id}/gds-workbook/export", {"sheets": ["Zone"]}, "read"),
     ("GET", "/api/tenants/{tenant_id}/lock", None, "read"),
     ("POST", "/api/tenants/{tenant_id}/lock", {}, "change"),
     ("DELETE", "/api/tenants/{tenant_id}/lock", None, "change"),
@@ -164,6 +169,13 @@ def test_me_shows_the_user_and_their_tenants(web):
     body = web.call("BEN@demo.local", "GET", "/api/me").json()
     assert body["user"]["display_name"] == "Ben (Developer)"
     assert [(t["tenant_code"], t["role"]) for t in body["tenants"]] == [("ACME", "developer"), ("GDS", "viewer")]
+
+
+def test_a_gds_export_comes_as_a_file_named_for_its_tenant_and_environment(web):
+    answer = web.call("asha@demo.local", "POST", f"/api/tenants/{web.acme}/gds-workbook/export",
+                      json={"sheets": ["Zone", "Tenant"], "environment": "prod"})
+    assert answer.headers["content-disposition"] == 'attachment; filename="Acme Retail_GDS_Metadata_prod.xlsx"'
+    assert load_workbook(BytesIO(answer.content)).sheetnames == ["Zone", "Tenant"]
 
 
 def test_the_project_runs_newest_first_as_many_as_asked(web):

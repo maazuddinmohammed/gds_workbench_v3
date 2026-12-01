@@ -1,10 +1,12 @@
 // The Metadata page, as the prototype draws it (v2's Metadata page): the tenant's catalog, read only, in four groups
 // (Reference, Foundational, Tables, Operational), each a row of sheets; a table opens in place with its columns.
 // Column headings are the catalog's own column names, written as words (Tenant Code), like every table's headings.
+// The Export menu writes the catalog in another format (Gds.tsx).
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
+import { ExportMenu } from "./Gds";
 import type { Row } from "./Records";
 import { brk, RefreshButton } from "./ui";
 
@@ -72,6 +74,7 @@ export function MetadataPage({ ctx }: { ctx: Ctx }) {
             Version {ctx.tenant.tenant_metadata_version}{ctx.tenant.is_metadata_locked ? " · Catalog locked" : ""}
           </span>
           <RefreshButton onClick={() => setSeen((n) => n + 1)} />
+          <ExportMenu ctx={ctx} />
         </div>
       </header>
       <nav className="metadata-category-tabs" aria-label="Metadata catalog navigation">

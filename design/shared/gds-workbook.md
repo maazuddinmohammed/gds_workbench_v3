@@ -35,9 +35,13 @@ flowchart TD
 - **Import:** Reference, Tables and Operational, never Foundational. Nothing is saved until Move to draft, which needs
   every sheet OK and makes a metadata change set (source `web_app_edit`, the file in its title). A new row comes in
   active; an existing row keeps what GDS has no column for. An import never switches a row off.
-- **Code:** `core/workbook.py` writes sheets to .xlsx; `core/gds.py` holds the sheets and the export.
+- **Export on the page:** the Export menu on the Metadata title bar has one item, GDS workbook (.xlsx). Its dialog
+  chooses sheets (all, a group or one at a time; all at first) and an environment from the Environments reference list
+  (dev at first). `GET /api/tenants/{id}/gds-workbook` lists the sheets; `POST .../gds-workbook/export` sends the file.
+- **Code:** `core/workbook.py` writes sheets to .xlsx; `core/gds.py` holds the sheets and the export; the page's part
+  is `web_app/frontend/src/Gds.tsx`.
 
 ## Decided when we build it
 
 - The import check, its rules and the draft (`core/gds.py`).
-- The routes and the page.
+- The import's routes and panel.

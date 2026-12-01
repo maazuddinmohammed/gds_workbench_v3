@@ -24,12 +24,12 @@ from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core import (access, catalog, change_sets, load_order, metadata, profiling, projects, prompts, runs, subject_areas,
-                  tenant_lock)
+from core import (access, catalog, change_sets, gds, load_order, metadata, profiling, projects, prompts, runs,
+                  subject_areas, tenant_lock)
 from core.problems import NotFound, Refused
 
 HERE = Path(__file__).resolve().parent
@@ -142,6 +142,26 @@ def metadata_sheet(tenant_id: int, group: str, sheet: str, user=Depends(signed_i
 @app.get("/api/tenants/{tenant_id}/metadata-columns")
 def metadata_columns(tenant_id: int, object_schema: str, object_name: str, user=Depends(signed_in), conn=Depends(database)):
     return metadata.table_columns(conn, user.principal_id, tenant_id, object_schema, object_name)
+
+
+@app.get("/api/tenants/{tenant_id}/gds-workbook")
+def gds_sheets(tenant_id: int, user=Depends(signed_in), conn=Depends(database)):
+    """The GDS workbook's sheets by group, for the export dialog (design/shared/gds-workbook.md)."""
+    access.require(conn, user.principal_id, tenant_id, access.READ)
+    return gds.sheets()
+
+
+class GdsExport(BaseModel):
+    sheets: list[str]
+    environment: str = "dev"
+
+
+@app.post("/api/tenants/{tenant_id}/gds-workbook/export")
+def gds_export(tenant_id: int, body: GdsExport, user=Depends(signed_in), conn=Depends(database)):
+    """The chosen sheets as one GDS workbook, sent as a file to download."""
+    name, data = gds.export(conn, user.principal_id, tenant_id, body.sheets, body.environment)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/api/tenants/{tenant_id}/members")

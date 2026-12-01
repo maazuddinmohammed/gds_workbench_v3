@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (IS_LOCAL) headers["X-Forwarded-Email"] = demoUser();
@@ -43,9 +43,25 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(response.status, data.rule_id ?? null, data.message ?? response.statusText);
-  return data as T;
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, data.rule_id ?? null, data.message ?? response.statusText);
+  }
+  return response;
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await send(method, path, body)).json().catch(() => ({})) as Promise<T>;
+}
+
+/** A file the backend sends, such as a GDS workbook, saved by the browser under the name the backend gives it. */
+export async function download(path: string, body: unknown) {
+  const response = await send("POST", path, body);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = /filename="(.+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "";
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 // The shapes the backend sends (from the dataclasses in core/).
