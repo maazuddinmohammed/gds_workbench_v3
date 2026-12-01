@@ -53,6 +53,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 11. Not tried yet (Nov 29, Maaz: add it, no rerun): the Silver prompt's check now also asks that each business
    column of an area table feeds an attribute. On the last Luna run, User, made as a keys-only parent by an earlier
    area, got only 21 of its 97 columns from its own area (Silver columns 89%).
+12. The evaluation as a plugin skill (Dec 1, Maaz; `docs/design.md`, Evaluation), in three steps: the facts and the
+   counting script `plugin/scripts/kpis.py` (done), then the skill `atlas-evaluation`, then a try on GRDM against the
+   Nov 29 numbers, after which `evaluation/` goes.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

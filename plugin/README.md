@@ -75,6 +75,7 @@ or tell the AI to apply after you have looked.
 | `skills/atlas-metadata/` | The tenant's catalog: tables, columns, lineage and ingestion groups |
 | `scripts/atlas.py` | The helper script: `pull`, `push` and `view` (the Local Workbench) |
 | `scripts/workbench.html` | The Local Workbench page |
+| `scripts/kpis.py` | The evaluation's counting: compares an Atlas project's facts with a reference's (`skills/atlas-evaluation/facts.md`) |
 | `.mcp.json` | The Atlas MCP server's address |
 
 ## Trying it on your own computer
