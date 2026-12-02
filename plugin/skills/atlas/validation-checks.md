@@ -61,5 +61,5 @@ severity, the query, and the pass condition every counting check has:
 `"validation_result_data_type": "integer", "validation_comparison_operator": "equal",
 "validation_comparison_value_type": "literal", "validation_comparison_value": 0`.
 
-When the SQL policy allows, run each new query once on a loaded batch (`runtime.md`): a check that fails on good data
-is a wrong check, and one that errors will never run.
+When the SQL policy allows, run each new query once on a loaded batch (`loads-and-debugging.md`): a check that fails
+on good data is a wrong check, and one that errors will never run.

@@ -13,8 +13,8 @@ If a new term comes up, add it here.
 | Web app | Browser pages plus the FastAPI backend. Runs as a Databricks App. |
 | MCP server | Server that gives AI tools (Copilot and others) their tools. Runs on Azure App Service. Also serves the Bridge. |
 | Plugin | The Atlas plugin: skills (text instructions for the AI), the MCP address, the helper script and the Local Workbench, in `plugin/`. Installed in VS Code for Copilot, or in Claude Code. |
-| Skill | One instruction file in the plugin, `skills/<name>/SKILL.md`: `atlas` (start here), `atlas-steps` (a project step in the files) and `atlas-metadata` (the tenant's catalog). |
-| Guided start | What the plugin does when a person says "start Atlas": signs in, lists what it can help with, asks only what the pick needs (tenant, project, the work, hands-on or not, the SQL and sub-agent policies) and pulls what the work needs. |
+| Skill | One instruction file in the plugin, `skills/<name>/SKILL.md`, with the reference files it sends the AI to: `atlas` (all Atlas work, with a short guide per task) and `atlas-evaluation` (scoring a project against a team's own code). |
+| Guided start | What the plugin does before any work: signs in, and learns what the person wants (showing a grouped menu when they have not said), the tenant and project, and the working folder, asking only what their message leaves open. Then it pulls what the work needs. |
 | Bridge | How project files move between laptop and server without passing through the AI: **pull**, **check**, **push**. There are two ways in, using the same MCP tools and the same storage path: the Terminal Bridge and the Extension Bridge. |
 | Terminal Bridge | The AI runs short commands in a terminal (the helper script) to pull and push. Works with any AI tool that has the MCP connection. |
 | Extension Bridge | The Atlas Bridge extension for VS Code (`bridge/`): Pull, Push (which checks) and Open Local Workbench, signed in through VS Code. |
@@ -44,8 +44,7 @@ If a new term comes up, add it here.
 | Global tenant | A tenant every signed-in user can read, without being a member. |
 | MCP access | A switch on a user's tenant membership that allows using the MCP server and the Bridge. Every role needs it; Super Admins always have it. |
 | SQL access | A second switch on a user's tenant membership that allows running their own SQL on Databricks through MCP (`execute_databricks_sql`). Off by default; Super Admins always have it (ACCESS-010). |
-| SQL policy | How much the AI may use SQL access in one chat with the plugin: Never (no SQL, no profiling), Essential (only to settle what blocks a decision) or Proactive (also checks that make the work better). Asked at the start, only when the person has SQL access; not saved. |
-| Sub-agent policy | Whether the AI may hand parts of large plugin work to sub-agents, and on which model: None, the model of this chat, or a model the person names. Asked at the start for large work; not saved. |
+| SQL policy | How much the AI may use SQL access in one chat with the plugin: Never (no SQL, no profiling), Essential (only to settle what blocks a decision) or Proactive (also checks that make the work better). Asked before the first query or profiling Run of a chat, only when the person has SQL access; not saved. |
 | Tenant lock | A timed lock one user holds on a tenant, for 1 minute to 4 hours as they choose. Needed to change drafts and Apply. Others see who holds it. |
 | Release the lock | End your own tenant lock now. |
 | Override the lock | End someone else's tenant lock, as its own explicit action. Anyone who may change the tenant can, after confirming. It does not hand the lock over; you take it as a separate step. |

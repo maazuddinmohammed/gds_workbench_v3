@@ -47,7 +47,7 @@ Each table's `.rows` file names it as `system_code`. A mapping is always for one
 | lineage | ingestion lineage (Source to Bronze) in the catalog; past Bronze, a model's sources plus its mapping |
 | SCD2, history | the SCD type of each model in the settings, and `history` entities in Silver |
 | a requirement, a rule, business logic | a context record of the right type, a mapping line, or a validation check |
-| pipeline, job, load | the catalog's ingestion groups and the orchestrator (`runtime.md`) |
+| pipeline, job, load | the catalog's ingestion groups and the orchestrator (`loads-and-debugging.md`) |
 
 ## Fixed conventions for every Silver and Gold entity
 
@@ -74,7 +74,8 @@ These hold with no exception; a project's naming instructions cannot change them
 The SQL of an entity gives its rows; the orchestrator, outside Atlas, loads them. It replaces `:batch_id` with the
 batch being loaded, reads the final SELECT, and loads it into the entity's table, usually a merge on the natural key
 per system, filling the surrogate key and the audit columns (and the history columns when the model keeps history).
-Silver reads Bronze one batch at a time; Silver and Gold tables are always read whole. `runtime.md` has the rest.
+Silver reads Bronze one batch at a time; Silver and Gold tables are always read whole. More in
+`loads-and-debugging.md`.
 
 ## What a change breaks
 
@@ -90,6 +91,6 @@ Silver reads Bronze one batch at a time; Silver and Gold tables are always read 
 
 - Run loads, deploy SQL or schedule anything: the orchestrator does. Atlas never sees a load's result.
 - Create a system or a connection: an administrator does that (`catalog.md`).
-- Hold the SQL that is deployed: the files a load runs may differ from the `.sql` in Atlas (`runtime.md`).
+- Hold the SQL that is deployed: the files a load runs may differ from the `.sql` in Atlas (`loads-and-debugging.md`).
 - Run the framework's standard checks (natural key unique per system, required values filled, links holding a real
   parent key): they run outside Atlas, so validation checks never repeat them.

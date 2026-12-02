@@ -45,16 +45,24 @@ The full design page from the planning thread has more detail; this file is the 
   tool's error.
 - **The plugin, the helper script, the Local Workbench and the extension** (Nov 29, Claude overnight, for Maaz to
   check): `design/vscode/plugin.md`.
-- **The guided start** (Nov 29, Maaz): "start Atlas" signs in, lists what Atlas can help with and asks only what the
-  pick needs, as v2 did. SQL access (a Tenant Admin's switch) says whether SQL may run; the SQL policy (Never,
-  Essential, Proactive) says how much the AI uses it in that chat, and is asked only when SQL access is on. A
-  sub-agent policy is asked for large work. Neither is saved. Details in `design/vscode/plugin.md`.
+- **The guided start** (Nov 29, Maaz; reworked Dec 2, Maaz): before any work the plugin knows what the person wants
+  (a grouped menu when they have not said), the tenant and project, and the working folder, and asks only what their
+  message leaves open. SQL access (a Tenant Admin's switch) says whether SQL may run; the SQL policy (Never,
+  Essential, Proactive) says how much the AI uses it in that chat, asked before the first query, only when SQL access
+  is on, and not saved. No sub-agents unless the person asks (Dec 2, Maaz: their cost goes wild). Details in
+  `design/vscode/plugin.md`.
 - **Claude Code adds the plugin from its folder** (Dec 1, Maaz): the plugin folder is also its own marketplace
   (`.claude-plugin/marketplace.json`), because Claude Code's `/plugins` panel adds only marketplaces. Details in
   `design/vscode/plugin.md`.
 - **Claude Code signs in with its own Entra app** (Dec 1, Maaz): `gds-atlas-claude-code`, with no secret; its client
   ID is in `plugin/.mcp.json`, and the API registration and App Service sign-in allow it next to VS Code's. Details in
   `design/vscode/plugin.md`, setup in `docs/deploy.md`.
+- **The plugin has its own guide to Atlas** (Dec 2, Maaz: the plugin is the assistant for the whole work, and it and
+  the web Runs' prompts are inherently different; written by Claude overnight, for Maaz to check). One `atlas` skill
+  with a short reference file per task: how Atlas fits together, each step, the catalog, and how loads run with
+  debugging. The step prompts left the project snapshot (`prompts/`, added Nov 29), as decided on Nov 21: VS Code does
+  not read the Runs' prompts. The build copies `docs/rules.md` and `docs/rules/` into the skill, so the rules stay in
+  one place. Details in `design/vscode/plugin.md`.
 - **Check runs on the server** (rules exist once, in `core/`). The laptop runs no rules for now; a local check can
   come later if real use asks for it.
 - The **Local Workbench** stays, lean: one HTML page that reads the project folder, the same with either bridge. It

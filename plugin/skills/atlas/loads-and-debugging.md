@@ -45,8 +45,9 @@ SQL names tables `schema.name`; the load runs them in the tenant's Databricks ca
 | the SQL fails | a name the catalog does not know, a type that does not compare, `:batch_id` left in |
 
 5. **Test** the cause on the data, when the SQL policy allows (below).
-6. **Fix it where it went wrong**: in the mapping or the model, then redo the steps after it (`model.md`), so the fix
-   survives the next time the SQL is written. Atlas does not deploy: tell the person which file to replace.
+6. **Fix it where it went wrong**: in the mapping or the model, then redo the steps after it (`how-atlas-works.md`),
+   so the fix survives the next time the SQL is written. Atlas does not deploy: tell the person which file to
+   replace.
 
 ## Testing SQL on the data
 

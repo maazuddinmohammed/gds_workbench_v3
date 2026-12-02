@@ -110,7 +110,7 @@ def test_plugin_zip_has_every_skill_named_as_its_folder_and_the_given_mcp_addres
     assert set(skills) == {"atlas", "atlas-evaluation"}
     assert archive_rules == {"rules.md"} | {f"rules/{p.name}" for p in (build.ROOT / "docs" / "rules").glob("*.md")}
     named = set(re.findall(r"`([\w./-]+\.md)`", skills["atlas"].split("## Reference")[1]))  # the files it sends the AI to
-    assert "model.md" in named and {f"atlas/skills/atlas/{n}" for n in named} <= set(names)
+    assert "how-atlas-works.md" in named and {f"atlas/skills/atlas/{n}" for n in named} <= set(names)
     for folder, text in skills.items():
         head = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
         assert head["name"] == folder and len(head["description"]) <= 1024

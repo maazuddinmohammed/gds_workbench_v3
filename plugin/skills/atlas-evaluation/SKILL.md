@@ -72,9 +72,9 @@ Every later evaluation reuses it, so take the time to get it right.
    - Fact or dimension (when there is Gold code): how to tell them apart, for example a `Fact` or `Dim` prefix. Write
      it in `reference.json`.
 4. Read every file and write the reference's facts (Reading code into facts, below). Note each quirk in `notes.md`.
-   For a large reference, follow the sub-agent policy of the `atlas` skill: each sub-agent reads a batch of files with
-   this skill and `facts.md` and writes its lists and notes in a folder of its own; you put them together, check that
-   each list parses, and keep one `## ` heading per note.
+   Use sub-agents only when the person asked for them (the `atlas` skill): then each reads a batch of files with this
+   skill and `facts.md` and writes its lists and notes in a folder of its own; you put them together, check that each
+   list parses, and keep one `## ` heading per note.
 5. Check your work: every file read, and every column of each final `SELECT` either in `attribute_sources.csv` or
    explained in a note.
 6. Show the person what you wrote: how many entities, tables, columns, joins and calculated columns, the notes, and a

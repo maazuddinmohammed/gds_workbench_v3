@@ -44,19 +44,22 @@ the browser. On the local server (below) this needs no sign-in.
 
 ## Use it
 
-Say `Start Atlas`. It signs you in, lists what it can help with (explaining, the catalog, a project's setup, each step
-from enrichment to validation checks, all of it end to end, reviewing a change set, or your own request) and asks only
-what your pick needs: the tenant and project when more than one fits, what the work covers, whether you work hands-on
-or leave it to the AI, and, when they matter, two policies for this chat:
+Say `Start Atlas`. It signs you in and asks what you want to work on, with a menu grouped by kind of work: look and
+learn (explain, debug a load, evaluate against your team's code), the catalog (tables, Bronze copies, lineage, a new
+system's tables), a project (setup, knowing the sources, Silver model, Gold model, mapping, load SQL and validation
+checks, or all of it end to end) and change sets (review and apply). Then it asks only what your message left open:
+the tenant, the project, and the working folder (most often the folder you started in).
 
-| Policy | Asked when | Choices |
-|---|---|---|
-| SQL policy | the work can use your data and you have SQL access in the tenant (a Tenant Admin turns it on) | **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a decision), **Proactive** (also checks that make the work better); and the environment, `dev` unless you say |
-| Sub-agent policy | the work is large, such as a step over many tables or end to end | **None**, **the model of this chat**, or **a model you name** |
+It works on your behalf until the change set is checked and clean, then stops for your yes. Each step's work is its
+own change set, because the next step builds on what you applied. Two more things you can say:
 
-Work that spans steps goes one step at a time, each its own change set waiting for your yes, because each step reads
-what the one before applied. To skip the questions, say it all at once:
-`Start Atlas. Tenant: Acme. Project: Sales. Build the Silver model for Customer. SQL: Essential. On my behalf.`
+- **SQL on your data**: when you have SQL access in the tenant (a Tenant Admin turns it on), it asks once, before its
+  first query, how much to use it: **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a
+  decision) or **Proactive** (also checks that make the work better), and the environment, `dev` unless you say.
+- **Sub-agents**: never, unless you ask for them. They cost much more.
+
+To skip the questions, say it all at once:
+`Start Atlas. Tenant: Acme. Project: Sales. Build the Silver model for Customer. SQL: Essential.`
 
 Or ask in plain words. Some examples:
 
@@ -66,6 +69,9 @@ Or ask in plain words. Some examples:
 - `Write the mapping for SalesOrder from SAP, then its load SQL.`
 - `Review change set 412 with me.` Then, after you have looked: `Yes, apply it.`
 - `Describe the columns of sap.VBAK in our metadata.`
+- `We are ingesting two new SAP tables; the DDL is in ./ddl. Register them with their Bronze copies.`
+- `The Silver SalesOrder load leaves CustomerID empty for SAP rows. Find out why.`
+- `Write validation checks for the Gold facts of the Orders area.`
 - `Remember that "GL" means the general ledger.`
 - `Evaluate the Sales project against our team's code in ./team-code.`
 
@@ -78,9 +84,7 @@ or tell the AI to apply after you have looked.
 
 | Path | What it is |
 |---|---|
-| `skills/atlas/` | Start here: the guided start, the rules that always hold, pull, push, check, review and apply |
-| `skills/atlas-steps/` | A project's steps, from scope to validation checks, done in the files |
-| `skills/atlas-metadata/` | The tenant's catalog: tables, columns, lineage and ingestion groups |
+| `skills/atlas/` | All Atlas work: the guided start, what always holds, the pull, push, check and apply loop, and a short guide per task (how Atlas fits together, each step from scope to validation checks, the catalog, how loads run and debugging them). `rules.md` and `rules/` are the checks a push meets, added by the build |
 | `skills/atlas-evaluation/` | Evaluate a project against a reference, the team's own code for the same tables; `facts.md` is the shape of what it compares |
 | `scripts/atlas.py` | The helper script: `pull`, `push` and `view` (the Local Workbench) |
 | `scripts/workbench.html` | The Local Workbench page |

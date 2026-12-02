@@ -31,43 +31,63 @@ takes, ask what only they know, and do the work in as few round trips as you can
 
 ## Start
 
-When the person says "start Atlas", or asks for Atlas work without saying what:
+Before any work, know three things: **what** the person wants done, **where** in Atlas (the tenant, and the project
+unless the work is the tenant's catalog), and **the working folder** on this computer. Take what their message
+already says, and ask for the rest in one message, each question with your suggestion.
 
-1. `list_tenants`: it signs them in and shows their role, MCP access and SQL access in each tenant, and each tenant's
-   Databricks catalog. Look in the current working directory for snapshot folders (each has a `gds.json` naming its
-   tenant, project and version, and maybe a `problems.json` naming the change set it pushes into).
-2. Show this list, numbered, and wait for their pick. Put "Carry on in `<folder>`" first for each snapshot folder,
-   with where it stands. Skip the list when their message already says what they want.
-   1. Explain something: Atlas, a project, an entity, where a column comes from. Nothing changes.
-   2. The catalog: find, register or describe tables, Bronze copies and lineage; ingest a new system's tables.
-   3. A project's setup: scope, settings and Context.
-   4. Know the sources: profiling, enrichment, relationships and subject areas.
-   5. The Silver (operational) model.
-   6. The Gold (dimensional) model.
-   7. Mapping, load SQL and validation checks.
-   8. All of it, end to end.
-   9. Debug a load or a SQL file.
-   10. Review a change set, yours or one made in the web app, and apply it.
-   11. Evaluate a project against the team's own code for the same tables. Nothing changes.
-   12. Something else, in their own words.
-3. Ask everything still open in one message, each question with your suggestion:
-   - The working folder: the current working directory, by its full path, unless they name another. Never the plugin
-     folder or a temporary folder.
-   - The tenant and the project (`list_projects`), only when more than one fits. A role without `CHANGE` can only
-     read: say so, and offer to explain.
-   - What the work covers (which tables, subject areas or entities) and how far the project is
-     (`get_project_detail` counts each part's rows).
-   - Hands-on (they edit or push themselves and ask you for one change at a time) or on their behalf (you pull, work,
-     push and fix until the check is clean, then stop for their yes).
-   - The SQL policy, when the work can use the data and the tenant shows `sql_access_enabled`: **Never** (no SQL, no
-     profiling), **Essential** (only to settle what blocks a decision) or **Proactive** (also checks that make the
-     work better), and the environment, `dev` unless they say. Without SQL access, say a Tenant Admin can turn it on,
-     and work from the profile (a profiling Run needs no SQL access).
-   - The sub-agent policy, for large work when you can start sub-agents: **None**, **the model of this chat** or
-     **a model they name**.
-4. Pull what the work needs, say your plan in two or three lines, and start.
+1. `list_tenants` signs them in and shows their role, MCP access and SQL access in each tenant. A role without
+   `CHANGE` can only read: say so, and offer to explain instead.
+2. **What**: when they have not said, show the menu below and wait for their pick.
+3. **Where**: suggest the tenant when only one fits, and the project from `list_projects` when only one fits;
+   otherwise ask. `get_project_detail` shows how far a project is.
+4. **The working folder** is most often the current working directory, where they started you. Look in it: a
+   snapshot folder there (with a `gds.json`) means earlier work, which you offer to carry on with. Suggest it by its
+   full path, and ask when it does not look right: the plugin's own folder, a temporary folder, or one holding
+   another tenant's work.
+5. Pull what the work needs, say your plan in two or three lines, and start.
 
-Their answers hold for this chat; ask again in a new one.
+### The menu
+
+Show it grouped as here, numbered, with "Carry on in `<folder>`" first for each snapshot folder, saying where it
+stands (its project, version and any change set waiting in its `problems.json`).
+
+**Look and learn** (nothing changes)
+1. Explain Atlas, a project, an entity, or where a column comes from
+2. Debug a load or a SQL file
+3. Evaluate a project against the team's own code
+
+**The catalog** (a tenant's tables)
+4. Find, describe or register tables, their Bronze copies and lineage
+5. Bring in a new system's tables
+
+**A project**
+6. Set it up: scope, settings, context
+7. Know the sources: profiling, enrichment, relationships, subject areas
+8. Silver model
+9. Gold model
+10. Mapping, load SQL and validation checks
+11. All of it, end to end
+
+**Change sets**
+12. Review a change set, yours or one from the web app, and apply it
+
+13. Something else
+
+End it with one line for people who know what they want: they can say it all at once, such as
+`GRDM project 2: build the Silver model for the Holding area`.
+
+## How to work with the person
+
+- **On their behalf by default**: pull, do the work, push and fix until the check is clean, then stop for their yes.
+  When they edit the files themselves, or ask for one change, make that change, say which files and lines changed,
+  and leave pushing to them unless they ask.
+- **No sub-agents** unless the person asks for them in this chat: they multiply the cost. Do not offer them. When
+  asked, give each its own files (a batch of tables, one subject area's entities), your plan and the file for its
+  task; sub-agents only change files, and you push, check and ask for the yes once for all of them.
+- **SQL on their data** only with SQL access (`list_tenants` shows `sql_access_enabled`). Before the first query or
+  profiling Run of a chat, ask once how much to use it: **Never**, **Essential** (only to settle what blocks a
+  decision) or **Proactive** (also checks that make the work better), and the environment (`dev` unless they say).
+  Without SQL access, work from the profile, and say a Tenant Admin can turn it on.
 
 ## The working loop
 
@@ -118,15 +138,12 @@ on its own, with absolute paths and the link in double quotes (`python` in place
   mapping, SQL and checks. When they asked for the whole step, carry on to the next batch after each clean check.
 - **Plan large work.** For end-to-end work, or a step over many tables, write a short plan first: the steps, the
   batches, and the business questions you already see. Get one yes to the plan, not one per detail.
-- **Sub-agents** only when the person chose a model for them. Give each its own files (a batch of tables, one subject
-  area's entities), the plan, and the reference file for its step. Sub-agents only change files; you push, check and
-  ask for the yes, once for all of them.
 - **Know what changes ripple.** Changing something later steps use (a key, an entity's name, a dropped attribute or
   link) breaks their mapping, SQL or checks: say what else needs redoing, and redo it in the same change set when the
   person agrees.
-- **Use the data within the SQL policy.** `start_profiling_run` measures the scope tables and saves the numbers itself
-  (follow it with `get_profiling_run`, then pull again). `execute_databricks_sql` checks a key, a join or a value
-  before you decide (`runtime.md` says how to write it). Say what you ran and what it showed.
+- **Use the data as the person allows** (above). `start_profiling_run` measures the scope tables and saves the
+  numbers itself (follow it with `get_profiling_run`, then pull again). `execute_databricks_sql` checks a key, a join
+  or a value before you decide (`loads-and-debugging.md` says how). Say what you ran and what it showed.
 
 ## Keep what you learn
 
@@ -152,17 +169,18 @@ kept once that push is applied.
 
 ## Reference
 
-Read the file for the task before you start it. Each is short and says what a check will expect.
+Read the file for the task before you start it, next to this one. Each is short, and says what the person must
+decide and what the checks expect.
 
 | Task | Read |
 |---|---|
-| Any project work: the chain, the files, the fixed conventions, words people use | `model.md` |
+| Any project work: the chain, the files, the fixed conventions, words people use | `how-atlas-works.md` |
 | Scope, profiling, enrichment, relationships, subject areas | `sources.md` |
-| The Silver model | `silver.md` |
-| The Gold model | `gold.md` |
-| Mapping and load SQL, Silver and Gold | `mapping-and-code.md` |
-| Validation checks | `validation.md` |
+| The Silver model | `silver-model.md` |
+| The Gold model | `gold-model.md` |
+| Mapping and load SQL, Silver and Gold | `mapping-and-load-sql.md` |
+| Validation checks | `validation-checks.md` |
 | The catalog: register tables, Bronze copies, lineage, ingestion groups, a new system | `catalog.md` |
-| How loads run, debugging a load or a SQL file, testing SQL on the data | `runtime.md` |
+| How loads run, debugging a load or a SQL file, testing SQL on the data | `loads-and-debugging.md` |
 | The checks a push meets, by rule ID | `rules.md` (the index), and `rules/` (one file per group) |
 | Evaluating a project against the team's own code | the `atlas-evaluation` skill |

@@ -88,4 +88,4 @@ each line names its source in every branch: "Current rows: e.HireDate. Past vers
 4. When a mapping changes later, pull after its apply and update the `.sql` to the new starter, keeping hand changes
    that still fit.
 
-Before you push SQL, test it on the data when the SQL policy allows (`runtime.md`).
+Before you push SQL, test it on the data when the SQL policy allows (`loads-and-debugging.md`).

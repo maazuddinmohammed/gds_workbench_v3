@@ -53,7 +53,7 @@ instructions, SCD type, audit columns), and the context types `dimensional_model
 
 ## The file
 
-`gold/<schema>/<Entity>/entity.jsonl`, shaped like Silver's (`silver.md`) with `dimensional_*` parts: the entity
+`gold/<schema>/<Entity>/entity.jsonl`, shaped like Silver's (`silver-model.md`) with `dimensional_*` parts: the entity
 (`dimensional_entity_type` is `fact` or `dimension`), its attributes, `dimensional_entity_source` and
 `dimensional_attribute_source` lines naming Silver entities and attributes, and `dimensional_link` lines. The
 snapshot's `README.md` lists every field.
