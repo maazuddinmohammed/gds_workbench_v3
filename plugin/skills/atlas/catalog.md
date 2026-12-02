@@ -18,11 +18,14 @@ tool. A push built on an older catalog version is refused: pull again and redo t
   file also holds the lineage that loads it: one `ingestion_object_mapping` line from its Source table, and one
   `ingestion_attribute_mapping` line per copied column.
 - `operational/<system>/`: the ingestion setup. Here "operational" means ingestion, not the Silver model.
-  - `copy_groups/`: copies that run together for one system; each `copy` line copies one Source table into its
-    Bronze table (data operations, full or incremental scripts, chunking, file settings, order).
+  - `copy_groups/`: a system's tables that load together. Most systems have one; a second is for tables loaded on
+    another schedule. A load names the tenant, its systems and copy groups (all by default), copies each copy
+    group's tables, then runs its process groups. Each `copy` line copies one Source table into its Bronze table
+    (data operations, full or incremental scripts, chunking, file settings, order).
   - `member_groups/`: named members (such as company codes) that split a copy group's loads.
-  - `process_groups/`: processing steps for one system and zone, run after a copy group; each `process` line builds
-    one table by running a file (`process_location`, `process_executable`), in `process_execution_order`.
+  - `process_groups/`: processing steps for one system and zone, each run after its copy group (every process group
+    has one); each `process` line builds one table by running a SQL file or a Databricks notebook
+    (`process_type_name`, `process_location`, `process_executable`), in `process_execution_order`.
 
 ## Ingesting a new system's tables
 
@@ -62,10 +65,11 @@ process that loads it. Offer both once an entity's SQL is applied, and do what t
    `CREATE TABLE IF NOT EXISTS <schema>.<Entity> (...)`. A later model change needs an `ALTER TABLE`.
 2. **The table** in the data lake connection's folder, next to the Bronze tables: zone `silver` or `gold`, one
    attribute line per DDL column.
-3. **Its process**: a `process` line in the process group of the source system and zone (when there is none, ask
-   for its name and the copy group it follows), with the table's names, the order of the entities' dependency order,
-   and `process_location` and `process_executable`: the folder the SQL is deployed to and the file name (ask).
-   `process_type_name` must be on its list (`CHANGE-SET-012`).
+3. **Its process**: a `process` line in the process group of the source system and zone, with the table's names,
+   the order of the entities' dependency order, `process_type_name` `SQL` (`Notebook` only for a step SQL cannot
+   do), and `process_location` and `process_executable`: the folder the SQL is deployed to and the file name (ask).
+   When there is no process group yet, add one after the system's copy group: ask for its name, and for the copy
+   group only when the system has several. A system with no copy group needs its ingestion setup first.
 
 ## Describing tables and columns
 

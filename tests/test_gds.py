@@ -91,7 +91,7 @@ def pipeline(cat, member_group_active=True):
     plants with one member."""
     conn = cat.conn
     op = one(conn, "INSERT INTO reference.data_operation (data_operation_name) VALUES ('Append') RETURNING data_operation_id")
-    notebook = one(conn, "INSERT INTO reference.process_type (process_type_name) VALUES ('Notebook') RETURNING process_type_id")
+    notebook = one(conn, "SELECT process_type_id FROM reference.process_type WHERE process_type_name = 'Notebook'")
     erp_system, silver_zone = conn.execute(
         """SELECT c.system_id, (SELECT zone_id FROM reference.zone WHERE lower(zone_code) = 'silver')
              FROM core.connection AS c WHERE c.connection_id = %s""", (cat.erp_db,)).fetchone()
