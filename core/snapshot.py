@@ -27,7 +27,7 @@ from fnmatch import fnmatch
 
 from psycopg.rows import dict_row
 
-from core import blocks, change_sets, code, mapping, prompts, runs, validation
+from core import blocks, change_sets, code, mapping
 from core.access import CHANGE, READ
 from core.models import GOLD, SILVER
 from core.parts import PARTS, TABLE_FIELDS
@@ -150,34 +150,6 @@ def _overviews(lines, cur, project_id):
     return files
 
 
-PROMPT = """# {title}
-
-The prompt the web app's Run uses for this step, so that you follow the same conventions here. A Run saves its
-answer through tools or a fixed answer shape; here you write the same rows as lines in this folder's files. Its
-inputs (such as `{{{{ tables }}}}`) are what this folder's files hold.
-
-Context this step reads (a file that is not there has none yet): {notes}
-{in_files}
-## System
-
-{system_prompt}
-
-## Instruction
-
-{instruction_prompt}
-"""
-
-
-# What a step's Run adds by itself, which the files must say (Nov 29: found by running every step through the plugin).
-IN_FILES = {
-    **{f"{m}_code": "\nIn the files: each entity folder with an applied mapping has `code-starter.txt`, the starter SQL "
-                    "this prompt speaks of. Complete it and save it in the folder under the name its first line gives.\n"
-       for m in MODELS.values()},
-    **{f"{m}_validation": "\nIn the files: every check line also gives the pass condition a Run sets by itself: "
-                          f"{json.dumps(validation.PASS_CONDITION)}.\n" for m in MODELS.values()},
-}
-
-
 def _starters(lines, cur, project_id):
     """`code-starter.txt` in each entity folder with an applied mapping: the starter SQL a code Run completes, built by
     core/code.py from the mappings, so the AI in VS Code starts from the same layout. Never pushed."""
@@ -189,23 +161,8 @@ def _starters(lines, cur, project_id):
             e = ctx.ledger.entities.get(key)
             if e and e["is_active"]:
                 path = f"{folder}/{file_name(e[f'{m}_entity_schema_name'])}/{file_name(e[f'{m}_entity_name'])}/code-starter.txt"
-                files[path] = (f"-- Complete this SQL as prompts/{m}_code.md says, and save it in this folder as "
+                files[path] = (f"-- Complete this SQL, and save it in this folder as "
                                f"{code.file_name(model, e, sorted(systems))}.\n{code.starter(ctx, e, sorted(systems))}\n")
-    return files
-
-
-def _prompts(lines, cur, project_id):
-    """`prompts/<step>.md`: each step's prompt as its web Run takes it (the tenant's default, else the global one),
-    naming the context files it reads, so the AI in VS Code works to the same conventions as the web app."""
-    cur.execute("SELECT tenant_id FROM project.project WHERE project_id = %s", (project_id,))
-    tenant_id = cur.fetchone()["tenant_id"]
-    files = {}
-    for workflow, step in runs.steps().items():
-        prompt = prompts.default_version(cur, tenant_id, workflow, step.mode)
-        if prompt:
-            notes = ", ".join(f"`context_records/{t}.jsonl`" for t in prompts.NOTE_TYPES[workflow])
-            files[f"prompts/{workflow}.md"] = PROMPT.format(title=step.title, notes=notes, in_files=IN_FILES.get(workflow, ""),
-                                                            **prompt)
     return files
 
 
@@ -311,13 +268,12 @@ def _codes(kind):
 
 # Per kind: its files, its overviews, and what the README says to read first.
 KIND_FILES = {
-    "project": (FILES, lambda *found: _overviews(*found) | _prompts(*found) | _starters(*found) | _codes("project")(*found),
+    "project": (FILES, lambda *found: _overviews(*found) | _starters(*found) | _codes("project")(*found),
                 "`context_records/agent.jsonl`, if there is one (what earlier sessions learned about this project: "
                 "to keep something new for the next session, add a context record there), `_overview.rows` (every "
                 "scope table, then every subject area), `_link-columns.rows` (every table's key columns) and "
-                "`silver/_entities.rows` and `gold/_entities.rows` (every entity). Before you work on a step, read "
-                "its `prompts/<step>.md`: how the step is done, the same prompt the web app's Run uses. `_codes.rows` lists the "
-                "codes the files use and what each means"),
+                "`silver/_entities.rows` and `gold/_entities.rows` (every entity). `_codes.rows` lists the codes the "
+                "files use and what each means"),
     "metadata": (METADATA_FILES, lambda *found: _connections(*found) | _codes("metadata")(*found),
                  "`_connections.rows` (the systems and connections that hold your tables) and each connection "
                  "folder's `_tables.rows` (its tables). `_codes.rows` lists the codes and names the files use and what "
