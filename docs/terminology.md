@@ -133,6 +133,7 @@ If a new term comes up, add it here.
 | Row key | What names a row of the Workbench's own tables in a change set, for example an entity by project, schema and name. Change sets use it instead of ids. Not the same as a natural key. List in `docs/rules/row-keys.md`. |
 | Lookup | Finding a parent's key by its natural key, for example CustomerID from CustomerNumber. The facts about the parent come from the model, never from the parent's mapping. |
 | Code | SQL that the AI writes from applied mappings, completing the starter SQL. It only gives the final data frame; the orchestrator loads it. |
+| DDL | The `CREATE TABLE` (or `ALTER TABLE`) for a Silver or Gold table. Atlas holds none: the team runs it, and the plugin offers to write it in the working folder (Dec 2). |
 | Starter SQL | The SQL `core/` builds from every field of a code file's mappings, before the AI completes it. |
 | Batch token | `:batch_id` in code and checks. It is replaced with the batch being loaded when they run. |
 | Orchestrator | The pipeline framework outside the Workbench. It runs the code by tenant and system, replaces the batch ID, and decides how to load the result. |

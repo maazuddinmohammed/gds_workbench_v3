@@ -70,6 +70,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    SQL, validation checks, the catalog, loads and debugging), the rules copied in at build, and the step prompts out
    of the snapshot (`design/vscode/plugin.md`). The start asks what, where and which folder, with a grouped menu; no
    sub-agents unless asked. Tried in fresh Claude Code sessions on GRDM and ACME (results in the pull request).
+   Then (Dec 2, Maaz) isolated tests with Sonnet and Haiku: two new projects taken step by step from scope to Gold
+   SQL, catalog requests, and requests on existing projects; the fixes are in the same pull request. Open: the
+   tenant's process types (`reference.process_type` has no seed) and whether a process group needs a copy group.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

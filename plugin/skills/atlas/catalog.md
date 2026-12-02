@@ -50,6 +50,23 @@ Then register, in one change set:
 
 After it is applied and the first load has run, the Bronze tables can go into a project's scope and be profiled.
 
+## After the load SQL: the tables and their processes
+
+The tables a project's SQL loads need a DDL to create them, which the team runs, and in the catalog the table and the
+process that loads it. Offer both once an entity's SQL is applied, and do what the person wants:
+
+1. **DDL** (Atlas holds none): one `CREATE TABLE` per entity in `<working folder>/ddl/<schema>/<Entity>.sql`, outside
+   the snapshot folder. Its columns: the surrogate key, the attributes in the SQL's order, `SourceSystemID`, then the
+   model's audit columns from `settings.jsonl`, each with its type and nullability. Ask for one of the team's DDL
+   files and follow its layout (table format, how the key is generated, comments); without one, write a plain
+   `CREATE TABLE IF NOT EXISTS <schema>.<Entity> (...)`. A later model change needs an `ALTER TABLE`.
+2. **The table** in the data lake connection's folder, next to the Bronze tables: zone `silver` or `gold`, one
+   attribute line per DDL column.
+3. **Its process**: a `process` line in the process group of the source system and zone (when there is none, ask
+   for its name and the copy group it follows), with the table's names, the order of the entities' dependency order,
+   and `process_location` and `process_executable`: the folder the SQL is deployed to and the file name (ask).
+   `process_type_name` must be on its list (`CHANGE-SET-012`).
+
 ## Describing tables and columns
 
 Describe in business terms, and keep a description that is there unless asked to change it. A change here reaches

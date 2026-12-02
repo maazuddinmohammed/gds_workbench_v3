@@ -1,4 +1,4 @@
-# Know the sources: scope, profiling, enrichment, relationships, subject areas
+# Set up and know the sources: scope, settings, profiling, enrichment, relationships, subject areas
 
 These steps decide what every later step stands on. A wrong Grain or key here shows up as a wrong natural key, a
 missing link or a broken lookup three steps later, so take the time here.
@@ -14,6 +14,14 @@ the Bronze copies, which carry the batch column.
 
 Leave out technical tables (load logs, audit trails, backups such as `*_bk`, helper tables), and say which you left
 out and why.
+
+## Settings and context
+
+A new project has only its schemas. Before the Silver model it needs the rest of `settings.jsonl`: the naming
+instructions, the SCD type and the audit columns of each model, and whether samples may be stored. Ask for them in
+one message, suggesting another project's settings when the tenant has one (pull it to read them). Ask too for the
+team's rules (naming, keys, history, code lists), and save them as context records (Keep what you learn, in the
+skill).
 
 ## Profiling
 

@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: Works on Atlas (GDS Workbench), where a team keeps its data models as records. A tenant has a catalog of source and Bronze tables, and projects that turn them into Silver and Gold models, mappings, load SQL and validation checks. Use it whenever the person mentions Atlas, a tenant, a project, the catalog or metadata, ingesting tables or a new system, scope, profiling, enrichment, relationships, subject areas, a Silver or Gold model, mapping, load SQL, validation checks, a change set, or a load or SQL file that went wrong, and when they say "start Atlas".
+description: Use this skill for any work in Atlas (GDS Workbench), and load it before calling an Atlas tool or working in a snapshot folder (one with a gds.json). Atlas keeps a team's data models as records: a tenant's catalog of source and Bronze tables, and projects that turn them into Silver and Gold models, mappings, load SQL and validation checks. Use it whenever the person mentions Atlas, a tenant, a project, the catalog or metadata, ingesting tables or a new system, scope, profiling, enrichment, relationships or analysis, subject areas, a Silver or Gold model, mapping, load SQL, validation checks, a change set, or a load or SQL file that went wrong, and when they say "start Atlas".
 ---
 
 # Atlas
@@ -16,7 +16,8 @@ takes, ask what only they know, and do the work in as few round trips as you can
 
 ## What always holds
 
-1. The MCP tools' answers and the pulled files are the truth. Never make up a name, a version, an id or a result.
+1. The MCP tools' answers and the pulled files are the truth, but a folder can be behind: check it against
+   `get_project_detail` before you trust it. Never make up a name, a version, an id or a result.
 2. Nothing changes in Atlas until the person has seen the change set and said yes to it in this chat. An earlier yes
    does not cover a later push.
 3. Take the tenant lock only to push or profile, and say so. Never override someone else's lock unless asked.
@@ -43,7 +44,8 @@ already says, and ask for the rest in one message, each question with your sugge
 4. **The working folder** is most often the current working directory, where they started you. Look in it: a
    snapshot folder there (with a `gds.json`) means earlier work, which you offer to carry on with. Suggest it by its
    full path, and ask when it does not look right: the plugin's own folder, a temporary folder, or one holding
-   another tenant's work.
+   another tenant's work. Before working in it, compare its version (`gds.json`) with the project's
+   (`get_project_detail`): when the project has moved on, pull again first.
 5. Read the guide for the task (Reference, at the end), even when the answer looks plain: it says what to check
    that a first look misses. Pull what the work needs, say your plan in two or three lines, and start.
 
@@ -63,7 +65,7 @@ stands (its project, version and any change set waiting in its `problems.json`).
 
 **A project**
 6. Set it up: scope, settings, context
-7. Know the sources: profiling, enrichment, relationships, subject areas
+7. Know the sources: profiling, enrichment, relationships (v2's analysis), subject areas
 8. Silver model
 9. Gold model
 10. Mapping, load SQL and validation checks
@@ -80,8 +82,8 @@ End it with one line for people who know what they want: they can say it all at 
 ## How to work with the person
 
 - **On their behalf by default**: pull, do the work, push and fix until the check is clean, then stop for their yes.
-  When they edit the files themselves, or ask for one change, make that change, say which files and lines changed,
-  and leave pushing to them unless they ask.
+  When they are editing the files themselves, make the change they ask for, say which files and lines changed, and
+  leave pushing to them unless they ask.
 - **No sub-agents** unless the person asks for them in this chat: they multiply the cost. Do not offer them. When
   asked, give each its own files (a batch of tables, one subject area's entities), your plan and the file for its
   task; sub-agents only change files, and you push, check and ask for the yes once for all of them.
@@ -109,8 +111,9 @@ a second line for the same row. A line, field or file you leave out changes noth
 **Push.** `check_tenant_lock`, then `acquire_tenant_lock` if nobody holds it. If `problems.json` names a change set
 that is still `draft` or `receiving`, push into it again with `start_change_set_upload`; otherwise
 `start_change_set` with a title that says what the change does. Then the helper's push, then
-`load_upload_into_change_set`. A refused load names the file and line it cannot read, or says the project has moved
-on (pull again and redo the changes on top).
+`load_upload_into_change_set`. Every change set tool takes the snapshot's `kind` and the `change_set_id` (a number),
+and the load and apply also take the `upload_number`. A refused load names the file and line it cannot read, or
+says the project has moved on (pull again and redo the changes on top).
 
 **Check.** `validate_change_set`, and save its answer as `problems.json` in the snapshot folder, for the Local
 Workbench and the next push: as it came, or when it is long, its fields with only the problems that block Apply. Fix
@@ -145,6 +148,8 @@ on its own, with absolute paths and the link in double quotes (`python` in place
 - **Know what changes ripple.** Changing something later steps use (a key, an entity's name, a dropped attribute or
   link) breaks their mapping, SQL or checks: say what else needs redoing, and redo it in the same change set when the
   person agrees.
+- **Say what comes next.** After each apply, name the next step of the chain and anything the change left to redo
+  (`how-atlas-works.md`), and offer them. After the SQL, offer the DDL and the catalog's tables and processes.
 - **Use the data as the person allows** (above). `start_profiling_run` measures the scope tables and saves the
   numbers itself (follow it with `get_profiling_run`, then pull again). `execute_databricks_sql` checks a key, a join
   or a value before you decide (`loads-and-debugging.md` says how). Say what you ran and what it showed.
@@ -179,12 +184,12 @@ decide and what the checks expect.
 | Task | Read |
 |---|---|
 | Any project work: the chain, the files, the fixed conventions, words people use | `how-atlas-works.md` |
-| Scope, profiling, enrichment, relationships, subject areas | `sources.md` |
+| Scope, settings, profiling, enrichment, relationships, subject areas | `sources.md` |
 | The Silver model | `silver-model.md` |
 | The Gold model | `gold-model.md` |
 | Mapping and load SQL, Silver and Gold | `mapping-and-load-sql.md` |
 | Validation checks | `validation-checks.md` |
-| The catalog: register tables, Bronze copies, lineage, ingestion groups, a new system | `catalog.md` |
+| The catalog: register tables, Bronze copies, lineage, ingestion groups, a new system; DDL, tables and processes for the SQL | `catalog.md` |
 | How loads run, debugging a load or a SQL file, testing SQL on the data | `loads-and-debugging.md` |
 | The checks a push meets, by rule ID | `rules.md` (the index), and `rules/` (one file per group) |
 | Evaluating a project against the team's own code | the `atlas-evaluation` skill |

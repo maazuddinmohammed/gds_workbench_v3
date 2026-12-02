@@ -111,6 +111,10 @@ plugin/
   ask the person. That guide is in `skills/atlas/`, written for an agent working in the files. It replaces the step
   prompts in the snapshot (`prompts/<step>.md`, Nov 29). The rules stay in one place: the build copies `docs/rules.md`
   and `docs/rules/` into the skill, so the agent knows the checks a push meets before it pushes.
+- **After each apply, the agent names the next step** of the chain and what the change left to redo. After the SQL it
+  offers the DDL (the team runs it; Atlas holds none) and the entity's table and load process in the catalog.
+- **The MCP server's instructions point to the skill**, and the skill's description says to load it before any Atlas
+  tool: without both, Haiku called the tools straight away and skipped the skill.
 - **The MCP address** is the App Service's `/mcp`: v2's address, where Maaz deploys the v3 MCP server (confirmed Nov 29). `scripts/build.py
   plugin --mcp-url <url>` builds the zip for another server, such as the local one. VS Code signs in with Microsoft
   by itself, as in v2.

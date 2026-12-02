@@ -16,6 +16,7 @@ Each step reads what the steps before it saved. All paths are in the project's s
 | Mapping | per entity and source system: the tables, joins, row filter and one line per attribute | `<entity folder>/mapping.jsonl` |
 | Load SQL (code) | the SQL that gives the entity's rows, written from the mapping | `<entity folder>/<file>.sql` |
 | Validation checks | queries that catch a wrong load, written from the mapping | `<entity folder>/validation.jsonl` |
+| Tables and processes | the DDL that creates each table (the team runs it), and the table and the process that loads it in the catalog | `ddl/` in the working folder; the catalog (`catalog.md`) |
 
 Alongside: `settings.jsonl` (the Silver and Gold schemas, naming instructions, SCD type and audit columns of each
 model, whether samples may be stored) and `context_records/<type>.jsonl` (the project's requirements and rules, each
@@ -40,6 +41,7 @@ Each table's `.rows` file names it as `system_code`. A mapping is always for one
 | mart, star schema, dimensional | the Gold model (`dimensional_*`) |
 | business key; primary key, identity | natural key; surrogate key |
 | foreign key, join key | a relationship (between source columns) or a link (between entities) |
+| analysis (v2's name) | the relationships step (`analysis_*` in the files), with profiling first when the tables are not measured |
 | domain, module, area | subject area |
 | source-to-target, mapping spec | mapping |
 | ETL, transformation, notebook, load SQL | code |
@@ -53,9 +55,9 @@ Each table's `.rows` file names it as `system_code`. A mapping is always for one
 
 These hold with no exception; a project's naming instructions cannot change them.
 
-- **One surrogate key**: `<Entity>ID` in Silver, `<Entity>Key` in Gold, `BIGINT`, not nullable, with no source and no
-  link. The load fills it. A source column that would get the same name is renamed `Source<Entity>ID` (Silver) or
-  `Source<Entity>Key` (Gold).
+- **One surrogate key**: `<Entity>ID` in Silver, `<Entity>Key` in Gold without the Dim or Fact prefix (DimCustomer
+  has `CustomerKey`), `BIGINT`, not nullable, with no source and no link. The load fills it. A source column that
+  would get the same name is renamed `Source<Entity>ID` (Silver) or `Source<Entity>Key` (Gold).
 - **A natural key**: marked `is_natural_key`, made of attributes holding source values (never a link), each with a
   source and an exact note ("As is.", "Trim leading zeros."). Lookups find the entity by it, and the orchestrator
   merges on it, so it must be unique per system.
@@ -84,7 +86,8 @@ Silver reads Bronze one batch at a time; Silver and Gold tables are always read 
 | a table's Grain or key marks | the relationships at that table, the natural key of the entities built from it |
 | a relationship | the Silver links built on it |
 | a Silver entity's natural key | each mapping that looks it up (Silver and Gold), and the Gold entity built from it |
-| an attribute (switched off, or replaced) | its mapping lines, the SQL, the checks, and the Gold attributes built from it |
+| an attribute (added, switched off, or replaced) | its mapping lines, the SQL, the checks, the Gold attributes built from it, the DDL and the catalog's table |
+| an entity added | its mapping, SQL and checks, its DDL, and its table and process in the catalog |
 | a mapping | its SQL (pull after the apply for a new starter) and its checks |
 
 ## What Atlas does not do

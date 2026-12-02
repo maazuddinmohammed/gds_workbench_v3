@@ -63,6 +63,9 @@ The full design page from the planning thread has more detail; this file is the 
   debugging. The step prompts left the project snapshot (`prompts/`, added Nov 29), as decided on Nov 21: VS Code does
   not read the Runs' prompts. The build copies `docs/rules.md` and `docs/rules/` into the skill, so the rules stay in
   one place. Details in `design/vscode/plugin.md`.
+- **The team runs the DDL; the plugin offers to write it** (Dec 2, Maaz). Atlas holds no DDL. Once an entity's SQL is
+  applied, the agent offers a `CREATE TABLE` per entity in the working folder (an `ALTER TABLE` after a model change),
+  and the entity's table and its load process in the catalog. After each apply it names the next step.
 - **Check runs on the server** (rules exist once, in `core/`). The laptop runs no rules for now; a local check can
   come later if real use asks for it.
 - The **Local Workbench** stays, lean: one HTML page that reads the project folder, the same with either bridge. It

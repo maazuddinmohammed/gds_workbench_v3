@@ -19,9 +19,9 @@ entities. The checks: `rules/mapping.md` and `rules/code.md`.
     be an active scope table or entity.
   - `<m>_object_mapping_row_filter`: which source rows to keep, in words or SQL on the aliases
     (`w.is_deleted = false`), or null for all.
-  - `<m>_object_mapping_sample_query`: the FROM and JOINs with those aliases: the driving source first, the other
-    sources joined on their keys, then `LEFT JOIN meta.system AS sys ON sys.SystemCode = '<system code>'`, then each
-    lookup. No SELECT list and no batch filter: the SQL step adds those.
+  - `<m>_object_mapping_sample_query`: the query from `FROM` on, with those aliases: `FROM <driving source> AS
+    <alias>`, the other sources joined on their keys, then `LEFT JOIN meta.system AS sys ON sys.SystemCode =
+    '<system code>'`, then each lookup. No SELECT list and no batch filter: the SQL step adds those.
   - `<m>_object_mapping_transformation`: how the kept rows become the entity's rows, in a sentence: "One row per
     Workday worker." For a merged entity: "Merged: rows from every system are combined by CountryCode."
 - one `<m>_attribute_mapping` line per attribute and system, except the surrogate key, whose
