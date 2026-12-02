@@ -112,10 +112,11 @@ that is still `draft` or `receiving`, push into it again with `start_change_set_
 `load_upload_into_change_set`. A refused load names the file and line it cannot read, or says the project has moved
 on (pull again and redo the changes on top).
 
-**Check.** `validate_change_set`, and save its whole answer as `problems.json` in the snapshot folder. Fix every
-problem that blocks Apply in one pass (each names its rule, file and line), and push again into the same change set.
-A warning may stay when the person accepts it. A `DATABASE` problem is a value the database refused: a wrong kind, a
-check or a key; `CHANGE-SET-014` shows how a list should look.
+**Check.** `validate_change_set`, and save its answer as `problems.json` in the snapshot folder, for the Local
+Workbench and the next push: as it came, or when it is long, its fields with only the problems that block Apply. Fix
+every problem that blocks Apply in one pass (each names its rule, file and line), and push again into the same change
+set. A warning may stay when the person accepts it. A `DATABASE` problem is a value the database refused: a wrong
+kind, a check or a key; `CHANGE-SET-014` shows how a list should look.
 
 **Review and apply.** Tell the person what the change set does (`get_change_set` for the counts,
 `list_change_set_changes` for the records), the warnings left and the decisions you made, and offer the Local
