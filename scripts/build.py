@@ -109,7 +109,9 @@ def mcp_json(mcp_url=None):
 
 def build_plugin(dist=DIST, mcp_url=None):
     """dist/plugin.zip: the plugin folder as `atlas/` (people unzip it and point VS Code or Claude Code at it), with
-    version.txt, and the MCP address swapped for `mcp_url` when one is given (such as the local server)."""
+    version.txt, the rules (docs/rules.md and docs/rules/, as the atlas skill's `rules.md` and `rules/`, so the AI knows
+    the checks a push meets from their one copy), and the MCP address swapped for `mcp_url` when one is given (such as
+    the local server)."""
     dist.mkdir(parents=True, exist_ok=True)
     target = dist / "plugin.zip"
     target.unlink(missing_ok=True)
@@ -118,6 +120,9 @@ def build_plugin(dist=DIST, mcp_url=None):
         for path in sorted(p for p in plugin.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             content = mcp_json(mcp_url) if path.name == ".mcp.json" else path.read_bytes()
             add(archive, f"atlas/{path.relative_to(plugin).as_posix()}", content)
+        add(archive, "atlas/skills/atlas/rules.md", (ROOT / "docs" / "rules.md").read_bytes())
+        for path in sorted((ROOT / "docs" / "rules").glob("*.md")):
+            add(archive, f"atlas/skills/atlas/rules/{path.name}", path.read_bytes())
         add(archive, "atlas/version.txt", version_text())
     return target
 

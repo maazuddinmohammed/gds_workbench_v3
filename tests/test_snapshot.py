@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from core import change_sets, prompts, snapshot
+from core import change_sets, snapshot
 from core.problems import Refused
 from core.tenant_lock import take_lock
 from tests_helpers import apply_scope_draft, make_scope_draft
@@ -274,18 +274,7 @@ def test_a_metadata_push_describes_a_column_and_apply_moves_the_metadata_version
     assert info.value.rule_id == "CHANGE-SET-007"
 
 
-def test_each_steps_prompt_comes_with_the_snapshot_the_tenants_own_default_first(d):
+def test_the_snapshot_lists_the_codes_its_files_use_with_their_meaning(d):
     found = files(snapshot.create(d.conn, d.ben, d.sales)[2])
-    assert "`context_records/mapping_requirement.jsonl`" in found["prompts/operational_mapping.md"]
-    assert "Fixed conventions" in found["prompts/operational.md"]  # the global starter prompt's system text
-    assert '"validation_comparison_operator": "equal"' in found["prompts/operational_validation.md"]
     codes = found["_codes.rows"].splitlines()  # the entity types a Silver model may use, with what each means
     assert codes[0] == "list|code|description" and any(r.startswith("operational_entity_type|history|") for r in codes)
-
-    global_id = d.conn.execute("SELECT prompt_id FROM application.prompt WHERE project_workflow = 'operational' "
-                               "AND tenant_id IS NULL AND is_default").fetchone()[0]
-    own = prompts.copy_prompt(d.conn, d.ben, d.acme, global_id, "ACME Silver model")
-    prompts.save_version(d.conn, d.ben, d.acme, own, "Model ACME's way.", "Build {{ subject_area }}.")
-    prompts.set_default(d.conn, d.cara, d.acme, own, True)
-    found = files(snapshot.create(d.conn, d.ben, d.sales)[2])
-    assert "Model ACME's way." in found["prompts/operational.md"] and "Fixed conventions" not in found["prompts/operational.md"]

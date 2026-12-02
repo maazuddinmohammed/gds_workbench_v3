@@ -7,6 +7,7 @@ own folder, so a missing file or an import from outside the zip shows up here an
 import importlib.util
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -100,11 +101,16 @@ def test_plugin_zip_has_every_skill_named_as_its_folder_and_the_given_mcp_addres
         names = archive.namelist()
         mcp = json.loads(archive.read("atlas/.mcp.json"))
         skills = {name.split("/")[2]: archive.read(name).decode() for name in names if name.endswith("/SKILL.md")}
+        archive_rules = {name.removeprefix("atlas/skills/atlas/") for name in names
+                         if name.startswith(("atlas/skills/atlas/rules/", "atlas/skills/atlas/rules.md"))}
     assert {"atlas/.claude-plugin/plugin.json", "atlas/.claude-plugin/marketplace.json", "atlas/scripts/atlas.py",
             "atlas/scripts/workbench.html"} <= set(names)
     source = json.loads((build.ROOT / "plugin" / ".mcp.json").read_text())["mcpServers"]["atlas"]
     assert mcp["mcpServers"]["atlas"] == {**source, "url": "http://127.0.0.1:8001/mcp"}  # the sign-in stays as it is
-    assert set(skills) == {"atlas", "atlas-steps", "atlas-metadata", "atlas-evaluation"}
+    assert set(skills) == {"atlas", "atlas-evaluation"}
+    assert archive_rules == {"rules.md"} | {f"rules/{p.name}" for p in (build.ROOT / "docs" / "rules").glob("*.md")}
+    named = set(re.findall(r"`([\w./-]+\.md)`", skills["atlas"].split("## Reference")[1]))  # the files it sends the AI to
+    assert "how-atlas-works.md" in named and {f"atlas/skills/atlas/{n}" for n in named} <= set(names)
     for folder, text in skills.items():
         head = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
         assert head["name"] == folder and len(head["description"]) <= 1024

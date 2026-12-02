@@ -25,7 +25,7 @@ flowchart LR
 | `.rows` | reads | Facts it cannot change: columns, profile counts, samples, overviews. Same rows format as the web Run inputs, built by the same `core/` code |
 | `.jsonl` | edits | What it can change, one database row per line |
 | `.sql` | edits | SQL code |
-| `.md` | reads | The README, and each step's prompt in `prompts/` |
+| `.md` | reads | The README: every file and its fields |
 
 The push reads only `.jsonl` and `.sql`. Files starting with `_` are overviews, worked out at the pull.
 
@@ -45,8 +45,6 @@ ACME-Sales/
 ├── relationships.jsonl         relationships between tables, one file for the project
 ├── context_records/
 │   └── agent.jsonl             one file per context type: its context groups and context records
-├── prompts/
-│   └── operational.md          one file per step: the prompt its web Run uses, to read (Nov 29)
 ├── tables/
 │   └── sales/
 │       ├── orders.rows         columns, counts, samples
@@ -147,14 +145,13 @@ linked to its file and line, as the files are on disk.
   `_link-columns.rows` is every column marked natural key, surrogate key or foreign key candidate; each model's
   `_entities.rows` is every active entity (schema, name, type, load order, attribute count, definition). The README
   says to read them first, and lists every `.jsonl` file with its parts and fields from `core/parts.py`.
-- Each step's prompt (Nov 29, Claude overnight, for Maaz to check): `prompts/<step>.md` is the prompt the step's web
-  Run takes (the tenant's default, else the global one, `prompts.default_version`), headed by the context files the
-  step reads (`prompts.NOTE_TYPES`). The plugin's skills send the AI there, so VS Code and the web app follow the same
-  conventions and a tenant's own prompt changes both (`design/vscode/plugin.md`).
+- Each step's prompt was in the snapshot as `prompts/<step>.md` from Nov 29 to Dec 2. It left (Dec 2, Maaz: the
+  plugin and the web Runs are different and share no prompts): the plugin's `atlas` skill carries its own guide to
+  each step (`design/vscode/plugin.md`).
 - What a Run adds by itself is in the files too (Nov 29, found by running every step through the plugin): each entity
-  folder with an applied mapping has `code-starter.txt`, the starter SQL `core/code.py` builds for a code Run, and the
-  validation prompts' files name the pass condition a Run gives every check (`validation.PASS_CONDITION`). Neither is
-  pushed.
+  folder with an applied mapping has `code-starter.txt`, the starter SQL `core/code.py` builds for a code Run, never
+  pushed. Its first line names the file to save. The pass condition a Run gives every check is in the plugin's
+  validation guide.
 - The metadata snapshot (Nov 29): `snapshot.create(..., kind="metadata")` for a tenant. `tables/<tenant>.<system>.<connection>/`
   holds a `.jsonl` per table of the tenant (its first line names the table; then the `object` line, its `attribute`
   lines, and the `ingestion_object_mapping` and `ingestion_attribute_mapping` lines that load it, with their `source_`

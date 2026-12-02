@@ -34,36 +34,43 @@ AI for one change at a time, and looks at the Local Workbench. Autonomous: the p
 pulls, works, pushes and fixes problems until the check is clean, then stops for the yes to apply. Both use the same
 MCP tools, the same helper script and the same files, so a person can switch between them in the middle of a task.
 
-**The guided start** (Nov 29, Maaz asked for it; Claude shaped it). A person says "start Atlas" and the AI walks
-them in, as v2 did:
+**The guided start** (Nov 29, Maaz asked for it; Claude shaped it; reworked Dec 2, Maaz). Before any work the AI
+knows three things: what the person wants done, where in Atlas (the tenant, and the project unless the work is the
+catalog), and the working folder. It takes what their message says and asks for the rest in one message, each
+question with a suggestion:
 
 ```mermaid
 flowchart LR
-    A["Start Atlas"] --> B["list_tenants<br/>signs in; role,<br/>MCP and SQL access"]
-    B --> C["What can I help with?<br/>10 choices, or carry on<br/>in a pulled folder"]
-    C --> D["One message of questions<br/>the pick needs, each<br/>with a suggestion"]
-    D --> E["Pull what the work needs:<br/>project, metadata<br/>or nothing"]
-    E --> F["Say the plan<br/>in a few lines,<br/>then start"]
+    A["Start Atlas,<br/>or any Atlas ask"] --> B["list_tenants<br/>signs in; role,<br/>MCP and SQL access"]
+    B --> C{"Said what<br/>they want?"}
+    C -- no --> D["The menu, grouped,<br/>or carry on in<br/>a pulled folder"]
+    C -- yes --> E["Ask only what is missing:<br/>tenant, project,<br/>working folder"]
+    D --> E
+    E --> F["Pull what the work needs,<br/>say the plan in a few lines,<br/>then start"]
 ```
 
-- The choices: explain something; the catalog; a project's scope, settings and Context; know the sources (profiling,
-  enrichment, relationships, subject areas); the Silver model; the Gold model; mapping, load SQL and validation checks;
-  all of it end to end; review a change set and apply it; something else in their own words. A message that already
-  says what it wants skips the list.
-- The questions, all in one message and only those the pick needs: the tenant and project when more than one fits;
-  what the work covers and whether the steps before it are done; hands-on or on their behalf; the SQL policy; the
-  sub-agent policy.
+- **The menu is grouped** (Dec 2, Maaz: a new person learns what Atlas can do, and someone who knows it sees what to
+  ask): Look and learn (explain; debug a load or a SQL file; evaluate against the team's code), The catalog (find,
+  describe or register tables; bring in a new system's tables), A project (set it up; know the sources; Silver model;
+  Gold model; mapping, load SQL and validation checks; end to end), Change sets (review and apply), and something
+  else. "Carry on in `<folder>`" comes first for each snapshot folder in the working folder. The menu ends with one
+  line showing how to say it all at once.
+- **The working folder** is most often the current working directory, where the person started the AI. The AI judges
+  it and asks only when it does not look right (the plugin's folder, a temporary folder, another tenant's work).
+- **No sub-agents unless the person asks** (Dec 2, Maaz: their cost goes wild). The AI does not offer them and there
+  is no sub-agent question. When a person asks for them, each gets its own files, and the main AI pushes, checks and
+  asks for the yes once.
+- **On their behalf by default**: the AI pulls, works, pushes and fixes until the check is clean, then stops for the
+  yes. When the person edits files themselves or asks for one change, it makes that change and leaves pushing to
+  them. No question about it.
 - **SQL access and the SQL policy are two things.** SQL access, switched on per person by a Tenant Admin, says whether
   the person's SQL may run at all (ACCESS-010); `list_tenants` shows it. The SQL policy says how much the AI uses it in
   this chat: **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a decision) or **Proactive**
-  (also checks that make the work better), plus the environment (`dev` unless they say). It is asked only when SQL
-  access is on; without it, the AI says a Tenant Admin can turn it on and works from the profile.
-- **The sub-agent policy** is asked only for large work (a step over many tables, or end to end) when the AI can start
-  sub-agents: **None**, **the model of this chat** or **a model they name**. Sub-agents only change files, each its
-  own; the main AI pushes, checks and asks for the yes once.
+  (also checks that make the work better), plus the environment (`dev` unless they say). Since Dec 2 it is asked
+  before the first query or profiling Run of a chat, not at the start, and only when SQL access is on; without it,
+  the AI says a Tenant Admin can turn it on and works from the profile.
 - The answers hold for one chat and are not saved anywhere (v2 kept them in `.atlas/session.json`): a new chat asks
-  again. Work that spans steps goes one step at a time, each its own change set waiting for the yes, because each step
-  reads what the one before applied.
+  again.
 
 **The plugin** is one folder, `plugin/`, read by GitHub Copilot in VS Code (first target) and Claude Code (second).
 It uses the Claude Code layout, which VS Code also reads, so there is one manifest and nothing written twice.
@@ -76,9 +83,18 @@ plugin/
 ├── .mcp.json                    the MCP server's address ("atlas")
 ├── README.md                    setup and use, for people
 ├── skills/
-│   ├── atlas/SKILL.md           start here: what holds always, the pull, push and apply loop
-│   ├── atlas-steps/SKILL.md     doing a project step in the files, enrichment to validation
-│   ├── atlas-metadata/SKILL.md  the tenant's catalog
+│   ├── atlas/                   all Atlas work (Dec 2)
+│   │   ├── SKILL.md             start here: what always holds, the guided start, working with the person, the
+│   │   │                        working loop, working well, keeping what you learn, which file to read for a task
+│   │   ├── how-atlas-works.md   the chain, zones, the words people use, fixed conventions, what a change breaks
+│   │   ├── sources.md           scope, profiling, enrichment, relationships, subject areas
+│   │   ├── silver-model.md      the Silver model
+│   │   ├── gold-model.md        the Gold model
+│   │   ├── mapping-and-load-sql.md  mapping and load SQL, Silver and Gold
+│   │   ├── validation-checks.md checks that can fail when the load is wrong
+│   │   ├── catalog.md           the catalog: tables, Bronze copies, lineage, ingestion groups, a new system
+│   │   ├── loads-and-debugging.md  how loads run (from the metadata), debugging a load, testing SQL on the data
+│   │   └── rules.md, rules/     docs/rules.md and docs/rules/, copied in by the build, never kept here
 │   └── atlas-evaluation/        evaluating a project against a reference (evaluation.md): SKILL.md, facts.md
 └── scripts/
     ├── atlas.py                 the helper script
@@ -86,13 +102,19 @@ plugin/
     └── workbench.html           the Local Workbench page
 ```
 
-- **Four skills** (the fourth, `atlas-evaluation`, added Dec 1). Each says when to use it, what to read, the steps, when it is done and when to ask the person.
-  What holds always is written once, in `atlas`. The file shapes are in the snapshot's README and never repeated in
-  a skill.
-- **One source for how a step is done.** A project snapshot carries the prompt each step's web Run uses,
-  `prompts/<step>.md` (the tenant's default, else the global one), with the context files the step reads named at
-  the top. The `atlas-steps` skill sends the AI there, so VS Code and the web app follow the same conventions, and a
-  tenant's own prompt changes both. The skills hold no modeling rules of their own.
+- **Two skills** (Dec 2; before that `atlas`, `atlas-steps`, `atlas-metadata` and, from Dec 1, `atlas-evaluation`).
+  `atlas` holds everything an agent needs for Atlas work, with short reference files it reads per task;
+  `atlas-evaluation` is its own task. The file shapes are in the snapshot's README and never repeated in a skill.
+- **The plugin has its own guide to Atlas** (Dec 2, Maaz: "the plugin and the prompts are inherently different"). The
+  web app's Runs are one structured step with fixed inputs; the plugin is an assistant for the whole work, so it
+  needs to know how the pieces fit, the conventions each step keeps, what the checks expect, how loads run and what to
+  ask the person. That guide is in `skills/atlas/`, written for an agent working in the files. It replaces the step
+  prompts in the snapshot (`prompts/<step>.md`, Nov 29). The rules stay in one place: the build copies `docs/rules.md`
+  and `docs/rules/` into the skill, so the agent knows the checks a push meets before it pushes.
+- **After each apply, the agent names the next step** of the chain and what the change left to redo. After the SQL it
+  offers the DDL (the team runs it; Atlas holds none) and the entity's table and load process in the catalog.
+- **The MCP server's instructions point to the skill**, and the skill's description says to load it before any Atlas
+  tool: without both, Haiku called the tools straight away and skipped the skill.
 - **The MCP address** is the App Service's `/mcp`: v2's address, where Maaz deploys the v3 MCP server (confirmed Nov 29). `scripts/build.py
   plugin --mcp-url <url>` builds the zip for another server, such as the local one. VS Code signs in with Microsoft
   by itself, as in v2.

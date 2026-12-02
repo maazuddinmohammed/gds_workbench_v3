@@ -45,7 +45,9 @@ HERE = Path(__file__).resolve().parent
 
 server = MCPServer(
     name="GDS Workbench",
-    instructions="Read and change GDS Workbench projects. Every change goes into a draft that a person applies.",
+    instructions="Read and change GDS Workbench (Atlas) projects and catalogs. Every change goes into a draft that a "
+                 "person applies. Before you use these tools, load the `atlas` skill when you have it: it says how "
+                 "each piece of work is done.",
 )
 
 
@@ -591,7 +593,7 @@ def start_profiling_run(tenant_code: str, project_name: str, ctx: Context, envir
                         batch_ids: list[str] | None = None, tables: list[dict] | None = None) -> dict:
     """Used for: getting the column counts and sample values of the tables in scope, which every later step builds
     on. Leave `tables` out to profile every active table in scope; give each table by object_schema and object_name
-    otherwise. A table with a batch column is measured only on `batch_ids` (1 to 2000). The server writes the
+    otherwise. A table with a batch column is measured only on `batch_ids` (at most 2000 of them). The server writes the
     queries; the Run applies its own change set. Needs the tenant lock. Follow it with get_profiling_run."""
 
     def work(conn, user):
