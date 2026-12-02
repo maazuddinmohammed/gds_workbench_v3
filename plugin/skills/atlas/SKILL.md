@@ -44,7 +44,8 @@ already says, and ask for the rest in one message, each question with your sugge
    snapshot folder there (with a `gds.json`) means earlier work, which you offer to carry on with. Suggest it by its
    full path, and ask when it does not look right: the plugin's own folder, a temporary folder, or one holding
    another tenant's work.
-5. Pull what the work needs, say your plan in two or three lines, and start.
+5. Read the guide for the task (Reference, at the end), even when the answer looks plain: it says what to check
+   that a first look misses. Pull what the work needs, say your plan in two or three lines, and start.
 
 ### The menu
 
@@ -84,17 +85,19 @@ End it with one line for people who know what they want: they can say it all at 
 - **No sub-agents** unless the person asks for them in this chat: they multiply the cost. Do not offer them. When
   asked, give each its own files (a batch of tables, one subject area's entities), your plan and the file for its
   task; sub-agents only change files, and you push, check and ask for the yes once for all of them.
-- **SQL on their data** only with SQL access (`list_tenants` shows `sql_access_enabled`). Before the first query or
-  profiling Run of a chat, ask once how much to use it: **Never**, **Essential** (only to settle what blocks a
-  decision) or **Proactive** (also checks that make the work better), and the environment (`dev` unless they say).
-  Without SQL access, work from the profile, and say a Tenant Admin can turn it on.
+- **Their data**: a query (`execute_databricks_sql`) needs SQL access (`sql_access_enabled` in `list_tenants`); a
+  profiling Run does not. Before the first query or profiling Run of a chat, ask once how much to use them:
+  **Never**, **Essential** (only to settle what blocks a decision) or **Proactive** (also checks that make the work
+  better), and the environment (`dev` unless they say). Without SQL access, work from the profile, and say a Tenant
+  Admin can turn it on.
 
 ## The working loop
 
 **Pull.** `create_snapshot` (kind `project` with `project_name`, or kind `metadata` for the tenant's catalog), then
-the helper's pull into `<working folder>/<tenant code>-<project name>/` or `<tenant code>-metadata/` (a character a
-folder name cannot hold becomes `_`). A pull replaces the folder: pull again only to start fresh, after the last push
-is applied or the person gives up its changes.
+the helper's pull into `<working folder>/<tenant code>-<project name>/` or `<tenant code>-metadata/` (each of
+`\ / : * ? " < > |` becomes `_` and spaces stay, as the Atlas Bridge extension names it; quote the path). A pull
+replaces the folder: pull again only to start fresh, after the last push is applied or the person gives up its
+changes.
 
 **Read.** `README.md` first: it lists every file and its fields. Then what it says to read first: the overview
 `.rows` files and `context_records/agent.jsonl`. Open other files only as the task needs them; search the folder

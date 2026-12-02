@@ -26,10 +26,10 @@ SQL names tables `schema.name`; the load runs them in the tenant's Databricks ca
 
 1. **Pin the symptom.** Which table or entity, column, system and batch; the error, or the natural key of a row that
    is wrong. Ask for what is missing, in one message.
-2. **Find the SQL that ran.** Atlas holds the SQL it wrote (the `.sql` in the entity's folder of the project
-   snapshot). The file that ran is the process's `process_location` and `process_executable` (in the catalog). It
-   may have been changed after it left Atlas: ask the person for the file, or the path of the repo that holds it, and
-   compare. If they differ, say so first: a fix in Atlas does not reach a file changed by hand.
+2. **Compare the SQL that ran with Atlas's.** The file that ran is the process's `process_location` and
+   `process_executable` (in the catalog): ask the person for it, or the path of the repo that holds it. Pull the
+   project (reading changes nothing) for the `.sql` Atlas wrote, in the entity's folder, and its mapping, and compare.
+   If they differ, say so first: a fix in Atlas does not reach a file changed by hand.
 3. **Trace back** from the wrong column: the SQL → its mapping line → the model attribute and its source note → the
    source column's enrichment and profile → the Bronze table → its lineage to the Source table. The first place where
    the meaning was lost is the step to fix.

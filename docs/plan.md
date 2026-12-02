@@ -4,7 +4,8 @@
 
 Everything but the deploy and the pipelines screens is built and tested locally (Nov 18 to 29): the database
 (install, seed and starter prompts), `core/`, the web app with every page of the Atlas prototype, the MCP server with
-all 20 tools, the Atlas plugin (four skills with a guided start, the helper script and the Local Workbench), the
+all 20 tools, the Atlas plugin (the `atlas` skill with its own guide to Atlas since Dec 2, `atlas-evaluation`, a
+guided start, the helper script and the Local Workbench), the
 Atlas Bridge extension, and `scripts/build.py` for the four uploads. How each part works is in `design/`, the
 decisions in `docs/design.md`, the rules in `docs/rules/`. The history of each step is in git and its pull request.
 
@@ -36,6 +37,9 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    locally, and adds it from its `/plugins` panel since Dec 1): on the local server (build with
    `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links, the extension's Microsoft sign-in). Claude
    Code on Azure signs in with its own Entra app since Dec 1 (`docs/deploy.md`); its first sign-in is not tried yet.
+   The plugin was rewritten on Dec 2 (one `atlas` skill with its own guide to Atlas, item 14): try it on real work,
+   and check its guide against how the GDS framework really loads (`loads-and-debugging.md` is inferred from the
+   metadata).
 6. Tenant Access edits roles, MCP access and locks (Nov 29). Prompts (Nov 29): a tenant copies a prompt and saves versions of its own
    (Developers and Tenant Admins); a Tenant Admin sets the default. A Super Admin saves versions of a global prompt and
    sets the global default (PROMPT-002).
@@ -61,6 +65,11 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    time: the export in `core/` (`core/gds.py`, done), the export on the page (`Gds.tsx`, done), the import in `core/`
    (done: the check with rules IMPORT-001 to 003 and the draft; Reference stays export only), the import on the page
    (done).
+14. The plugin as the assistant for the whole work (Dec 2, Maaz; Claude overnight, for Maaz to check): one `atlas`
+   skill with a short reference file per kind of work (how Atlas works, the sources, Silver, Gold, mapping and load
+   SQL, validation checks, the catalog, loads and debugging), the rules copied in at build, and the step prompts out
+   of the snapshot (`design/vscode/plugin.md`). The start asks what, where and which folder, with a grouped menu; no
+   sub-agents unless asked. Tried in fresh Claude Code sessions on GRDM and ACME (results in the pull request).
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 
