@@ -312,6 +312,13 @@ tool's own description say the same. What was decided:
   location type and the pipeline lists have no code, and their name is unique instead): system type, connection type,
   object type, zone, environment, location type, connection parameter, system notebook, chunk type,
   file type, data operation, process type.
+- **Process types are seeded** (Dec 2, Maaz): `SQL` (a SQL file) and `Notebook` (a Databricks notebook, for a step SQL
+  cannot do), named as in GDS, in `database/seed/05_process_type.sql`. The GDS import skips reference lists, so
+  without the seed no process could be saved. Mostly SQL.
+- **Every process group runs after a copy group** (Dec 2, Maaz). A copy group is a system's tables that load
+  together; most systems have one. A load names the tenant, its systems and copy groups (all by default), copies
+  each copy group's tables, then runs its process groups. A second copy group is for tables on another schedule,
+  such as two tables daily and all of them on the weekend.
 - Not carried over: domain, currency, purge policy, pipeline and job type (nothing in v2 used them).
 - Moved to later steps: context types (1d), Silver entity types (1e); Gold fact types were dropped later.
 - Dropped flags: `attribute.is_mapped`, `attribute.is_purge`, `attribute.is_locked`, `object.is_locked`.

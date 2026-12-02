@@ -66,6 +66,9 @@ If a new term comes up, add it here.
 | Data lake connection | The lake instance a tenant's Bronze, Silver and Gold tables land in (`core.tenant.data_lake_connection_id`). |
 | Ingestion lineage | Which Bronze table and column came from which Source table and column. |
 | Pipeline tables | Ingestion and processing setup: copy groups, members, processes, notebooks and their reference lists. |
+| Copy group | A system's tables that load together (`core.copy_group`). Most systems have one. A load names the tenant, its systems and copy groups (all by default), copies each copy group's tables, then runs its process groups. |
+| Process group / Process | The steps that build one system's tables in one zone after its copy group; each process builds one table by running a file. Every process group has a copy group (Dec 2). |
+| Process type | What a process runs: `SQL` (a SQL file, mostly) or `Notebook` (a Databricks notebook, for a step SQL cannot do). From the seed (Dec 2). |
 | GDS framework | The old ingestion framework. Its loader notebook reads the catalog from Excel workbooks into its own tables. Not this product. |
 | GDS workbook | An Excel file in the GDS framework's format: one sheet per table, named as its loader expects (`ObjectSource`, `CopyGroup`), with tenants and reference rows named by their names. |
 | GDS export | The Metadata page's Export > GDS workbook: the tenant's catalog as a GDS workbook, for one environment. |

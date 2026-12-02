@@ -128,7 +128,6 @@ def test_copy_and_member_groups_with_their_copies_and_members(m):
 
 
 def test_a_process_group_and_its_process_name_their_group_connection_and_table(m):
-    m.conn.execute("INSERT INTO reference.process_type (process_type_name) VALUES ('notebook')")
     process_group = {"system_code": "ERP_DB", "zone_code": "Bronze", "process_group_name": "load to bronze",
                      "copy_group_name": "daily", "process_group_dependency_order": 1}
     process = {"system_code": "ERP_DB", "zone_code": "bronze", "process_group_name": "load to bronze",
