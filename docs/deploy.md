@@ -180,7 +180,7 @@ them. Try them yourself first, then share.
 
 For every release, raise `version` in `plugin/.claude-plugin/plugin.json` and `bridge/package.json`.
 
-Claude Code adds the same plugin from its `/plugins` panel (`plugin/README.md`) and signs in with its own Entra app
+Claude Code adds the same plugin from its `/plugins` panel (`docs/claude-code.md`) and signs in with its own Entra app
 registration, `gds-atlas-claude-code`, whose client ID is in `plugin/.mcp.json` (set up Dec 1). To set it up again:
 
 1. A new app registration, this tenant only, with the redirect URI `http://localhost:8765/callback` on the **Public

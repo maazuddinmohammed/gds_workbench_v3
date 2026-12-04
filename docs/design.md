@@ -56,7 +56,8 @@ The full design page from the planning thread has more detail; this file is the 
   `design/vscode/plugin.md`.
 - **Claude Code signs in with its own Entra app** (Dec 1, Maaz): `gds-atlas-claude-code`, with no secret; its client
   ID is in `plugin/.mcp.json`, and the API registration and App Service sign-in allow it next to VS Code's. Details in
-  `design/vscode/plugin.md`, setup in `docs/deploy.md`.
+  `design/vscode/plugin.md`, setup in `docs/deploy.md` (Entra, once) and `docs/claude-code.md` (each computer, kept
+  out of the plugin on Dec 4, Maaz).
 - **The plugin has its own guide to Atlas** (Dec 2, Maaz: the plugin is the assistant for the whole work, and it and
   the web Runs' prompts are inherently different; written by Claude overnight, for Maaz to check). One `atlas` skill
   with a short reference file per task: how Atlas fits together, each step, the catalog, and how loads run with

@@ -1,6 +1,6 @@
 {
   "name": "atlas",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Atlas (GDS Workbench) from VS Code or Claude Code: an assistant for the whole modeling work, from the catalog and new source tables to Silver and Gold models, mappings, load SQL and validation checks, and debugging loads. It works in pulled files and pushes them back as a change set a person reviews and applies.",
   "author": { "name": "GDS Workbench" }
 }
