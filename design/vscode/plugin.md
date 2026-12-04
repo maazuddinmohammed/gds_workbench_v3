@@ -173,7 +173,9 @@ VS Code (the Microsoft sign-in, as v2's extension did) and calls the same MCP to
   registration, `gds-atlas-claude-code` (setup in `docs/deploy.md`). `.mcp.json` carries its client ID and a fixed
   callback port, 8765, to match its redirect URI `http://localhost:8765/callback`. VS Code's client ID is not reused:
   Entra returns only to VS Code's own addresses, and Claude Code would pose as VS Code. Locally the MCP server needs
-  no sign-in.
+  no sign-in. Signed in from the Windows VM on Dec 4: behind the company proxy, Claude Code needs `HTTPS_PROXY` in its
+  settings, because it ignores Windows' proxy setting and the tenant's Conditional Access refuses the token from any
+  other address (error 53003). The README's setup says how.
 - Copilot asks before each terminal command; the README says how a person can allow `atlas.py` once.
 
 ## Built (Nov 29, overnight)

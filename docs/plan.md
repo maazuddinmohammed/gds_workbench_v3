@@ -36,7 +36,8 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 5. Try the Atlas plugin with Copilot in VS Code (built Nov 29, `plugin/README.md`; Claude Code with it is proven
    locally, and adds it from its `/plugins` panel since Dec 1): on the local server (build with
    `--mcp-url http://127.0.0.1:8001/mcp`), then on Azure (storage links, the extension's Microsoft sign-in). Claude
-   Code on Azure signs in with its own Entra app since Dec 1 (`docs/deploy.md`); its first sign-in is not tried yet.
+   Code on Azure signs in with its own Entra app since Dec 1 (`docs/deploy.md`), tried from the Windows VM on Dec 4
+   through the company proxy (`plugin/README.md`).
    The plugin was rewritten on Dec 2 (one `atlas` skill with its own guide to Atlas, item 14): try it on real work,
    and check its guide against how the GDS framework really loads (`loads-and-debugging.md` is inferred from the
    metadata).
