@@ -36,7 +36,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "overview", "settings", "scope", "context", "run",
+const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "prompts", "prompt", "overview", "settings", "scope", "context", "run",
   "step/profiling", "step/enrichment", "step/relationships", "step/subject-areas", "step/op-model", "step/dim-model", "step/op-mapping", "step/dim-mapping",
   "step/op-code", "step/dim-code", "step/op-validation", "step/dim-validation"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
@@ -148,7 +148,7 @@ export function App() {
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} open={args[0]} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args.at(-1))} kind={args.length > 1 ? "metadata" : "project"} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
-      {page === "prompt" && <PromptPage ctx={ctx} promptId={Number(args[0])} />}
+      {page === "prompt" && <PromptPage key={args[0]} ctx={ctx} promptId={Number(args[0])} />}
       {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}
       {inProject && projectId !== null && (
         <>

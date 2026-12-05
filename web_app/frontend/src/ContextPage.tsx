@@ -17,7 +17,7 @@ import type { Row } from "./Records";
 import { Banners, latest, num, useDrafts, whyNoChange } from "./ui";
 
 // The context types in the path's order (the seed's names); the hue says which part of the path a type feeds.
-const TYPES: Record<string, string> = {
+export const TYPES: Record<string, string> = {
   source_information: "Source information", enrichment_requirement: "Enrichment requirements", analysis_requirement: "Analysis requirements",
   subject_area_requirement: "Subject area requirements", operational_model_requirement: "Operational model requirements",
   dimensional_model_requirement: "Dimensional model requirements", kpi_requirement: "KPI requirements", reporting_requirement: "Reporting requirements",

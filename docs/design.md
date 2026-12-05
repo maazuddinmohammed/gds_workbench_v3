@@ -997,4 +997,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   Query B with line numbers, and its details. Add check and Edit check now take the pass condition as the prototype
   has it: Query A against a value, or against Query B's value when Query B is filled (VALIDATION-001 checks they fit).
   As in the prototype, a locked group still takes a new check by hand, and only a check's own lock stops Edit check.
+- **Prompts** (piece 13): the list has a tab per step, with each prompt's step, kind of Run, owner, latest version, when
+  it was saved, and a quick view of its first paragraph and inputs. A global default the tenant has replaced is grey.
+  A prompt's page shows which prompt the tenant's Runs use, the Note types its step reads, and one version's System or
+  Instructions text; Version history is a side panel and says who saved each version. PROMPT-001 is said in the
+  footer and the text stays as typed. core's prompt list now says when the latest version was saved and which prompt
+  the tenant's Runs use (the same order as `default_version`), and a prompt says who saved each version and which Note
+  types its step reads, so the page holds no copy of those rules. A Super Admin still edits a global prompt and makes
+  it the global default, which the prototype leaves out.
 
