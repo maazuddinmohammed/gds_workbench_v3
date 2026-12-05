@@ -1,11 +1,10 @@
-// The smaller pages: the project's overview, the tenant's projects and change sets, one Run.
+// The smaller pages: the project's overview, the tenant's projects, one Run.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
-import { api, asChangeSet } from "./api";
-import type { ChangeSet, Project, RunSummary } from "./api";
+import { api } from "./api";
+import type { Project, RunSummary } from "./api";
 import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
-import { sourceName, StatusBadge } from "./Review";
 import { RunDetail } from "./RunPanel";
 import { Icon } from "./icons";
 import { Clip, Dialog, DialogHead, ListPage, LockTag, Refresher } from "./List";
@@ -160,70 +159,6 @@ function CreateProject({ ctx, onClose, onCreated }: { ctx: Ctx; onClose: () => v
         </div>
       </form>
     </Dialog>
-  );
-}
-
-// Every change set of the tenant, its projects' and its catalog's, newest first: waiting ones first on their own tab.
-export function ChangeSetsPage({ ctx }: { ctx: Ctx }) {
-  const [rows, setRows] = useState<ChangeSet[]>([]);
-  const [tab, setTab] = useState<"waiting" | "all">("waiting");
-  const [seen, setSeen] = useState(0);
-  useEffect(() => {
-    const t = ctx.tenant.tenant_id;
-    Promise.all([api<Record<string, unknown>[]>("GET", `/api/tenants/${t}/change-sets`),
-                 api<Record<string, unknown>[]>("GET", `/api/tenants/${t}/metadata-change-sets`)])
-      .then(([projects, catalog]) => setRows([...projects.map((r) => asChangeSet("project", r)), ...catalog.map((r) => asChangeSet("metadata", r))]
-        .sort((a, b) => b.created_time.localeCompare(a.created_time))))
-      .catch(ctx.showError);
-  }, [ctx.tenant.tenant_id, seen]);
-  const waiting = rows.filter((c) => ["draft", "receiving"].includes(c.status));
-  const list = tab === "waiting" ? waiting : rows;
-  const who = (name: string | null, time: string | null) =>
-    name ? <span className="workflow-state-cell"><span>{name}</span><small>{when(time)}</small></span> : "—";
-  return (
-    <section className="projects-page atlas-changesets workflow-command-center">
-      <header className="projects-commandbar">
-        <div><h1>Change Sets</h1></div>
-        <div className="projects-ledger-actions">
-          <nav className="workspace-tabs">
-            {([["waiting", "Waiting", waiting.length], ["all", "All", rows.length]] as const).map(([key, label, n]) => (
-              <button key={key} className={tab === key ? "is-active" : ""} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>
-                {label}<span className="command-count" aria-hidden="true">{n}</span>
-              </button>
-            ))}
-          </nav>
-          <RefreshButton onClick={() => setSeen((n) => n + 1)} />
-        </div>
-      </header>
-      <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Change sets">
-        <table>
-          <thead><tr><th>ID</th><th>Change set</th><th>Kind</th><th>Source</th><th>Status</th><th>Built on</th><th>Made by</th><th>Decided by</th></tr></thead>
-          <tbody>
-            {list.map((c) => {
-              const href = c.kind === "project" ? `#/change-set/${c.id}` : `#/change-set/metadata/${c.id}`;
-              return (
-                <tr key={`${c.kind}-${c.id}`}>
-                  <td><a className="text-action" href={href}><strong>{c.id}</strong></a></td>
-                  <td>
-                    <span className="project-name">
-                      <a className="text-action" href={href}><strong>{c.title}</strong></a>
-                      <span>{c.about}</span>
-                    </span>
-                  </td>
-                  <td><span className="zone-badge">{c.kind}</span></td>
-                  <td>{sourceName(c.source)}</td>
-                  <td><StatusBadge status={c.status} /></td>
-                  <td>v{c.base_version}{c.base_version !== c.version && c.status === "draft" ? ` (now v${c.version})` : ""}</td>
-                  <td>{who(c.created_by_display_name, c.created_time)}</td>
-                  <td>{who(c.decided_by_display_name, c.decided_time)}</td>
-                </tr>
-              );
-            })}
-            {list.length === 0 && <tr><td colSpan={8}><div className="surface-state compact">{tab === "waiting" ? "No draft is waiting for review." : "No change sets here."}</div></td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 

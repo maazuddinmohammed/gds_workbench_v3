@@ -933,4 +933,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   release your own, or end someone else's (each of the last two asks once more); a Viewer only sees it. Its time
   counts down each minute; it asks the server again every 5 minutes and when you come back to the tab. A data store's
   Home lists its connections. atlas.css's own drawing of checkboxes is gone, so every checkbox takes the theme.
+- **Review** (piece 4): a list page of every change set, project and catalog, newest first, with Waiting (drafts and
+  those still receiving) and All, filtered by where it is and its status. A change set's quick view and its own page
+  show the same: Ready to apply or why Apply is not available (with the rule ID), its facts, what it would do per list
+  and its problems; Apply and Reject each ask once more in the footer. Its page adds the changes record by record,
+  where a record that causes a problem can be taken out. A draft on Home opens Review with its quick view
+  (`#/change-sets/project-12`); a change set's page goes back there. The Source is a coloured tag: violet a Run,
+  cyan a VS Code push, teal a web app edit.
 

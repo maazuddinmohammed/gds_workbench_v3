@@ -127,14 +127,15 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, fix
 
 /* a list page: tabs of lists, each a Sheet */
 export type Quick<R> = {
-  where: (r: R) => string; name: (r: R) => ReactNode; mono?: boolean; sub?: (r: R) => ReactNode; body: (r: R) => ReactNode;
+  where: (r: R) => string; name: (r: R) => ReactNode; mono?: boolean; sub?: (r: R) => ReactNode;
+  body: (r: R) => ReactNode; // under the header: a .qvb, then a .qvf footer if it has one
   open?: (r: R) => string; // Show details: the record's own page
-  foot?: (r: R) => ReactNode;
 };
 export type Filter<R> = { key: string; label: string; all: string; options: [string, string][]; test?: (r: R, v: string) => boolean };
 export type Sheet<R extends object = any> = {
   title: string; one: string; many: string; none: string; rows: R[]; cols: Col<R>[]; nameKey?: string; x?: boolean;
   id: (r: R) => string; find: (r: R) => string; filters?: Filter<R>[];
+  order?: (a: R, b: R) => number; // a set order: the columns do not sort
   link?: (r: R) => string; quick?: Quick<R>; // a row goes to its page, or opens the quick view
 };
 
@@ -142,12 +143,13 @@ const PER_PAGE = 25;
 const START = { q: "", f: {} as Record<string, string>, sort: null as string | null, dir: 1, page: 0, peek: null as string | null, at: 0 };
 const narrow = () => matchMedia("(max-width: 760px)").matches; // on phones the quick view covers the screen, so focus goes into it
 
-export function ListPage({ title, refresh, actions, banner, tabs }: {
+export function ListPage({ title, refresh, actions, banner, tabs, open }: {
   title: string; refresh?: ReactNode; actions?: ReactNode; banner?: ReactNode; tabs: Record<string, Sheet>;
+  open?: string; // the row whose quick view starts open, as a link from another page asks
 }) {
   const keys = Object.keys(tabs);
   const [tab, setTab] = useState(keys[0]);
-  const [s, setS] = useState(START);
+  const [s, setS] = useState({ ...START, peek: open ?? null });
   const [wide, setWide] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const focusTo = useRef<string | null>(null); // a row's name, or the quick view's Close, to focus once drawn
@@ -158,7 +160,8 @@ export function ListPage({ title, refresh, actions, banner, tabs }: {
   const all = t.rows.filter((r) => (!words || t.find(r).toLowerCase().includes(words))
     && (t.filters ?? []).every((x) => !s.f[x.key] || (x.test ? x.test(r, s.f[x.key]) : String(valueOf(r, x.key)) === s.f[x.key])));
   const c = t.cols.find((x) => x.key === s.sort);
-  if (c) all.sort((a, b) => s.dir * (c.num ? Number(valueOf(a, c.key)) - Number(valueOf(b, c.key)) : String(valueOf(a, c.key) ?? "").localeCompare(String(valueOf(b, c.key) ?? ""))));
+  if (t.order) all.sort(t.order);
+  else if (c) all.sort((a, b) => s.dir * (c.num ? Number(valueOf(a, c.key)) - Number(valueOf(b, c.key)) : String(valueOf(a, c.key) ?? "").localeCompare(String(valueOf(b, c.key) ?? ""))));
   const pages = Math.ceil(all.length / PER_PAGE);
   const rows = all.slice(s.page * PER_PAGE, (s.page + 1) * PER_PAGE);
   const at = Math.max(0, Math.min(s.at, rows.length - 1));
@@ -242,7 +245,7 @@ export function ListPage({ title, refresh, actions, banner, tabs }: {
                 <>
                   <Table label={t.title} cols={t.cols} rows={rows} nameKey={t.nameKey} x={t.x} link={t.link} id={t.id} peek={s.peek} at={at}
                          onPeek={t.quick ? peek : undefined} sort={s.sort} dir={s.dir}
-                         onSort={(k) => { put({ sort: k, dir: s.sort === k ? -s.dir : 1, page: 0, at: 0 }); focusTo.current = `[data-sort="${k}"]`; }} />
+                         onSort={t.order ? undefined : (k) => { put({ sort: k, dir: s.sort === k ? -s.dir : 1, page: 0, at: 0 }); focusTo.current = `[data-sort="${k}"]`; }} />
                   <div className="tfoot">
                     <span>{pages > 1 ? `${from}–${from + rows.length - 1} of ${all.length} ${many}` : `${all.length} ${all.length === 1 ? t.one : many}`}</span>
                     {pages > 1 && (
@@ -271,8 +274,7 @@ export function ListPage({ title, refresh, actions, banner, tabs }: {
               <h2 id="qv-h" className={q.mono ? "mono" : undefined}>{q.name(peeked)}</h2>
               {q.sub && <div className="qvs">{q.sub(peeked)}</div>}
             </div>
-            <div className="qvb">{q.body(peeked)}</div>
-            {q.foot?.(peeked)}
+            {q.body(peeked)}
           </>
         )}
       </aside>

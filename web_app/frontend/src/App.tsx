@@ -10,8 +10,8 @@ import { crumbsOf, PathBar, setTheme, Side, StartPage } from "./Frame";
 import { HomePage } from "./HomePage";
 import { TenantAccessPage } from "./TenantAccessPage";
 import { MetadataPage } from "./MetadataPage";
-import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
-import { DraftDialog, ReviewPage } from "./Review";
+import { OverviewPage, ProjectsPage, RunPage } from "./Pages";
+import { ChangeSetsPage, DraftDialog, ReviewPage } from "./Review";
 import { ContextPage } from "./ContextPage";
 import { PromptPage, PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
@@ -35,7 +35,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "projects", "access"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
+const MOVED = ["home", "projects", "access", "change-sets", "change-set"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
@@ -140,7 +140,7 @@ export function App() {
       {page === "home" && <HomePage ctx={ctx} projects={projects} />}
       {page === "access" && <TenantAccessPage ctx={ctx} projects={projects} />}
       {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} creating={args[0] === "new"} onOpen={setProjectId} />}
-      {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
+      {page === "change-sets" && <ChangeSetsPage ctx={ctx} open={args[0]} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args.at(-1))} kind={args.length > 1 ? "metadata" : "project"} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
       {page === "prompt" && <PromptPage ctx={ctx} promptId={Number(args[0])} />}

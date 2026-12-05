@@ -157,7 +157,7 @@ export type ChangeSet = {
   source: string;
   base_version: number;
   version: number;
-  about: string; // "Project Sales", or "Metadata catalog"
+  where: string; // the project's name, or Catalog
   created_by_display_name: string;
   created_time: string;
   decided_by_display_name: string | null;
@@ -170,7 +170,7 @@ export function asChangeSet(kind: Kind, r: Record<string, any>): ChangeSet {
     kind, id: r[`${kind}_change_set_id`], title: r[`${kind}_change_set_title`], status: r[`${kind}_change_set_status`],
     source: r[`${kind}_change_set_source`], base_version: r[`base_${kind}_version`],
     version: kind === "project" ? r.project_version : r.tenant_metadata_version,
-    about: kind === "project" ? `Project ${r.project_name}` : "Metadata catalog",
+    where: kind === "project" ? r.project_name : "Catalog",
     created_by_display_name: r.created_by_display_name, created_time: r.created_time,
     decided_by_display_name: r.decided_by_display_name, decided_time: r.decided_time, counts: r.counts,
   };
