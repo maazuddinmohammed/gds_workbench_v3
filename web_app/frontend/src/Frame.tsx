@@ -35,14 +35,14 @@ export function stateOf(run: RunSummary | undefined): StepState {
 }
 
 // A project's path: four phases. Each layer, Silver then Gold, has its own model, mapping, code and validation.
-const PATH = [
+export const PATH = [
   { key: "prepare", name: "Prepare", steps: ["scope", "context"] },
   { key: "understand", name: "Understand", steps: ["profiling", "enrichment", "relationships", "subject-areas"].map((k) => `step/${k}`) },
   { key: "silver", name: "Silver", steps: ["model", "mapping", "code", "validation"].map((k) => `step/op-${k}`) },
   { key: "gold", name: "Gold", steps: ["model", "mapping", "code", "validation"].map((k) => `step/dim-${k}`) },
 ];
 const titleOf = (key: string) => STEPS[key.replace("step/", "")]?.title ?? key[0].toUpperCase() + key.slice(1);
-const fullOf = (key: string) => STEPS[key.replace("step/", "")]?.full ?? titleOf(key);
+export const fullOf = (key: string) => STEPS[key.replace("step/", "")]?.full ?? titleOf(key);
 // Each dot: green done, amber a draft waiting, red failed, violet running, a grey ring not run yet.
 type Dot = "done" | "waiting" | "failed" | "run" | "todo" | "part";
 const DOT: Record<StepState, Dot> = { complete: "done", waiting: "waiting", failed: "failed", stopped: "failed", running: "run", none: "todo" };

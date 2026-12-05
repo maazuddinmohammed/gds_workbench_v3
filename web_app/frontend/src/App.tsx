@@ -25,6 +25,7 @@ export type Ctx = {
   projectId: number | null;
   inProject: boolean;
   lock: Lock | null;
+  runs: RunSummary[]; // the open project's Runs, newest first
   setLock: (lock: Lock | null) => void; // after a lock action, so every page sees it
   canChange: boolean;
   go: (hash: string) => void;
@@ -35,7 +36,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
+const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "overview", "settings"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
@@ -126,6 +127,7 @@ export function App() {
     projectId,
     inProject,
     lock,
+    runs,
     setLock,
     canChange: tenant.permissions.includes("CHANGE"),
     go: (hash) => (window.location.hash = hash),

@@ -947,4 +947,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   with its first 10 columns; Show details opens the table's page (`#/metadata/table/...`) with the list kept behind
   it. A system on Home opens its tables (`#/metadata/system/ERP`). Export is a pop-up and Import a side panel on the
   prototype's parts, so Choose file, the boxes and the buttons take the theme; Move to draft opens the draft pop-up.
+- **Overview and Settings** (piece 6): Overview lists every step on the path with its coverage, its state as a tag,
+  its newest Run and when, and Review draft when that Run's draft waits; each row opens its step. Settings is the
+  prototype's form of cards. Every project page shows one banner per draft waiting for review, saying what made it
+  (a Run, a VS Code push or a web app edit, and by whom), with Review draft. Unlike the prototype, a step shows all of
+  the project's drafts, not only those that touch it: the change set list does not say which lists a draft touches.
+  Piece 6 was the plan's Overview, Settings, Scope and Context; it is split in two, so Scope and Context are piece 7.
 

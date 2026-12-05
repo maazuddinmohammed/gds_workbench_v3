@@ -8,10 +8,12 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Model } from "./api";
-import { Ledger, LockNote, saveDraft } from "./proto";
+import { Icon } from "./icons";
+import { Refresher } from "./List";
+import { saveDraft } from "./proto";
 import { useRecords } from "./Records";
 import type { Row } from "./Records";
-import { whyNoChange } from "./ui";
+import { Banners, useDrafts, whyNoChange } from "./ui";
 
 type Schema = { schema_name: string; description?: string | null };
 type Audit = { name: string; data_type: string; nullable: boolean; definition: string };
@@ -69,16 +71,23 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
   const [config] = useRecords(ctx, "project_config", seen);
   const [form, setForm] = useState(() => formOf());
   const [models, setModels] = useState<Model[]>([]);
+  const drafts = useDrafts(ctx);
   useEffect(() => setForm(formOf(project, config)), [project, config]);
   useEffect(() => { api<Model[]>("GET", "/api/models").then(setModels).catch(ctx.showError); }, []);
   if (!p) return null;
   const why = whyNoChange(ctx);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
   const card = (title: string, n: number | null, body: React.ReactNode, open = true) => (
-    <details className="create-project-settings atlas-settings-card" open={open}>
-      <summary>{title}{n !== null && <span>{n}</span>}</summary>
-      <div className="create-project-fields">{body}</div>
+    <details className="scard" open={open}>
+      <summary>{title}{n !== null && <small>{n}</small>}</summary>
+      <div className="scb">{body}</div>
     </details>
+  );
+  const sel = (value: string, options: [string, string][], onChange: (v: string) => void) => (
+    <span className="sel big">
+      <select disabled={!!why} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+      <Icon name="down" />
+    </span>
   );
   const schemas = (m: M, name: string) => {
     const k = `${m}_schemas` as const;
@@ -86,19 +95,16 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     const edit = (i: number, s: Partial<Schema>) => set(k, list.map((x, j) => (j === i ? { ...x, ...s } : x)));
     return card(`${name} schemas`, list.length, (
       <>
-        <div className="atlas-schema-list">
-          {list.map((x, i) => (
-            <div key={i} className="atlas-schema-row">
-              <input aria-label={`${name} schema name`} placeholder="Schema name" value={x.schema_name} readOnly={!!why} onChange={(e) => edit(i, { schema_name: e.target.value })} />
-              <input aria-label={`${name} schema description`} placeholder="Description" value={x.description ?? ""} readOnly={!!why} onChange={(e) => edit(i, { description: e.target.value })} />
-              <button className="text-action" type="button" disabled={!!why} onClick={() => set(k, list.filter((_, j) => j !== i))}>Remove</button>
-            </div>
-          ))}
-        </div>
-        <div className="project-schema-add">
-          <button className="button button-secondary button-small" type="button" disabled={!!why} title={why}
-                  onClick={() => set(k, [...list, { schema_name: "", description: "" }])}>Add schema</button>
-        </div>
+        {list.map((x, i) => (
+          <div key={i} className="srow">
+            <input aria-label={`${name} schema name`} placeholder="Schema name" value={x.schema_name} readOnly={!!why} onChange={(e) => edit(i, { schema_name: e.target.value })} />
+            <input aria-label={`${name} schema description`} placeholder="Description" value={x.description ?? ""} readOnly={!!why} onChange={(e) => edit(i, { description: e.target.value })} />
+            <button className="btn2 ghost" type="button" disabled={!!why} onClick={() => set(k, list.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        <button className="btn2" type="button" disabled={!!why} title={why || undefined} onClick={() => set(k, [...list, { schema_name: "", description: "" }])}>
+          <Icon name="plus" /><span>Add schema</span>
+        </button>
       </>
     ));
   };
@@ -109,103 +115,92 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
     const move = (i: number) => set(k, (audit ?? []).map((x, j, all) => (j === i - 1 ? all[i] : j === i ? all[i - 1] : x)));
     return card(`${name} model settings`, null, (
       <>
-        <label><span>SCD type</span>
-          <select disabled={!!why} title={why} value={form[`${m}_entity_scd_type`]} onChange={(e) => set(`${m}_entity_scd_type`, e.target.value)}>
-            {Object.entries(SCD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <small className="field-help">{m === "operational" ? "Guides the Silver model and its mapping." : "Guides dimensions and their mapping. Facts keep no history."}</small>
+        <label className="fld"><span>SCD type</span>
+          {sel(form[`${m}_entity_scd_type`], Object.entries(SCD), (v) => set(`${m}_entity_scd_type`, v))}
+          <small>{m === "operational" ? "Guides the Silver model and its mapping." : "Guides dimensions and their mapping. Facts keep no history."}</small>
         </label>
-        <label><span>Naming instructions</span>
+        <label className="fld"><span>Naming instructions</span>
           <textarea rows={2} readOnly={!!why} value={form[`${m}_naming_instructions`]} onChange={(e) => set(`${m}_naming_instructions`, e.target.value)} />
-          <small className="field-help">Read by every {name} model Run. Key names come from here.</small>
+          <small>Read by every {name} model Run. Key names come from here.</small>
         </label>
-        <div className="atlas-audit">
-          <div className="atlas-audit-head">
-            <div><span>Audit columns</span><small>Python adds these to every entity, in this order, after the entity's own attributes.</small></div>
-            <button className="button button-secondary button-small" type="button" disabled={!!why} title={why}
-                    onClick={() => set(k, [...(audit ?? []), { name: "", data_type: "STRING", nullable: true, definition: "" }])}>Add column</button>
+        <div className="fld">
+          <div className="audh">
+            <span>Audit columns<small>Python adds these to every entity, in this order, after the entity’s own attributes.</small></span>
+            <button className="btn2" type="button" disabled={!!why} title={why || undefined}
+                    onClick={() => set(k, [...(audit ?? []), { name: "", data_type: "STRING", nullable: true, definition: "" }])}><Icon name="plus" /><span>Add column</span></button>
           </div>
-          <Ledger cols={6} scroll="table-scroll atlas-audit-scroll" cls="atlas-audit-table" label={`${name} audit columns`} empty="Using the defaults."
-                  head={<><th>#</th><th>Column</th><th>Data type</th><th>Nullable</th><th>Definition</th><th>Actions</th></>}>
-            {(audit ?? []).map((a, i) => (
-              <tr key={i}>
-                <td className="atlas-audit-n">{i + 1}</td>
-                <td><input aria-label="Column" value={a.name} readOnly={!!why} onChange={(e) => edit(i, { name: e.target.value })} /></td>
-                <td><input aria-label="Data type" value={a.data_type} readOnly={!!why} onChange={(e) => edit(i, { data_type: e.target.value })} /></td>
-                <td><input type="checkbox" aria-label="Nullable" checked={a.nullable} disabled={!!why} onChange={(e) => edit(i, { nullable: e.target.checked })} /></td>
-                <td className="atlas-audit-def"><input aria-label="Definition" value={a.definition} readOnly={!!why} onChange={(e) => edit(i, { definition: e.target.value })} /></td>
-                <td>
-                  <button className="text-action" type="button" disabled={!!why || i === 0} onClick={() => move(i)}>Up</button>{" "}
-                  <button className="text-action" type="button" disabled={!!why} onClick={() => set(k, (audit ?? []).filter((_, j) => j !== i))}>Remove</button>
-                </td>
-              </tr>
-            ))}
-          </Ledger>
-          {audit && <button className="text-action" type="button" disabled={!!why} onClick={() => set(k, null)}>Use the defaults</button>}
+          <div className="tw">
+            <table className="tbl sm aud" aria-label={`${name} audit columns`}>
+              <thead><tr><th className="num">#</th><th>Column</th><th>Data type</th><th>Nullable</th><th>Definition</th><th><span className="vh">Actions</span></th></tr></thead>
+              <tbody>
+                {audit ? audit.map((a, i) => (
+                  <tr key={i}>
+                    <td className="num dim">{i + 1}</td>
+                    <td><input aria-label="Column" value={a.name} readOnly={!!why} onChange={(e) => edit(i, { name: e.target.value })} /></td>
+                    <td><input aria-label="Data type" value={a.data_type} readOnly={!!why} onChange={(e) => edit(i, { data_type: e.target.value })} /></td>
+                    <td><input type="checkbox" className="cbx" aria-label="Nullable" checked={a.nullable} disabled={!!why} onChange={(e) => edit(i, { nullable: e.target.checked })} /></td>
+                    <td><input aria-label="Definition" value={a.definition} readOnly={!!why} onChange={(e) => edit(i, { definition: e.target.value })} /></td>
+                    <td className="acts">
+                      <button className="btn2 ghost sm" type="button" disabled={!!why || i === 0} onClick={() => move(i)}>Up</button>
+                      <button className="btn2 ghost sm" type="button" disabled={!!why} onClick={() => set(k, audit.filter((_, j) => j !== i))}>Remove</button>
+                    </td>
+                  </tr>
+                )) : <tr><td colSpan={6} className="quiet">Using the defaults.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {audit && <button className="btn2 ghost sm" type="button" disabled={!!why} onClick={() => set(k, null)}>Use the defaults</button>}
         </div>
       </>
     ));
   };
+  const efforts = models.find((x) => `${x.agent_provider_code}|${x.agent_model_name}` === form.model)?.reasoning_effort_codes ?? [];
   return (
-    <section className="project-settings-page atlas-settings-page">
-      <h1 className="project-section-title sr-only">Settings</h1>
-      <header className="workspace-toolbar">
-        <div className="workflow-command-context"><LockNote ctx={ctx} /></div>
-        <div className="workflow-command-actions">
-          <button className="button button-secondary button-small" type="button" onClick={() => { setSeen((n) => n + 1); ctx.refresh(); }}>Refresh saved settings</button>
+    <div className="doc sform">
+      <div className="phd"><h1>Settings</h1><div className="pha"><Refresher data={project} onClick={() => { setSeen((n) => n + 1); ctx.refresh(); }} /></div></div>
+      <Banners ctx={ctx} drafts={drafts} />
+      <form onSubmit={(e) => { e.preventDefault(); saveDraft(ctx, documentsOf(form), "Settings"); }}>
+        <div className="scard top">
+          <label className="fld"><span>Project name <i>Required</i></span><input required readOnly={!!why} value={form.project_name} onChange={(e) => set("project_name", e.target.value)} /></label>
+          <label className="fld"><span>Description</span><textarea rows={2} readOnly={!!why} value={form.project_description} onChange={(e) => set("project_description", e.target.value)} /></label>
         </div>
-      </header>
-      <form className="project-definition-form" onSubmit={(e) => { e.preventDefault(); saveDraft(ctx, documentsOf(form), "Settings"); }}>
-        <fieldset className="create-project-fields">
-          <div className="project-definition-identity atlas-settings-card">
-            <label><span>Project name <small>Required</small></span><input required readOnly={!!why} value={form.project_name} onChange={(e) => set("project_name", e.target.value)} /></label>
-            <label><span>Description</span><textarea rows={2} readOnly={!!why} value={form.project_description} onChange={(e) => set("project_description", e.target.value)} /></label>
-          </div>
-          {schemas("operational", "Silver")}{schemas("dimensional", "Gold")}
-          {model("operational", "Silver")}{model("dimensional", "Gold")}
-          {card("Sample values", null, (
-            <>
-              <label className="checkbox-field"><input type="checkbox" disabled={!!why} checked={form.is_sample_storage_allowed} onChange={(e) => set("is_sample_storage_allowed", e.target.checked)} /><span>Sample values may be stored</span></label>
-              <small className="field-help">Off: samples are fetched for a Run and thrown away after it.</small>
-              <label><span>Sample size</span><input type="number" min={1} max={10} readOnly={!!why} value={form.sample_size} onChange={(e) => set("sample_size", e.target.value)} />
-                <small className="field-help">Real values shown to the AI for each column. Default 5, at most 10.</small></label>
-            </>
-          ), false)}
-          {card("AI defaults", null, (
-            <>
-              <label><span>Model</span>
-                <select disabled={!!why} title={why} value={form.model}
-                        onChange={(e) => setForm({ ...form, model: e.target.value, default_reasoning_effort_code: "" })}>
-                  <option value="">Use the app's defaults</option>
-                  {models.map((x) => <option key={x.agent_model_id} value={`${x.agent_provider_code}|${x.agent_model_name}`}>{x.agent_model_display_name}</option>)}
-                </select>
-              </label>
-              {form.model ? (
-                <>
-                  <label><span>Reasoning effort</span>
-                    <select disabled={!!why} value={form.default_reasoning_effort_code} onChange={(e) => set("default_reasoning_effort_code", e.target.value)}>
-                      <option value="">The model's default</option>
-                      {(models.find((x) => `${x.agent_provider_code}|${x.agent_model_name}` === form.model)?.reasoning_effort_codes ?? [])
-                        .map((code) => <option key={code} value={code}>{code}</option>)}
-                    </select>
-                    <small className="field-help">Only the efforts this model allows (RUN-002).</small>
-                  </label>
-                  <label><span>Maximum turns</span><input type="number" min={1} readOnly={!!why} value={form.default_max_turns} placeholder="100" onChange={(e) => set("default_max_turns", e.target.value)} />
-                    <small className="field-help">For Runs that use tools. Empty: 100.</small></label>
-                </>
-              ) : <small className="field-help">Each Run picks its own model and effort.</small>}
-            </>
-          ), false)}
-          {card("Subject areas", null, (
-            <label><span>Target columns per area</span><input type="number" min={1} readOnly={!!why} value={form.subject_area_target_column_count} onChange={(e) => set("subject_area_target_column_count", e.target.value)} />
-              <small className="field-help">The Subject Areas Run keeps each area near this many columns.</small></label>
-          ), false)}
-        </fieldset>
-        <footer className="dialog-actions">
-          <p>Editing version {p.project_version}. Save makes a draft to review and apply.</p>
-          <div><button className="button button-primary" type="submit" disabled={!!why} title={why}>Save settings</button></div>
-        </footer>
+        {schemas("operational", "Silver")}{schemas("dimensional", "Gold")}
+        {model("operational", "Silver")}{model("dimensional", "Gold")}
+        {card("Sample values", null, (
+          <>
+            <label className="chk"><input type="checkbox" disabled={!!why} checked={form.is_sample_storage_allowed} onChange={(e) => set("is_sample_storage_allowed", e.target.checked)} /><span>Sample values may be stored</span></label>
+            <small className="help">Off: samples are fetched for a Run and thrown away after it.</small>
+            <label className="fld"><span>Sample size</span><input type="number" min={1} max={10} readOnly={!!why} value={form.sample_size} onChange={(e) => set("sample_size", e.target.value)} />
+              <small>Real values shown to the AI for each column. Default 5, at most 10.</small></label>
+          </>
+        ), false)}
+        {card("AI defaults", null, (
+          <>
+            <label className="fld"><span>Model</span>
+              {sel(form.model, [["", "Use the app’s defaults"], ...models.map((x): [string, string] => [`${x.agent_provider_code}|${x.agent_model_name}`, x.agent_model_display_name])],
+                   (v) => setForm({ ...form, model: v, default_reasoning_effort_code: "" }))}
+            </label>
+            {form.model ? (
+              <>
+                <label className="fld"><span>Reasoning effort</span>
+                  {sel(form.default_reasoning_effort_code, [["", "The model’s default"], ...efforts.map((e): [string, string] => [e, e])], (v) => set("default_reasoning_effort_code", v))}
+                  <small>Only the efforts this model allows (RUN-002).</small>
+                </label>
+                <label className="fld"><span>Maximum turns</span><input type="number" min={1} readOnly={!!why} value={form.default_max_turns} placeholder="100" onChange={(e) => set("default_max_turns", e.target.value)} />
+                  <small>For Runs that use tools. Empty: 100.</small></label>
+              </>
+            ) : <small className="help">Each Run picks its own model and effort.</small>}
+          </>
+        ), false)}
+        {card("Subject areas", null, (
+          <label className="fld"><span>Target columns per area</span><input type="number" min={1} readOnly={!!why} value={form.subject_area_target_column_count} onChange={(e) => set("subject_area_target_column_count", e.target.value)} />
+            <small>The Subject Areas Run keeps each area near this many columns.</small></label>
+        ), false)}
+        <div className="qvf page">
+          <p className="dlfn">{why || `Editing version ${p.project_version}. Save makes a draft to review and apply.`}</p>
+          <button className="btn" type="submit" disabled={!!why} title={why || undefined}>Save settings</button>
+        </div>
       </form>
-    </section>
+    </div>
   );
 }

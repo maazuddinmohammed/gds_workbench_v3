@@ -4,91 +4,66 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Project, RunSummary } from "./api";
-import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
+import { fullOf, PATH, stateOf, workflowsOf } from "./Frame";
+import type { StepState } from "./Frame";
 import { RunDetail } from "./RunPanel";
 import { Icon } from "./icons";
-import { Clip, Dialog, DialogHead, ListPage, LockTag, Refresher } from "./List";
-import type { Sheet } from "./List";
-import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when, whyNoChange } from "./ui";
-import type { BadgeKind } from "./ui";
+import { Clip, Dialog, DialogHead, ListPage, LockTag, Nil, Refresher, Table, Tag } from "./List";
+import type { Col, Sheet } from "./List";
+import { Banners, num, useDrafts, when, whyNoChange } from "./ui";
 
-// The project's step coverage, as the prototype's Overview: for each step how much it covers, how its newest Run
-// ended and where to go next.
+// The project's Overview, as the prototype's: its schemas, status and version, then each step on the path with how much
+// it covers, how its newest Run ended, and Review draft when that Run's draft waits.
+const STATE_TAG: Record<StepState, [string, string]> = {
+  complete: ["ok", "Completed"], waiting: ["draft", "Draft waiting"], running: ["run", "Running"], failed: ["bad", "Failed"], stopped: ["bad", "Stopped"], none: ["off", "Not run"],
+};
+type Step = { key: string; step: string; cov: string; tag: [string, string]; run?: RunSummary };
+
 export function OverviewPage({ ctx }: { ctx: Ctx }) {
-  const [runs, setRuns] = useState<RunSummary[]>([]);
-  const draft = useWaitingDraft(ctx);
-  useEffect(() => {
-    api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs?limit=500`).then(setRuns).catch(ctx.showError);
-  }, [ctx.projectId, ctx.project?.project_version]);
+  const drafts = useDrafts(ctx);
   const p = ctx.project;
   if (!p) return null;
   const n = p.row_counts;
   const cfg = p.project_config ?? {};
-  const schemas = (list?: { schema_name: string }[]) => (list ?? []).map((x) => <li key={x.schema_name}>{x.schema_name}</li>);
-  const coverage = (a: string, b?: string) => <span className="workflow-coverage"><strong>{a}</strong>{b && <small>{b}</small>}</span>;
-  const state = (kind: BadgeKind, label: string, small?: string) => (
-    <span className="workflow-state-cell"><Badge kind={kind}>{label}</Badge>{small && <small>{small}</small>}</span>
-  );
-
-  function live(key: string, label: string, workflows = workflowsOf(key)) {
-    const run = runs.find((r) => workflows.includes(r.project_workflow));
-    const s = stateOf(run);
-    const at = run && `Run ${run.run_id} · ${when(run.completed_time ?? run.started_time)}`;
-    const kind: BadgeKind = s === "complete" ? "success" : s === "failed" || s === "stopped" ? "danger" : s === "none" ? "neutral" : "warning";
-    if (s === "waiting")
-      return [state(kind, STATE_WORD[s], `Change set ${run!.project_change_set_id}`),
-        <button className="text-action" type="button" onClick={() => ctx.openDraft(run!.project_change_set_id!)}>Review change set {run!.project_change_set_id}</button>];
-    return [state(kind, STATE_WORD[s], at), <a href={`#/${key}`} className="text-action">Open {label}</a>];
-  }
-  const ready = (count: number, key: string, label: string) =>
-    [count ? state("success", "Ready") : state("neutral", "Not started"), <a href={`#/${key}`} className="text-action">Open {label}</a>];
-
-  const rows: [string, React.ReactNode, React.ReactNode[]][] = [
-    ["Scope", coverage(`${num(n.project_input_scope)} tables`), ready(n.project_input_scope, "scope", "Scope")],
-    ["Context", coverage(`${num(n.context_record)} context`), ready(n.context_record, "context", "Context")],
-    ["Profiling", coverage(`${num(n.attribute_profile)} columns measured`), live("step/profiling", "Profiling")],
-    ["Enrichment", coverage(`${num(n.object_enrichment)} of ${num(n.project_input_scope)} tables`), live("step/enrichment", "Enrichment")],
-    ["Relationships", coverage(`${num(n.analysis_result)} found`), live("step/relationships", "Relationships")],
-    ["Subject areas", coverage(`${num(n.subject_area)} areas`), live("step/subject-areas", "Subject areas")],
-    ["Silver model", coverage(`${num(n.operational_entity)} entities`), live("step/op-model", "Silver model")],
-    ["Gold model", coverage(`${num(n.dimensional_entity)} entities`), live("step/dim-model", "Gold model")],
-    ["Silver mapping", coverage(`${num(n.operational_object_mapping)} mappings`, "by entity and system"), live("step/op-mapping", "Silver mapping")],
-    ["Gold mapping", coverage(`${num(n.dimensional_object_mapping)} mappings`, "by entity and system"), live("step/dim-mapping", "Gold mapping")],
-    ["Code", coverage(`${num(n.operational_code + n.dimensional_code)} SQL files`, `${num(n.operational_code)} Silver · ${num(n.dimensional_code)} Gold`), live("step/op-code", "Code", [...workflowsOf("step/op-code"), ...workflowsOf("step/dim-code")])],
-    ["Validation", coverage(`${num(n.operational_validation_check + n.dimensional_validation_check)} checks`,
-      `${num(n.operational_validation_check)} Silver · ${num(n.dimensional_validation_check)} Gold`), live("step/op-validation", "Validation", [...workflowsOf("step/op-validation"), ...workflowsOf("step/dim-validation")])],
+  const pl = (k: number, one: string, many = `${one}s`) => `${num(k)} ${k === 1 ? one : many}`;
+  const cov: Record<string, string> = {
+    scope: pl(n.project_input_scope, "table"), context: pl(n.context_record, "record"),
+    "step/profiling": pl(n.attribute_profile, "column measured", "columns measured"),
+    "step/enrichment": `${num(n.object_enrichment)} of ${pl(n.project_input_scope, "table")}`,
+    "step/relationships": `${num(n.analysis_result)} found`, "step/subject-areas": pl(n.subject_area, "area"),
+  };
+  for (const [l, m] of [["op", "operational"], ["dim", "dimensional"]])
+    Object.assign(cov, {
+      [`step/${l}-model`]: pl(n[`${m}_entity`], "entity", "entities"), [`step/${l}-mapping`]: pl(n[`${m}_object_mapping`], "mapping"),
+      [`step/${l}-code`]: pl(n[`${m}_code`], "SQL file"), [`step/${l}-validation`]: pl(n[`${m}_validation_check`], "check"),
+    });
+  const rows: Step[] = PATH.flatMap((ph) => ph.steps).map((key) => {
+    if (key === "scope" || key === "context") return { key, step: fullOf(key), cov: cov[key], tag: n[key === "scope" ? "project_input_scope" : "context_record"] ? ["ok", "Ready"] : ["off", "Not started"] };
+    const run = ctx.runs.find((r) => workflowsOf(key).includes(r.project_workflow));
+    return { key, step: fullOf(key), cov: cov[key], tag: STATE_TAG[stateOf(run)], run };
+  });
+  const cols: Col<Step>[] = [
+    { key: "step", label: "Step" }, { key: "cov", label: "Coverage" },
+    { key: "state", label: "State", show: (r) => <Tag cls={r.tag[0]}>{r.tag[1]}</Tag> },
+    { key: "run", label: "Latest Run", pri: 2, show: (r) => (r.run ? <a className="lnk" href={`#/run/${r.run.run_id}`}>Run {r.run.run_id}</a> : <Nil />) },
+    { key: "when", label: "When", dim: true, pri: 2, show: (r) => (r.run ? when(r.run.completed_time ?? r.run.started_time) : <Nil />) },
+    { key: "next", label: <span className="vh">Next</span>, cls: "nx", show: (r) => r.run?.project_change_set_status === "draft" && (
+      <button className="btn2 sm" type="button" onClick={() => ctx.openDraft(r.run!.project_change_set_id!)}>Review draft {r.run.project_change_set_id}</button>
+    ) },
   ];
-
+  const schemas = (list?: { schema_name: string }[]) => (list ?? []).map((x) => <code key={x.schema_name}>{x.schema_name} </code>);
   return (
-    <div className="project-overview">
-      <h1 className="project-section-title sr-only">Overview</h1>
-      <header className="workspace-toolbar">
-        <div className="workflow-command-context"><span>Step coverage</span></div>
-        <div className="workflow-command-actions"><RefreshButton onClick={ctx.refresh} /></div>
-      </header>
-      <DraftBanner ctx={ctx} draft={draft} />
-      <header className="project-overview-header" aria-label="Project summary">
-        <dl className="project-overview-schemas">
-          <div><dt>Silver schemas</dt><dd><ul role="list">{schemas(cfg.operational_schemas)}</ul></dd></div>
-          <div><dt>Gold schemas</dt><dd><ul role="list">{schemas(cfg.dimensional_schemas)}</ul></dd></div>
-        </dl>
-        <dl className="project-overview-meta">
-          <div><dt>Status</dt><dd><Badge kind={p.is_locked ? "warning" : "success"}>{p.is_locked ? "Locked" : "Active"}</Badge></dd></div>
-          <div><dt>Version</dt><dd>{p.project_version}</dd></div>
-        </dl>
-      </header>
-      <section className="workflow-ledger">
-        <div className="table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Step coverage">
-          <table>
-            <thead><tr><th>Step</th><th>Coverage</th><th>State / latest Run</th><th>Next</th></tr></thead>
-            <tbody>
-              {rows.map(([step, cov, [cell, next]]) => (
-                <tr key={step}><td><strong>{step}</strong></td><td>{cov}</td><td>{cell}</td><td>{next}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+    <div className="doc full">
+      <div className="phd"><h1>Overview</h1><div className="pha"><Refresher data={p} onClick={ctx.refresh} /></div></div>
+      <Banners ctx={ctx} drafts={drafts} />
+      <dl className="kv">
+        <div><dt>Silver schemas</dt><dd>{schemas(cfg.operational_schemas)}</dd></div>
+        <div><dt>Gold schemas</dt><dd>{schemas(cfg.dimensional_schemas)}</dd></div>
+        <div><dt>Status</dt><dd>{p.is_locked ? <LockTag /> : <Tag cls="ok">Active</Tag>}</dd></div>
+        <div><dt>Version</dt><dd>{p.project_version}</dd></div>
+      </dl>
+      <div className="sech"><h2>Step coverage</h2></div>
+      <div className="tbox"><Table label="Step coverage" cols={cols} rows={rows} id={(r) => r.key} link={(r) => `#/${r.key}`} /></div>
     </div>
   );
 }
