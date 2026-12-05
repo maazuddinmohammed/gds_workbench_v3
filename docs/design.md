@@ -697,7 +697,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 
 ## Web app layout (Nov 28; decided by Claude overnight, for Maaz to check)
 
-- **The Atlas prototype is the design** (Nov 28, Maaz): the app takes its two stylesheets as they are, v2's own
+- **The Atlas prototype is the design** (Nov 28, Maaz; its frame replaced on Dec 5 by the prototype built with Maaz,
+  see "The prototype built together becomes the app" below): the app takes its two stylesheets as they are, v2's own
   (`v2.css`, fonts inside) and the Atlas glass layer (`atlas.css`), and its markup and class names, page by page.
   The frame is first: the top bar (tenant, project, Switch Tenant, the person's menu), the sidebar (Projects, Change
   Sets, Prompts, the open project), and for a project its header (version, the tenant lock panel) and the ribbon of
@@ -887,3 +888,35 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - The import takes the Tables and Operational sheets only. Reference stays export only (Dec 1, Maaz): a metadata
   draft keeps each part in its own column, so importing the 12 lists would add 12 columns, and these lists are shared
   by every tenant.
+
+## The prototype built together becomes the app (Dec 5, Maaz)
+
+- The prototype Maaz and Claude built in December ("Atlas prototype · grey, built together") becomes the web app's
+  front end, in pieces, one pull request each (Maaz: "One piece per pull request"): the frame, the shared table,
+  Home, Review, Catalog, the project pages, the step pages, Prompts and Access, then a cleanup. Its stylesheet is the
+  app's own (`web_app/frontend/src/styles/app.css`); `v2.css` and `atlas.css` still draw the pages not moved yet and
+  go with the cleanup. The markup and class names are the prototype's, so a page looks and feels as it did there.
+- **The frame** (piece 1): the sidebar sits on the frame and the page on a white panel flush to the window. In a tenant
+  the sidebar has Home, Review (the change sets, with the drafts waiting), Catalog (the Metadata page), the projects
+  with New project, and Settings (Prompts; Access for a Tenant Admin). A data store has Home, Catalog and Access. In a
+  project it shows the path in four phases, Prepare, Understand, Silver and Gold, a dot per step from its newest Run
+  (green done, amber a draft waiting, red failed or stopped, violet running, a grey ring not run yet; Scope and
+  Context are green once they have rows). The phase you are in, or else the first with work left, starts open. The
+  path bar on the panel says where you are, the tenant lock (its actions stay on Home) and a Run going. The top bar,
+  the project header and the ribbon of steps are gone.
+- **Silver and Gold have their own steps** (`#/step/op-mapping`, `#/step/dim-mapping`, ...), so Mapping, Code and
+  Validation lost their Silver and Gold switch. `#/project/{id}` opens a project, so a project in the sidebar is a link.
+- **The sidebar's width**: drag its edge between 200 and 360px; below 140px it folds to icons, each with its name as
+  a tooltip, a project as its first letter, the path as dots on its line. The button at its top, a double-click or
+  Enter on the edge folds it and opens it at 264px. Kept in the browser. On a phone it slides in from a menu button.
+- **Themes**: Navy (the default), Cobalt, KPMG Blue, Ice and Grey, each one block of the same colour tokens in
+  `app.css`, checked for WCAG AA contrast. The switch is at the sidebar's foot and kept in the browser. Maaz picks one
+  after a demo; then the other blocks and the switch go.
+- **The start page**: Tenants and Data stores, one row per code with your role and the number of projects (a data
+  store: its connections). Type anywhere to search; the arrows pick a row and Enter opens it. Data stores are listed
+  again (Nov 21 left them off). `access.my_tenants` adds `project_count` and `connection_codes` for it.
+- Geist and Geist Mono come from npm (`@fontsource-variable`), bundled with the page, so nothing is fetched from
+  Google. Every checkbox is drawn by `app.css`: an empty box, brand-filled once ticked.
+- Left out of the prototype: its search (there is nothing to search across yet), Sign out (Databricks signs people
+  in) and the Orchestrator page (not built). Locally, the people button beside the theme switch picks the demo person.
+

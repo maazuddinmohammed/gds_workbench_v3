@@ -15,7 +15,7 @@ import type { ViewProps } from "./StepPage";
 import { brk, latest, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
-const LAYER = { operational: { name: "Silver", page: "silver", key: "Silver key" }, dimensional: { name: "Gold", page: "gold", key: "Gold key" } };
+const LAYER = { operational: { name: "Silver", page: "op-model", key: "Silver key" }, dimensional: { name: "Gold", page: "dim-model", key: "Gold key" } };
 const DOWN = <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg>;
 const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
 const typeOf = (m: M, e: Row) => String(m === "operational" ? e.operational_entity_type_code : e.dimensional_entity_type);

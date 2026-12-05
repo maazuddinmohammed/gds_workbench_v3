@@ -15,10 +15,6 @@ main a { cursor: pointer; }
 /* Every table heading: each word starts with a capital (Nov 29, Maaz: "Customer Name", not "CustomerName"). Important,
    because v2.css sets the headings' case in many page rules. */
 thead th { text-transform: capitalize !important; }
-#atlas-toast .atlas-toast { pointer-events: auto; cursor: pointer; }
-/* Choose a Tenant: the cards sit in a box that scrolls when there are many (Nov 29, Maaz). */
-.tenant-grid-box { max-height: min(29rem, 52vh); overflow-y: auto; padding: 0.8rem; border: 1px solid var(--line);
-  border-radius: var(--radius-large); background: rgb(255 255 255 / 48%); }
 /* Settings, audit columns (Nov 29, Maaz): Column and Data type wide enough for their values, Definition takes the rest. */
 .atlas-audit-table td input:not([type="checkbox"]) { width: 100%; }
 .atlas-audit-table td:nth-child(2) input { min-width: 11rem; }

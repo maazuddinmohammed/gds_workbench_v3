@@ -47,14 +47,14 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
     ["Profiling", coverage(`${num(n.attribute_profile)} columns measured`), live("step/profiling", "Profiling")],
     ["Enrichment", coverage(`${num(n.object_enrichment)} of ${num(n.project_input_scope)} tables`), live("step/enrichment", "Enrichment")],
     ["Relationships", coverage(`${num(n.analysis_result)} found`), live("step/relationships", "Relationships")],
-    ["Subject areas", coverage(`${num(n.subject_area)} areas`), live("step/subject-areas", "Subject Areas")],
-    ["Silver model", coverage(`${num(n.operational_entity)} entities`), live("step/silver", "Silver Model")],
-    ["Gold model", coverage(`${num(n.dimensional_entity)} entities`), live("step/gold", "Gold Model")],
-    ["Silver mapping", coverage(`${num(n.operational_object_mapping)} mappings`, "by entity and system"), live("step/mapping", "Mapping", ["operational_mapping"])],
-    ["Gold mapping", coverage(`${num(n.dimensional_object_mapping)} mappings`, "by entity and system"), live("step/mapping", "Mapping", ["dimensional_mapping"])],
-    ["Code", coverage(`${num(n.operational_code + n.dimensional_code)} SQL files`, `${num(n.operational_code)} Silver · ${num(n.dimensional_code)} Gold`), live("step/code", "Code")],
+    ["Subject areas", coverage(`${num(n.subject_area)} areas`), live("step/subject-areas", "Subject areas")],
+    ["Silver model", coverage(`${num(n.operational_entity)} entities`), live("step/op-model", "Silver model")],
+    ["Gold model", coverage(`${num(n.dimensional_entity)} entities`), live("step/dim-model", "Gold model")],
+    ["Silver mapping", coverage(`${num(n.operational_object_mapping)} mappings`, "by entity and system"), live("step/op-mapping", "Silver mapping")],
+    ["Gold mapping", coverage(`${num(n.dimensional_object_mapping)} mappings`, "by entity and system"), live("step/dim-mapping", "Gold mapping")],
+    ["Code", coverage(`${num(n.operational_code + n.dimensional_code)} SQL files`, `${num(n.operational_code)} Silver · ${num(n.dimensional_code)} Gold`), live("step/op-code", "Code", [...workflowsOf("step/op-code"), ...workflowsOf("step/dim-code")])],
     ["Validation", coverage(`${num(n.operational_validation_check + n.dimensional_validation_check)} checks`,
-      `${num(n.operational_validation_check)} Silver · ${num(n.dimensional_validation_check)} Gold`), live("step/validation", "Validation")],
+      `${num(n.operational_validation_check)} Silver · ${num(n.dimensional_validation_check)} Gold`), live("step/op-validation", "Validation", [...workflowsOf("step/op-validation"), ...workflowsOf("step/dim-validation")])],
   ];
 
   return (
@@ -91,19 +91,19 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
   );
 }
 
-export function ProjectsPage({ ctx, projects, onOpen }: { ctx: Ctx; projects: Project[]; onOpen: (id: number) => void }) {
-  const [creating, setCreating] = useState(false);
+// #/projects/new opens Create Project, from here or from the + beside Projects in the sidebar.
+export function ProjectsPage({ ctx, projects, creating, onOpen }: { ctx: Ctx; projects: Project[]; creating: boolean; onOpen: (id: number) => void }) {
   const why = whyNoChange(ctx);
   return (
     <section className="projects-page" aria-labelledby="projects-heading">
       <header className="projects-commandbar">
         <div><h1 id="projects-heading">Projects</h1></div>
         <div className="projects-ledger-actions">
-          <button className="button button-primary button-small" type="button" disabled={!!why} title={why} onClick={() => setCreating(true)}>Create Project</button>
+          <button className="button button-primary button-small" type="button" disabled={!!why} title={why} onClick={() => ctx.go("#/projects/new")}>Create Project</button>
         </div>
       </header>
-      {creating && <CreateProject ctx={ctx} onClose={() => setCreating(false)}
-                                  onCreated={(id) => { setCreating(false); ctx.refresh(); onOpen(id); ctx.go("#/overview"); }} />}
+      {creating && <CreateProject ctx={ctx} onClose={() => ctx.go("#/projects")}
+                                  onCreated={(id) => { ctx.refresh(); onOpen(id); ctx.go("#/overview"); }} />}
       <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Projects">
         <table>
           <thead><tr><th>Project</th><th>Version</th><th>Lock status</th><th>Actions</th></tr></thead>

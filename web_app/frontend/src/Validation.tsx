@@ -6,13 +6,13 @@ import { useState } from "react";
 import type { Ctx } from "./App";
 import { useRecords } from "./Records";
 import type { Row } from "./Records";
-import { LayerSwitch } from "./Mapping";
+import { LayerNote } from "./Mapping";
 import {
   Check, CheckAll, EditDialog, FilterClear, FilterSelect, FilterToggle, Ledger, LockNote, lockWord, onOff, QuickButton, QuickView, QvDef,
   QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { Bar, ViewProps } from "./StepPage";
-import { Badge, brk, newest, whyNoChange } from "./ui";
+import { Badge, brk, newest, stepOf, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -26,19 +26,19 @@ const passes = (c: Row) => `Query A ${OPERATOR[String(c.validation_comparison_op
   c.validation_comparison_query_sql ? "the value of Query B" : JSON.stringify(c.validation_comparison_value)}`;
 const Sev = ({ c }: { c: Row }) => <Badge kind={c.validation_severity === "blocking" ? "danger" : "warning"}>{words(c.validation_severity)}</Badge>;
 
-function Header({ ctx, m, setLayer, back, children }: { ctx: Ctx; m: M; setLayer: (m: M) => void; back?: React.ReactNode; children: React.ReactNode }) {
+function Header({ ctx, m, back, children }: { ctx: Ctx; m: M; back?: React.ReactNode; children: React.ReactNode }) {
   return (
     <header className="workflow-commandbar validation-commandbar project-section-toolbar">
       <div className="workflow-command-context validation-command-context">
         <h1 className="project-section-title sr-only">Validation</h1>
-        <LayerSwitch m={m} onChange={setLayer} />{back}<LockNote ctx={ctx} />
+        <LayerNote m={m} />{back}<LockNote ctx={ctx} />
       </div>
       <div className="workflow-command-actions">{children}</div>
     </header>
   );
 }
 
-export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }: ViewProps) {
+export function ValidationView({ ctx, detail, version, layer: m, bar }: ViewProps) {
   const groups = useRecords(ctx, `${m}_validation_group`, version);
   const checks = useRecords(ctx, `${m}_validation_check`, version);
   const mappings = useRecords(ctx, `${m}_object_mapping`, version);
@@ -55,15 +55,15 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
     const g = groups.find((x) => groupKey(m, x) === `${entity}|${system}`);
     if (!g) return null;
     const c = name !== undefined ? checksOf(g).find((x) => x[`${m}_validation_check_name`] === name) : undefined;
-    return c ? <CheckPage ctx={ctx} m={m} setLayer={setLayer} group={g} check={c} bar={bar} />
-      : <GroupPage ctx={ctx} m={m} setLayer={setLayer} group={g} checks={checksOf(g)} bar={bar} />;
+    return c ? <CheckPage ctx={ctx} m={m} group={g} check={c} bar={bar} />
+      : <GroupPage ctx={ctx} m={m} group={g} checks={checksOf(g)} bar={bar} />;
   }
   const systems = [...new Set(groups.map((g) => String(g.system_code)))].sort();
   const list = groups.filter((g) => (!f.system || g.system_code === f.system) && (!f.status || onOff(g.is_active) === f.status) && (!f.lock || lockWord(g.is_locked) === f.lock));
   const q = groups.find((g) => groupKey(m, g) === quick);
   return (
     <div className="mapping-workspace validation-workspace workflow-command-center">
-      <Header ctx={ctx} m={m} setLayer={setLayer}>
+      <Header ctx={ctx} m={m}>
         <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
         {bar.activity}{bar.refresh}{bar.run}
       </Header>
@@ -90,7 +90,7 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
             <tr key={groupKey(m, g)}>
               <td className="validation-selection-column"><Check on={picked.has(groupKey(m, g))} onChange={() => setPicked(toggled(picked, groupKey(m, g)))} /></td>
               <td>{String(g.system_code)}</td>
-              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(groupKey(m, g))}`}><strong>{brk(g[`${m}_entity_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/${stepOf(m, "validation")}/${encodeURIComponent(groupKey(m, g))}`}><strong>{brk(g[`${m}_entity_name`])}</strong></a></td>
               <td className="validation-description-column">{String(g[`${m}_validation_group_description`] ?? "")}</td>
               <td>{checksOf(g).length}</td>
               <td>{stale(g) ? <Badge kind="stale">Stale</Badge> : <Badge kind="success">Current</Badge>}</td>
@@ -102,7 +102,7 @@ export function ValidationView({ ctx, detail, version, layer: m, setLayer, bar }
         </Ledger>
       </section>
       {q && (
-        <QuickView title={String(q[`${m}_entity_name`])} sub={`${q.system_code} · ${NAME[m]} validation`} href={`#/step/validation/${encodeURIComponent(groupKey(m, q))}`} onClose={() => setQuick(null)}>
+        <QuickView title={String(q[`${m}_entity_name`])} sub={`${q.system_code} · ${NAME[m]} validation`} href={`#/step/${stepOf(m, "validation")}/${encodeURIComponent(groupKey(m, q))}`} onClose={() => setQuick(null)}>
           <QvDef text={q[`${m}_validation_group_description`]} />
           <QvFacts pairs={[["Checks", checksOf(q).length], ["Status", onOff(q.is_active)], ["Lock", lockWord(q.is_locked)]]} />
           <QvList title="Checks" count={checksOf(q).length} head={["Check", "Severity"]}
@@ -122,14 +122,14 @@ const checkFields = (m: M) => [
   { name: "validation_query_sql", label: "Query A · gives one number", type: "code" as const, required: true },
 ];
 
-function GroupPage({ ctx, m, setLayer, group: g, checks, bar }: { ctx: Ctx; m: M; setLayer: (m: M) => void; group: Row; checks: Row[]; bar: Bar }) {
+function GroupPage({ ctx, m, group: g, checks, bar }: { ctx: Ctx; m: M; group: Row; checks: Row[]; bar: Bar }) {
   const [adding, setAdding] = useState(false);
   const [quick, setQuick] = useState<string | null>(null);
   const why = g.is_locked ? "This group is locked. Unlock it first." : whyNoChange(ctx);
   const q = checks.find((c) => checkKey(m, c) === quick);
   return (
     <div className="mapping-workspace validation-workspace workflow-command-center">
-      <Header ctx={ctx} m={m} setLayer={setLayer} back={<a href="#/step/validation" className="text-action">← Back to groups</a>}>
+      <Header ctx={ctx} m={m} back={<a href={`#/step/${stepOf(m, "validation")}`} className="text-action">← Back to groups</a>}>
         <span className="workflow-activity-slot" />{bar.refresh}
         <button className="button button-primary button-small" type="button" disabled={!!why} title={why} onClick={() => setAdding(true)}>Add check</button>
       </Header>
@@ -140,7 +140,7 @@ function GroupPage({ ctx, m, setLayer, group: g, checks, bar }: { ctx: Ctx; m: M
                 head={<><th>Check</th><th>What it tests</th><th>Category</th><th>Severity</th><th>Passes when</th><th>Status</th><th>Lock</th><th>Actions</th></>}>
           {checks.map((c) => (
             <tr key={checkKey(m, c)}>
-              <td><a className="text-action" href={`#/step/validation/${encodeURIComponent(checkKey(m, c))}`}><strong>{brk(c[`${m}_validation_check_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/${stepOf(m, "validation")}/${encodeURIComponent(checkKey(m, c))}`}><strong>{brk(c[`${m}_validation_check_name`])}</strong></a></td>
               <td className="validation-description-column">{String(c[`${m}_validation_check_description`] ?? "")}</td>
               <td>{words(c.validation_category_code)}</td>
               <td><Sev c={c} /></td>
@@ -159,7 +159,7 @@ function GroupPage({ ctx, m, setLayer, group: g, checks, bar }: { ctx: Ctx; m: M
         </details>
       </section>
       {q && (
-        <QuickView title={String(q[`${m}_validation_check_name`])} sub={String(g[`${m}_entity_name`])} href={`#/step/validation/${encodeURIComponent(checkKey(m, q))}`} onClose={() => setQuick(null)}>
+        <QuickView title={String(q[`${m}_validation_check_name`])} sub={String(g[`${m}_entity_name`])} href={`#/step/${stepOf(m, "validation")}/${encodeURIComponent(checkKey(m, q))}`} onClose={() => setQuick(null)}>
           <QvDef text={q[`${m}_validation_check_description`]} />
           <QvFacts pairs={[["Category", words(q.validation_category_code)], ["Severity", words(q.validation_severity)], ["Passes when", passes(q)], ["Lock", lockWord(q.is_locked)]]} />
         </QuickView>
@@ -176,12 +176,12 @@ function GroupPage({ ctx, m, setLayer, group: g, checks, bar }: { ctx: Ctx; m: M
   );
 }
 
-function CheckPage({ ctx, m, setLayer, group: g, check: c, bar }: { ctx: Ctx; m: M; setLayer: (m: M) => void; group: Row; check: Row; bar: Bar }) {
+function CheckPage({ ctx, m, group: g, check: c, bar }: { ctx: Ctx; m: M; group: Row; check: Row; bar: Bar }) {
   const [editing, setEditing] = useState(false);
   const why = g.is_locked || c.is_locked ? "This check is locked. Unlock it first." : whyNoChange(ctx);
   return (
     <div className="mapping-workspace validation-workspace workflow-command-center">
-      <Header ctx={ctx} m={m} setLayer={setLayer} back={<a href={`#/step/validation/${encodeURIComponent(groupKey(m, g))}`} className="text-action">← Back to checks</a>}>
+      <Header ctx={ctx} m={m} back={<a href={`#/step/${stepOf(m, "validation")}/${encodeURIComponent(groupKey(m, g))}`} className="text-action">← Back to checks</a>}>
         <span className="workflow-activity-slot" />{bar.refresh}
         <button className="button button-secondary button-small" type="button" disabled={!!why} title={why} onClick={() => setEditing(true)}>Edit check</button>
       </Header>

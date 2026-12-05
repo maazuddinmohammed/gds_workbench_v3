@@ -1,12 +1,12 @@
-// The web app: which tenant and project are open, and which page shows. The frame (top bar, sidebar, project header
-// and step ribbon) is the Atlas prototype's (Frame.tsx). Pages are picked by the address after # (for example
-// #/step/enrichment), so the browser's back button works. All rules are checked by the backend; the pages only show
-// what it answers.
+// The web app: which tenant and project are open, and which page shows. The frame (the sidebar with the project's path,
+// and the path bar) is the Atlas prototype's (Frame.tsx). Pages are picked by the address after # (for example
+// #/step/enrichment), so the browser's back button works; #/project/12 opens a project. All rules are checked by the
+// backend; the pages only show what it answers.
 
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import type { Kind, Lock, Project, ProjectDetail, Tenant, User } from "./api";
-import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
+import type { Kind, Lock, Project, ProjectDetail, RunSummary, Tenant, User } from "./api";
+import { crumbsOf, PathBar, setTheme, Side, StartPage } from "./Frame";
 import { HomePage } from "./HomePage";
 import { TenantAccessPage } from "./TenantAccessPage";
 import { MetadataPage } from "./MetadataPage";
@@ -34,6 +34,8 @@ export type Ctx = {
   tell: (text: string) => void; // a short note on what an action did; it goes after a few seconds
 };
 
+setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
+
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
   useEffect(() => {
@@ -53,8 +55,8 @@ export function App() {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [saved, setSaved] = useState(0);
   const [lock, setLock] = useState<Lock | null>(null);
-  const [open, setOpen] = useState<"lock" | "menu" | null>(null);
-  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [runs, setRuns] = useState<RunSummary[]>([]); // the open project's Runs, newest first: the path's dots and a Run going
+  const [drawer, setDrawer] = useState(false); // on a phone, the sidebar slides in over the page
   const [toast, setToast] = useState<{ text: string; stop: boolean } | null>(null);
   const [draft, setDraft] = useState<{ changeSetId: number; kind: Kind } | null>(null);
   const [drafts, setDrafts] = useState(0); // the page is read afresh as a pop-up opens and closes, as leaving it for the review page did
@@ -100,12 +102,21 @@ export function App() {
     return () => { current = false; };
   }, [projectId, saved, page]); // read again on every page, so the version is current after others' changes
 
-  useEffect(() => setOpen(null), [page, args.join("/")]); // a new page closes the lock panel and the menu
+  useEffect(() => {
+    if (projectId === null) return setRuns([]);
+    api<RunSummary[]>("GET", `/api/projects/${projectId}/runs?limit=500`).then(setRuns).catch(showError);
+  }, [projectId, saved, page, args.join("/")]); // read again on every page, as on the project
+
+  useEffect(() => setDrawer(false), [page, args.join("/")]); // a new page closes the sidebar on a phone
+
+  useEffect(() => { // a project's link opens it, then its overview
+    if (page === "project") { setProjectId(Number(args[0])); window.location.replace("#/overview"); }
+  }, [page, args[0]]);
 
   const tenant = tenants.find((t) => t.tenant_id === tenantId);
-  if (!user || !tenant) return <div className="atlas-toast is-stop">{toast?.text ?? "Loading…"}</div>;
+  if (!user || !tenant) return <div className="toasts"><div className="toast">{toast?.text ?? "Loading…"}</div></div>;
   if (page === "entry")
-    return <EntryPage user={user} tenants={tenants} current={tenantId} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
+    return <StartPage user={user} tenants={tenants} onEnter={(id) => { setTenantId(id); window.location.hash = "#/home"; }} />;
   const inProject = !["home", "metadata", "access", "projects", "change-sets", "change-set", "prompts", "prompt"].includes(page);
   const ctx: Ctx = {
     user,
@@ -127,7 +138,7 @@ export function App() {
     <>
       {page === "home" && <HomePage ctx={ctx} projects={projects} />}
       {page === "access" && <TenantAccessPage ctx={ctx} projects={projects} />}
-      {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} onOpen={setProjectId} />}
+      {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} creating={args[0] === "new"} onOpen={setProjectId} />}
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} />}
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args.at(-1))} kind={args.length > 1 ? "metadata" : "project"} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
@@ -147,29 +158,19 @@ export function App() {
   );
 
   return (
-    <div key={drafts} className={`app-shell${navCollapsed ? " is-global-nav-collapsed" : ""}`} onClick={() => open === "menu" && setOpen(null)}>
-      <Topbar ctx={ctx} menuOpen={open === "menu"} onMenu={() => setOpen(open === "menu" ? null : "menu")} />
-      <Sidebar ctx={ctx} page={page} collapsed={navCollapsed} onToggle={() => setNavCollapsed(!navCollapsed)} />
-      {inProject ? (
-        <div className="workspace workspace-project">
-          <ProjectHeader ctx={ctx} current={current} onLock={() => setOpen("lock")} />
-          <main className="project-workspace">{pages}</main>
+    <div className="frame">
+      <Side ctx={ctx} page={page} current={current} projects={projects} runs={runs} drawer={drawer} />
+      {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
+      <main className="panel fpanel">
+        <PathBar ctx={ctx} crumbs={crumbsOf(ctx, page, args)} runs={runs} home={page === "home"} onMenu={() => setDrawer(!drawer)} />
+        <div key={drafts} className={inProject ? "project-workspace" : "workspace"}>
+          {page === "metadata" ? <MetadataPage ctx={ctx} /> : pages}
         </div>
-      ) : page === "metadata" ? (
-        <MetadataPage ctx={ctx} />
-      ) : (
-        <main className="workspace">{pages}</main>
-      )}
-      {open === "lock" && <LockDialog ctx={ctx} onLock={(next) => { setLock(next); setToast(null); }} onClose={() => setOpen(null)} />}
-      {open === "menu" && <UserMenu ctx={ctx} />}
+      </main>
       {draft && <DraftDialog ctx={ctx} {...draft} onClose={() => { setDraft(null); setDrafts((n) => n + 1); }} />}
-      {toast && (
-        <div id="atlas-toast">
-          <div className={`atlas-toast${toast.stop ? " is-stop" : ""}`} role="status" onClick={() => setToast(null)}>
-            {toast.text}
-          </div>
-        </div>
-      )}
+      <div className="toasts" aria-live="polite">
+        {toast && <div className={`toast${toast.stop ? " stop" : ""}`} role="status" onClick={() => setToast(null)}>{toast.text}</div>}
+      </div>
     </div>
   );
 }

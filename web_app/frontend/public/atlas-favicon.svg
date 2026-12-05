@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title">
   <title id="title">Atlas</title>
-  <circle cx="16" cy="16" r="14" fill="#FFFFFF"/>
-  <path fill="#00338D" fill-rule="evenodd" d="M30 16a14 14 0 1 1-28 0 14 14 0 0 1 28 0ZM16 7 9 23l7-3.8 7 3.8-7-16Z"/>
+  <rect width="32" height="32" rx="9" fill="#1E49E2"/>
+  <path fill="#FFFFFF" d="M16 7 8.2 25h4.9L16 18.2z"/>
+  <path fill="#FFFFFF" fill-opacity=".5" d="M16 7l7.8 18h-4.9L16 18.2z"/>
 </svg>
