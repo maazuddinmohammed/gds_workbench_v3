@@ -227,16 +227,18 @@ def once_each(documents):
 
 
 def get_run(conn, principal_id, run_id, via_mcp=False):
-    """One Run: its status, settings, the draft it made, its log and what its AI calls cost."""
+    """One Run: its status, settings and prompt, the draft it made, its log and what its AI calls cost."""
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """SELECT r.run_id, r.project_id, r.tenant_id, r.project_workflow, r.workflow_execution_mode, r.run_status,
                       r.base_project_version, r.prompt_version_id, r.extra_instructions, m.agent_model_display_name,
                       r.reasoning_effort_code, r.max_turns, r.run_request_document, r.started_time,
                       r.completed_time, r.failure_message, r.project_change_set_id, cs.project_change_set_status,
-                      p.principal_display_name AS started_by_display_name
+                      p.principal_display_name AS started_by_display_name, pr.prompt_id, pr.prompt_name
                  FROM application.run AS r
                  LEFT JOIN reference.agent_model AS m USING (agent_model_id)
+                 LEFT JOIN application.prompt_version AS pv USING (prompt_version_id)
+                 LEFT JOIN application.prompt AS pr ON pr.prompt_id = pv.prompt_id
                  LEFT JOIN application.project_change_set AS cs USING (project_change_set_id)
                  JOIN security.principal AS p ON p.principal_id = r.started_by_principal_id
                 WHERE r.run_id = %s""",

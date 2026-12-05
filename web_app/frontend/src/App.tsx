@@ -36,7 +36,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "overview", "settings", "scope", "context"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
+const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "overview", "settings", "scope", "context", "run"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");

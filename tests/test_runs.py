@@ -56,6 +56,10 @@ def test_a_run_starts_with_the_default_prompt_and_model(r):
     run = runs.get_run(r.conn, r.ben, run_id)
     assert (run["run_status"], run["project_workflow"], run["base_project_version"]) == ("running", "object_enrichment", 2)
     assert [e["run_event_stage"] for e in run["events"]] == ["start"]
+    default = prompts.default_version(r.cur, r.acme, "object_enrichment", "one_shot")["prompt_version_id"]
+    r.cur.execute("SELECT prompt_id, prompt_name FROM application.prompt_version JOIN application.prompt USING (prompt_id) "
+                  "WHERE prompt_version_id = %s", (default,))
+    assert (run["prompt_version_id"], run["prompt_id"], run["prompt_name"]) == (default, *r.cur.fetchone().values())
 
 
 def test_run_005_a_table_not_in_scope(r):

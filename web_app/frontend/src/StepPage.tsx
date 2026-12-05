@@ -14,13 +14,16 @@ import { modelView } from "./Models";
 import { MappingView } from "./Mapping";
 import { CodeView } from "./Code";
 import { ValidationView } from "./Validation";
+import { Icon } from "./icons";
+import { Menu, Refresher } from "./List";
 import { ActivityPanel, RunDialog } from "./RunPanel";
 import type { Pick } from "./RunPick";
-import { RefreshButton, stepOf, whyNoChange } from "./ui";
+import { Banners, stepOf, useDrafts, when, whyNoChange } from "./ui";
 
 type Layer = "operational" | "dimensional";
 type Action = { workflow: string; label: string; short?: string; title?: string };
-/** The pieces of a step's command bar that the frame owns: Activity, refresh, Run, and banners of waiting drafts. */
+/** The pieces of a step's page header that the frame owns: Activity, refresh, Run, and banners: drafts waiting for
+ * review, and the step's newest Run when it failed or stopped. */
 export type Bar = { activity: ReactNode; refresh: ReactNode; run: ReactNode; drafts: ReactNode;
   runFor: (keys: string[]) => void; // opens the Run dialog with only these chosen (a row's "Run again")
 };
@@ -101,9 +104,6 @@ export const STEPS: Record<string, StepDef> = {
   ...layered("dimensional", "Gold"),
 };
 
-const CLOCK = <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>;
-const DOWN = <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg>;
-
 export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; detail?: string }) {
   const step = STEPS[stepKey];
   const [picks, setPicks] = useState<Set<string>>(new Set());
@@ -116,6 +116,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   const { actions, layer } = step;
   const workflows = actions.map((a) => a.workflow);
   const why = whyNoChange(ctx);
+  const drafts = useDrafts(ctx);
 
   useEffect(() => {
     api<RunSummary[]>("GET", `/api/projects/${ctx.projectId}/runs?limit=500`)
@@ -124,36 +125,29 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   }, [ctx.projectId, version, ctx.project?.project_version]);
 
   const waiting = runs.filter((r) => r.project_change_set_status === "draft");
-  const runButton = (a: Action, cls: string, text: string) => (
-    <button key={a.workflow} className={cls} type="button" disabled={!!why} title={why || a.title}
-            onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setPreset(undefined); setStarting(a); }}>
-      {text}
-    </button>
-  );
+  const last = runs[0]; // newest first: a failed or stopped Run with no draft says so on the page, with no retry
+  const run = (a: Action) => { setPreset(undefined); setStarting(a); };
   const bar: Bar = {
-    activity: (
-      <span className="workflow-activity-slot">
-        <button type="button" className="button button-secondary button-small workflow-activity-toggle" onClick={() => setActivity(!activity)}>
-          {CLOCK}Activity
-        </button>
-      </span>
-    ),
-    refresh: <RefreshButton onClick={() => setVersion((v) => v + 1)} />,
-    run: actions.length === 1 ? runButton(actions[0], "button button-primary button-small", actions[0].label) : (
-      why ? <button className="button button-primary button-small" type="button" disabled title={why}>Run {step.full.toLowerCase()}{DOWN}</button> : (
-        <details className="workflow-command-menu">
-          <summary className="button button-primary button-small">Run {step.full.toLowerCase()}{DOWN}</summary>
-          <div className="workflow-command-menu-content">{actions.map((a) => runButton(a, "button button-secondary button-small", a.short ?? a.label))}</div>
-        </details>
-      )),
+    activity: <button className="btn2" type="button" onClick={() => setActivity(true)}><Icon name="clock" /><span>Activity</span></button>,
+    refresh: <Refresher data={runs} onClick={() => setVersion((v) => v + 1)} />,
+    run: actions.length === 1 ? (
+      <button className="btn" type="button" disabled={!!why} title={why || actions[0].title} onClick={() => run(actions[0])}>
+        <Icon name={step.noAI ? "play" : "spark"} /><span>{actions[0].label}</span>
+      </button>
+    ) : <Menu label={`Run ${step.full.toLowerCase()}`} icon="spark" main off={why} items={actions.map((a) => [a.short ?? a.label, () => run(a), a.title])} />,
     runFor: (keys) => { setPreset(keys); setStarting(actions[0]); },
-    drafts: waiting.map((r) => (
-      <div key={r.run_id} className="atlas-banner is-draft">
-        <span className="atlas-banner-dot" aria-hidden="true" />
-        <p><strong>Change set {r.project_change_set_id}</strong> from Run {r.run_id} ({r.project_workflow}) is waiting for review.</p>
-        <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(r.project_change_set_id!)}>Review draft</button>
-      </div>
-    )),
+    drafts: (
+      <>
+        <Banners ctx={ctx} drafts={drafts} />
+        {last && (last.run_status === "failed" || last.run_status === "stopped") && !last.project_change_set_id && (
+          <div className="bnr bad">
+            <i aria-hidden="true" />
+            <p><b>Run {last.run_id} {last.run_status}</b> {when(last.completed_time)}. {last.failure_message} There is no retry: start the Run again when ready.</p>
+            <a className="btn2" href={`#/run/${last.run_id}`}>Open Run {last.run_id}</a>
+          </div>
+        )}
+      </>
+    ),
   };
   return (
     <>

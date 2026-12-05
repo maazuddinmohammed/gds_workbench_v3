@@ -11,7 +11,7 @@ import type { RunSummary, ScopeTable } from "./api";
 import type { Row } from "./Records";
 import { tableKey } from "./Records";
 import { toggled } from "./proto";
-import { when } from "./ui";
+import { num, when } from "./ui";
 
 export type Pick =
   | { kind: "none" }
@@ -37,7 +37,7 @@ async function load(ctx: Ctx, pick: Pick, layer: Layer): Promise<Spec | null> {
       title: "Tables for this Run", head: ["Table", "System", "Zone", "Columns", pick.lockPart ? "Lock" : "Batch column"],
       lines: scope.map((t) => {
         const off = locked.has(tableKey(t)) ? "Locked. A Run leaves a locked row as saved." : undefined;
-        return { key: tableKey(t), off, cells: [`${t.object_schema}.${t.object_name}`, t.source_system_code, t.zone_code, t.column_count,
+        return { key: tableKey(t), off, cells: [`${t.object_schema}.${t.object_name}`, t.source_system_code, t.zone_code[0].toUpperCase() + t.zone_code.slice(1), t.column_count,
           pick.lockPart ? (off ? "Locked · left as saved" : "Open") : (t.batch_attribute_name ?? "None")] };
       }),
       request: (keys) => ({ tables: keys.map((k) => { const [object_schema, object_name] = split(k); return { object_schema, object_name }; }) }),
@@ -78,7 +78,7 @@ function outcome(r: RunSummary) {
 
 /** The picker; it reports the Run's request, or null while nothing is chosen. */
 export function RunPick({ ctx, pick, layer, preset, onRequest }: {
-  ctx: Ctx; pick: Pick; layer: Layer; preset?: string[]; onRequest: (r: Record<string, unknown> | null, words: string) => void;
+  ctx: Ctx; pick: Pick; layer: Layer; preset?: string[]; onRequest: (r: Record<string, unknown> | null) => void;
 }) {
   const [spec, setSpec] = useState<Spec | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -89,36 +89,36 @@ export function RunPick({ ctx, pick, layer, preset, onRequest }: {
     }).catch(ctx.showError);
   }, [pick.kind, layer]);
   useEffect(() => {
-    if (pick.kind === "none") return onRequest({}, "all the tables in scope");
-    if (spec) onRequest(chosen.size ? spec.request([...chosen]) : null, chosen.size ? `${chosen.size} of ${spec.lines.length} chosen` : "nothing yet");
+    if (pick.kind === "none") return onRequest({});
+    if (spec) onRequest(chosen.size ? spec.request([...chosen]) : null);
   }, [spec, chosen]);
   if (!spec) return null;
   const open = spec.lines.filter((l) => !l.off).map((l) => l.key);
   const all = open.length > 0 && open.every((k) => chosen.has(k));
+  const isNum = (i: number) => i > 0 && typeof spec.lines[0]?.cells[i] === "number";
   return (
-    <section className="run-object-selection run-build-areas">
-      <header><strong>{spec.title}</strong><span>{chosen.size ? (spec.one ? [...chosen][0] : `${chosen.size} of ${open.length} chosen`) : "None chosen"}</span></header>
-      <div className="workflow-table-scroll run-build-area-scroll">
-        <table className="enrichment-selection-table run-build-area-table">
+    <section className="pks">
+      <header><b>{spec.title}</b><span>{chosen.size ? (spec.one ? [...chosen][0] : `${chosen.size} of ${open.length} chosen`) : "None chosen"}</span></header>
+      <div className="tw pkt">
+        <table className="tbl sm">
           <thead>
             <tr>
-              <th className="selection-cell">
-                {spec.one ? <span className="sr-only">Choose</span> : (
-                  <input type="checkbox" aria-label="Select all" title="Select all or clear all" checked={all} disabled={!open.length}
-                         onChange={() => setChosen(all ? new Set() : new Set(open))} />
+              <th className="ck">
+                {spec.one ? <span className="vh">Choose</span> : (
+                  <input type="checkbox" className="cbx" aria-label="Select all" checked={all} disabled={!open.length} onChange={() => setChosen(all ? new Set() : new Set(open))} />
                 )}
               </th>
-              {spec.head.map((h) => <th key={h}>{h}</th>)}
+              {spec.head.map((h, i) => <th key={h} scope="col" className={isNum(i) ? "num" : undefined}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {spec.lines.map((l) => (
-              <tr key={l.key}>
-                <td className="selection-cell">
-                  <input type={spec.one ? "radio" : "checkbox"} name="pick" aria-label={`Choose ${l.key}`} checked={chosen.has(l.key)} disabled={!!l.off} title={l.off}
+              <tr key={l.key} className={l.off ? "off" : undefined}>
+                <td className="ck">
+                  <input type={spec.one ? "radio" : "checkbox"} name="rp" className="cbx" aria-label={`Choose ${l.key}`} checked={chosen.has(l.key)} disabled={!!l.off} title={l.off}
                          onChange={() => setChosen(spec.one ? new Set([l.key]) : toggled(chosen, l.key))} />
                 </td>
-                {l.cells.map((c, i) => (i ? <td key={i}>{c}</td> : <th key={i} scope="row">{c}</th>))}
+                {l.cells.map((c, i) => (i ? <td key={i} className={isNum(i) ? "num" : undefined}>{typeof c === "number" ? num(c) : c}</td> : <th key={i} scope="row">{c}</th>))}
               </tr>
             ))}
           </tbody>

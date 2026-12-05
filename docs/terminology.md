@@ -92,6 +92,7 @@ If a new term comes up, add it here.
 | Path | A project's steps in order, in four phases: **Prepare** (Scope, Context), **Understand** (Profiling, Enrichment, Relationships, Subject areas), **Silver** and **Gold** (each Model, Mapping, Code, Validation). The sidebar shows it inside a project, a dot per step: green done, amber a draft waiting, red failed, violet running, a grey ring not run yet. |
 | Run | Pressing Run on a step. It ends in a draft. Two kinds in the web app: **one shot** and **tool based**. Only one Run at a time per tenant. |
 | Run log | The stages of a Run, shown while it runs (`application.run_event`). |
+| Activity | A step's panel of its Runs, newest first: pick one to see its overview, Run log, AI usage and draft. |
 | Provider | How the app calls a group of AI models: one piece of calling code in `core/`, for example `foundry_openai`. Replaces v2's SDK. |
 | Model | One AI model of a provider: the name its API expects, a display name,  the reasoning efforts it allows and its prices per million tokens. |
 | AI usage | Tokens and cost of each AI call in a Run (`application.run_model_request`). |
