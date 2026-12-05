@@ -94,6 +94,7 @@ export type Lock = {
   tenant_id: number;
   locked_by_principal_id: number;
   locked_by_display_name: string;
+  acquired_time: string;
   expires_time: string;
   purpose: string | null;
 };

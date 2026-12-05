@@ -167,10 +167,22 @@ def test_a_tenants_systems_come_from_its_connections_with_or_without_tables(cat)
     cat.connection(cat.erp, "crm_api")
     old = cat.connection(cat.erp, "old_db")
     cat.conn.execute("UPDATE core.connection SET is_active = FALSE WHERE connection_id = %s", (old,))
-    assert [(s["system_code"], s["connection_count"], s["table_count"]) for s in list_systems(cat.conn, cat.eve, cat.erp)] == [
+    assert [(s["system_code"], s["connection_count"], s["source_count"]) for s in list_systems(cat.conn, cat.eve, cat.erp)] == [
         ("CRM_API", 1, 0), ("ERP_DB", 1, 1)]
+
+
+def test_a_system_counts_the_tenants_bronze_tables_that_come_from_it(cat):
+    """ERP's Bronze orders is loaded from its Source VBAK on erp_db, so it counts for ERP_DB. Shared's Bronze calendar
+    is loaded from VBAK too but belongs to Shared, and ERP's Silver order is not Bronze: neither counts."""
+    lineage = "INSERT INTO core.ingestion_object_mapping (source_object_id, target_object_id) VALUES (%s, %s)"
+    cat.conn.execute(lineage, (cat.erp_source, cat.erp_bronze))
+    cat.conn.execute(lineage, (cat.erp_source, cat.shared_bronze))
+    cat.conn.execute(lineage, (cat.erp_source, cat.erp_silver))
+    assert [(s["system_code"], s["source_count"], s["bronze_count"]) for s in list_systems(cat.conn, cat.eve, cat.erp)] == [
+        ("ERP_DB", 1, 1)]
 
 
 def test_the_data_lake_tenant_lists_its_lake_without_counting_other_tenants_tables(cat):
     """ERP's, Shared's and Fabrikam's tables sit on gds_us but belong to them, so GDS counts none."""
-    assert [(s["system_code"], s["table_count"]) for s in list_systems(cat.conn, cat.gus, cat.gds)] == [("GDS_US", 0)]
+    assert [(s["system_code"], s["source_count"], s["bronze_count"]) for s in list_systems(cat.conn, cat.gus, cat.gds)] == [
+        ("GDS_US", 0, 0)]

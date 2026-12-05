@@ -926,4 +926,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   pop-up are the first on them; a page moved over draws its own page (`MOVED` in `App.tsx`), the rest keep v2's.
   Projects leaves out the prototype's Owner and Updated columns: a project keeps no owner. Access's Added is when the
   membership was granted and by whom (`list_members` adds `granted_time` and `granted_by_display_name`).
+- **Home** (piece 3): the drafts waiting for review (project and catalog drafts, newest first) beside the tenant lock,
+  then the systems with their Source tables and the Bronze tables loaded from them (`list_systems` now gives
+  `source_count` and `bronze_count`; a Bronze table's system is its source table's). The four tiles are gone. The lock
+  panel says how long the lock has and why, with one row of actions: take it (purpose, 30 min to 4 h), extend or
+  release your own, or end someone else's (each of the last two asks once more); a Viewer only sees it. Its time
+  counts down each minute; it asks the server again every 5 minutes and when you come back to the tab. A data store's
+  Home lists its connections. atlas.css's own drawing of checkboxes is gone, so every checkbox takes the theme.
 
