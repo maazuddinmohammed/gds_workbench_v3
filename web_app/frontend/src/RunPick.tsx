@@ -10,7 +10,6 @@ import { api } from "./api";
 import type { RunSummary, ScopeTable } from "./api";
 import type { Row } from "./Records";
 import { tableKey } from "./Records";
-import { toggled } from "./proto";
 import { num, when } from "./ui";
 
 export type Pick =
@@ -18,6 +17,7 @@ export type Pick =
   | { kind: "tables"; lockPart?: string } // lockPart: the part whose locked rows a Run leaves as saved
   | { kind: "area"; model: Layer } // model: whose built state the list shows, Silver or Gold
   | { kind: "entities"; field: "mappings" | "code_files"; done: string; doneWord: string }; // done: the part per entity
+const toggled = (set: Set<string>, key: string) => { const next = new Set(set); if (next.has(key)) next.delete(key); else next.add(key); return next; };
 
 type Layer = "operational" | "dimensional";
 type Line = { key: string; cells: React.ReactNode[]; off?: string };

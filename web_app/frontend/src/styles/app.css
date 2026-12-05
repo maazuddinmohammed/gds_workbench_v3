@@ -3,8 +3,7 @@
    Spacing: every size, gap and line height is a multiple of 4px.
    Shared lines: the sidebar content sits on one left edge, the open tab and the search share a top edge,
    and the search and the rows share their left and right edges, icon column and text column.
-   Text greys pass 4.5:1 contrast on every surface. Keyboard focus always shows a 2px ring.
-   Until every page takes this markup, v2.css and atlas.css still draw the pages not moved yet. */
+   Text greys pass 4.5:1 contrast on every surface. Keyboard focus always shows a 2px ring. */
 :root { /* Grey, the baseline: every colour the app uses is one of these tokens, and each theme below sets them all */
   color-scheme: light;
   /* surfaces */
@@ -70,11 +69,11 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--frame); color: var(--ink); -webkit-font-smoothing: antialiased; }
-body { font: 14px/20px var(--sans); } /* on body only, so a rem stays 16px for the pages v2.css still draws */
+body { font: 14px/20px var(--sans); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
-.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vh { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* top: a hidden table heading would otherwise make the window itself scroll */
 ul { list-style: none; margin: 0; padding: 0; }
 .ic { width: 16px; height: 16px; flex: none; }
 kbd { font: 500 11px/1 var(--mono); min-width: 20px; height: 20px; padding: 0 4px; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted); background: var(--card); box-shadow: inset 0 0 0 1px var(--ring2); }
