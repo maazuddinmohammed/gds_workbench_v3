@@ -5,13 +5,13 @@
 
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import type { Lock, Project, ProjectDetail, Tenant, User } from "./api";
+import type { Kind, Lock, Project, ProjectDetail, Tenant, User } from "./api";
 import { EntryPage, LockDialog, ProjectHeader, Sidebar, Topbar, UserMenu } from "./Frame";
 import { HomePage } from "./HomePage";
 import { TenantAccessPage } from "./TenantAccessPage";
 import { MetadataPage } from "./MetadataPage";
 import { ChangeSetsPage, OverviewPage, ProjectsPage, RunPage } from "./Pages";
-import { ReviewPage } from "./Review";
+import { DraftDialog, ReviewPage } from "./Review";
 import { ContextPage } from "./ContextPage";
 import { PromptPage, PromptsPage } from "./PromptsPage";
 import { ScopePage } from "./ScopePage";
@@ -28,6 +28,7 @@ export type Ctx = {
   setLock: (lock: Lock | null) => void; // after a lock action, so every page sees it
   canChange: boolean;
   go: (hash: string) => void;
+  openDraft: (changeSetId: number, kind?: Kind) => void; // the pop-up to Apply, Reject or show a draft's details
   refresh: () => void; // read the project again, after an Apply
   showError: (e: unknown) => void;
   tell: (text: string) => void; // a short note on what an action did; it goes after a few seconds
@@ -55,6 +56,8 @@ export function App() {
   const [open, setOpen] = useState<"lock" | "menu" | null>(null);
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [toast, setToast] = useState<{ text: string; stop: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ changeSetId: number; kind: Kind } | null>(null);
+  const [drafts, setDrafts] = useState(0); // the page is read afresh as a pop-up opens and closes, as leaving it for the review page did
   const [page, ...args] = useHash();
 
   function showError(e: unknown) {
@@ -114,6 +117,7 @@ export function App() {
     setLock,
     canChange: tenant.permissions.includes("CHANGE"),
     go: (hash) => (window.location.hash = hash),
+    openDraft: (changeSetId, kind = "project") => { setDraft({ changeSetId, kind }); setDrafts((n) => n + 1); },
     refresh: () => setSaved((n) => n + 1),
     showError,
     tell,
@@ -143,7 +147,7 @@ export function App() {
   );
 
   return (
-    <div className={`app-shell${navCollapsed ? " is-global-nav-collapsed" : ""}`} onClick={() => open === "menu" && setOpen(null)}>
+    <div key={drafts} className={`app-shell${navCollapsed ? " is-global-nav-collapsed" : ""}`} onClick={() => open === "menu" && setOpen(null)}>
       <Topbar ctx={ctx} menuOpen={open === "menu"} onMenu={() => setOpen(open === "menu" ? null : "menu")} />
       <Sidebar ctx={ctx} page={page} collapsed={navCollapsed} onToggle={() => setNavCollapsed(!navCollapsed)} />
       {inProject ? (
@@ -158,6 +162,7 @@ export function App() {
       )}
       {open === "lock" && <LockDialog ctx={ctx} onLock={(next) => { setLock(next); setToast(null); }} onClose={() => setOpen(null)} />}
       {open === "menu" && <UserMenu ctx={ctx} />}
+      {draft && <DraftDialog ctx={ctx} {...draft} onClose={() => { setDraft(null); setDrafts((n) => n + 1); }} />}
       {toast && (
         <div id="atlas-toast">
           <div className={`atlas-toast${toast.stop ? " is-stop" : ""}`} role="status" onClick={() => setToast(null)}>

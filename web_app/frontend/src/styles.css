@@ -56,3 +56,6 @@ thead th { text-transform: capitalize !important; }
 .atlas-addmap-find > label:first-child input { min-height: 2.4rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line-strong);
   border-radius: var(--radius-small); background: rgb(255 255 255 / 90%); font: inherit; font-size: 0.8rem; color: var(--ink); }
 .atlas-addmap-find .checkbox-field { white-space: nowrap; padding-bottom: 0.6rem; }
+/* A draft's pop-up (Dec 4, Maaz): Show details on the left, Reject and Apply on the right. */
+.atlas-draft-dialog > footer > :first-child { margin-right: auto; }
+.atlas-draft-dialog > .atlas-banner { margin: 1rem 0 0; }

@@ -33,7 +33,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
       title,
       documents: { project_input_scope: records },
     })
-      .then((r) => ctx.go(`#/change-set/${r.change_set_id}`))
+      .then((r) => ctx.openDraft(r.change_set_id))
       .catch(ctx.showError);
   }
   const tables = (n: number) => `${n} ${n === 1 ? "table" : "tables"}`;
@@ -67,7 +67,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
           </button>
         </div>
       </header>
-      <DraftBanner draft={draft} />
+      <DraftBanner ctx={ctx} draft={draft} />
       <div className="review-selectionbar" hidden={chosen.length === 0}>
         <span>{chosen.length} selected</span>
         <div className="workflow-command-actions">

@@ -298,7 +298,7 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver, isNew }: P
     if (lineRecords.length) documents[`${m}_attribute_mapping`] = lineRecords;
     if (!Object.keys(documents).length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
     api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title: `${isNew ? "New" : "Edit"} mapping ${x[`${m}_entity_name`]} · ${x.system_code}`, documents })
-      .then((r) => ctx.go(`#/change-set/${r.change_set_id}`)).catch(ctx.showError);
+      .then((r) => ctx.openDraft(r.change_set_id)).catch(ctx.showError);
   }
   return (
     <div className="mapping-workspace">

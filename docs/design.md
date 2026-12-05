@@ -712,7 +712,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   and Add Tables (Source or Bronze, the prototype's Tenant and System pickers, a search on schema, table or system,
   50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
   Source, the data lake for Bronze); the System picker lists the tenant's own systems (`GET
-  /api/tenants/{t}/systems`, from its connections), for both zones. Each makes a draft that opens on the review page; the old list of changes not saved yet
+  /api/tenants/{t}/systems`, from its connections), for both zones. Each makes a draft that opens in the draft pop-up; the old list of changes not saved yet
   (with Undo) is gone. Left out for now: the quick view.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
@@ -803,6 +803,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   in plain words, and every problem with its rule ID (only while it waits for a decision). Apply and Reject each ask
   once more. As Maaz chose on Nov 21, the record by record list is not shown by default: it sits folded under the
   counts, loaded on demand, and a record that causes a problem can be taken out from the problem itself.
+- **A draft opens in a pop-up, not on the review page** (Dec 4, Maaz), because moving to the review page jumped
+  between sections. Every button on a project or the Metadata page that makes a draft (hand edits, bulk actions, Add
+  Tables, the load order, a GDS import) or reviews one (Review draft) opens the draft pop-up: Apply, Reject, or Show
+  details, which opens the review page. No counts in it, and Apply and Reject are not asked again: the pop-up is that
+  second ask. A problem that stops Apply shows in it with its rule ID. The page under it is read afresh as it opens
+  and closes, as leaving it did. The Change Sets page still opens the review page.
 - **Prompts** is the prototype's: tabs by step, the ledger (belongs to, step and kind of Run, latest version,
   default), and a prompt's own page with its version history and the text of each version, read only for now.
   **Notes** is the prototype's Context page under v3's word: the Note groups, then one group's Notes; Add Note makes

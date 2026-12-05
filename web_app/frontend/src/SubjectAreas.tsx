@@ -193,7 +193,7 @@ function saveDraft(ctx: Ctx, documents: Record<string, Row[]>, title: string) {
   const parts = Object.fromEntries(Object.entries(documents).filter(([, r]) => r.length));
   if (!Object.keys(parts).length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
   api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title, documents: parts })
-    .then((r) => ctx.go(`#/change-set/${r.change_set_id}`)).catch(ctx.showError);
+    .then((r) => ctx.openDraft(r.change_set_id)).catch(ctx.showError);
 }
 
 // New area or Edit area: its name (fixed once saved, since it names the area), description and tables in scope.

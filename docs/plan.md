@@ -74,6 +74,8 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
    Then (Dec 2, Maaz) isolated tests with Sonnet and Haiku: two new projects taken step by step from scope to Gold
    SQL, catalog requests, and requests on existing projects; the fixes are in the same pull request (#152). Then
    (Dec 2, Maaz) the process types `SQL` and `Notebook` are seeded, and every process group runs after a copy group.
+15. A draft opens in a pop-up with Apply, Reject and Show details, instead of moving to the review page (Dec 4, Maaz;
+   `docs/design.md`, Web app). Tried locally on Scope, the Overview banner and a GDS import (done).
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 
