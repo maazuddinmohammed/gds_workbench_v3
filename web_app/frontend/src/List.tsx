@@ -8,7 +8,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
-import { num } from "./ui";
+import { num, useMinute } from "./ui";
 
 /* tags: a status in colour; a lock is a quiet outline, as it protects a row from Runs rather than warns */
 export const Tag = ({ cls, children }: { cls: string; children: ReactNode }) => <span className={`st ${cls}`}>{children}</span>;
@@ -37,9 +37,8 @@ export function Sel({ label, value, options, onChange, big }: { label: string; v
 /** When the list was last read, and Check now. `data` is what was read: a new answer starts the clock again. */
 export function Refresher({ data, onClick }: { data: unknown; onClick: () => void }) {
   const [since, setSince] = useState(Date.now());
-  const [, tick] = useState(0);
   useEffect(() => setSince(Date.now()), [data]);
-  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
+  useMinute();
   const min = Math.floor((Date.now() - since) / 60000);
   return (
     <>
@@ -64,8 +63,11 @@ export const DialogHead = ({ eyebrow, title, onClose }: { eyebrow: string; title
 );
 
 /* the table: any list of records, any columns */
-export type Col<R> = { key: string; label: string; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3; show?: (r: R) => ReactNode };
-const cls = (c: Col<never>) => [c.num && "num", c.mono && "mono", c.dim && "dim", c.wrap && "wrap", c.pri && `p${c.pri}`].filter(Boolean).join(" ") || undefined;
+export type Col<R> = {
+  key: string; label: ReactNode; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3; show?: (r: R) => ReactNode;
+  w?: string; cls?: string; // a fixed table's column width; a class of its own
+};
+const cls = (c: Col<never>) => [c.num && "num", c.mono && "mono", c.dim && "dim", c.wrap && "wrap", c.pri && `p${c.pri}`, c.cls].filter(Boolean).join(" ") || undefined;
 const valueOf = (r: object, key: string) => (r as Record<string, unknown>)[key];
 function cell<R extends object>(c: Col<R>, r: R): ReactNode {
   if (c.show) return c.show(r);
@@ -73,8 +75,9 @@ function cell<R extends object>(c: Col<R>, r: R): ReactNode {
   return typeof v === "number" ? num(v) : String(v ?? "");
 }
 
-export function Table<R extends object>({ label, cols, rows, nameKey, small, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort }: {
+export function Table<R extends object>({ label, cols, rows, nameKey, small, fixed, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort }: {
   label: string; cols: Col<R>[]; rows: R[]; nameKey?: string; small?: boolean; x?: boolean;
+  fixed?: boolean; // columns keep their set widths and long text ends in …
   link?: (r: R) => string; // the name goes to the record's page
   id?: (r: R) => string; peek?: string | null; at?: number; onPeek?: (id: string, i: number) => void; // the name opens the quick view
   sort?: string | null; dir?: number; onSort?: (key: string) => void;
@@ -83,7 +86,8 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, x, 
   const peeks = !link && id && onPeek;
   return (
     <div className={`tw${x ? " x" : ""}`}>
-      <table className={`tbl${small ? " sm" : ""}`} aria-label={label}>
+      <table className={`tbl${small ? " sm" : ""}${fixed ? " fixed" : ""}`} aria-label={label}>
+        {fixed && <colgroup>{cols.map((c) => <col key={c.key} style={{ width: c.w }} />)}</colgroup>}
         <thead>
           <tr>
             {cols.map((c) => {
@@ -106,7 +110,7 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, x, 
                   onClick={peeks ? (e) => { if (!(e.target as Element).closest("td button, td a, td input, td select, td label")) onPeek(key, i); } : undefined}>
                 {cols.map((c, j) => (j !== ni ? <td key={c.key} className={cls(c)}>{cell(c, r)}</td> : (
                   <th key={c.key} scope="row" className={cls(c)}>
-                    {link ? <a className="rn" href={link(r)}>{cell(c, r)}</a>
+                    {link ? <a className="rn" href={link(r)} title={fixed ? String(valueOf(r, c.key)) : undefined}>{cell(c, r)}</a>
                       : peeks ? <button className="rn" type="button" data-peek={key} tabIndex={i === at ? 0 : -1} aria-expanded={!!open} aria-controls="qv">{cell(c, r)}</button>
                       : cell(c, r)}
                   </th>

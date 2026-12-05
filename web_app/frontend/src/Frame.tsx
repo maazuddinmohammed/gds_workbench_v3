@@ -6,18 +6,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api, DEMO_USERS, demoUser, IS_LOCAL, setDemoUser } from "./api";
 import type { Lock, Project, Role, RunSummary, Tenant, User } from "./api";
 import { Icon, LOGO } from "./icons";
 import type { IconName } from "./icons";
 import { STEPS } from "./StepPage";
+import { useMinute } from "./ui";
 
 const ROLE_NAME: Record<Role, string> = { viewer: "Viewer", developer: "Developer", tenant_admin: "Tenant Admin" };
 const roleName = (user: User, tenant: Tenant) => (user.is_super_admin ? "Super Admin" : ROLE_NAME[tenant.role]);
 const initials = (name: string) => name.split(" ").map((w) => w[0]).filter((c) => /[A-Za-z]/.test(c)).slice(0, 2).join("");
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // A step's state, from its newest Run.
 export type StepState = "complete" | "waiting" | "running" | "failed" | "stopped" | "none";
@@ -286,7 +286,7 @@ export function Side({ ctx, page, current, projects, runs, drawer }: {
   );
 }
 
-const left = (lock: Lock) => { // the time a lock has left, as "58 min" or "1 h 30 min"
+export const left = (lock: Lock) => { // the time a lock has left, as "58 min" or "1 h 30 min"
   const m = Math.max(0, Math.round((Date.parse(lock.expires_time) - Date.now()) / 60000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 };
@@ -295,8 +295,7 @@ const left = (lock: Lock) => { // the time a lock has left, as "58 min" or "1 h 
 export function PathBar({ ctx, crumbs, runs, home, onMenu }: {
   ctx: Ctx; crumbs: [string, string?][]; runs: RunSummary[]; home: boolean; onMenu: () => void;
 }) {
-  const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []); // the lock's time left
+  useMinute(); // the lock's time left
   const lock = ctx.lock;
   const mine = lock?.locked_by_principal_id === ctx.user.principal_id;
   const says = !lock ? "Lock free" : mine ? `Yours · ${left(lock)}` : `${lock.locked_by_display_name.split(" ")[0]}’s · ${left(lock)}`;
@@ -341,110 +340,6 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   if (page === "run") return [tenant, project, [`Run ${args[0]}`]];
   if (page === "overview") return [tenant, project, ["Overview"]];
   return item ? [tenant, project, [fullOf(key), `#/${key}`], [item]] : [tenant, project, [fullOf(key)]];
-}
-
-/** The tenant lock: who holds it, until when and why, and the actions this person may take. Home shows it too. */
-export function LockFocus({ ctx, onLock }: { ctx: Ctx; onLock: (lock: Lock | null) => void }) {
-  const [confirm, setConfirm] = useState(false);
-  const lock = ctx.lock;
-  const mine = lock?.locked_by_principal_id === ctx.user.principal_id;
-  const canChange = ctx.tenant.permissions.includes("CHANGE");
-  const path = `/api/tenants/${ctx.tenant.tenant_id}/lock`;
-  const done = (next: Lock | null) => { setConfirm(false); onLock(next); };
-
-  function take(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    api<{ lock: Lock }>("POST", path, { minutes: Number(form.get("minutes")), purpose: form.get("purpose") || null })
-      .then((r) => done(r.lock)).catch(ctx.showError);
-  }
-  const release = () => api("DELETE", path).then(() => done(null)).catch(ctx.showError);
-  const override = () => api("POST", `${path}/override`).then(() => done(null)).catch(ctx.showError);
-
-  const confirmBox = (title: string, text: string, label: string, act: () => void) => (
-    <div className="tenant-lock-release-confirmation" role="group">
-      <p><strong>{title}</strong><span> {text}</span></p>
-      <div>
-        <button className="button button-secondary" type="button" onClick={() => setConfirm(false)}>Cancel</button>
-        <button className="button tenant-lock-destructive-button" type="button" onClick={act}>{label}</button>
-      </div>
-    </div>
-  );
-
-  let actions;
-  if (!canChange) {
-    actions = <p>No Tenant Lock action is available. A Viewer can see who holds the lock, not take it.</p>;
-  } else if (!lock || mine) {
-    actions = (
-      <>
-        <form className={`tenant-lock-form ${mine ? "tenant-lock-renew-form" : "tenant-lock-acquire-form"}`} onSubmit={take}>
-          <label className={mine ? "tenant-lock-renew-field" : "tenant-lock-duration-field"}>
-            <span>{mine ? "Extend duration (minutes)" : "Duration (minutes)"}</span>
-            <input name="minutes" type="number" min="1" max="240" step="1" required defaultValue={mine ? 60 : 120} />
-          </label>
-          {!mine && (
-            <label className="tenant-lock-purpose-field">
-              <span>Purpose (optional)</span>
-              <input name="purpose" type="text" maxLength={500} placeholder="What you are working on" />
-            </label>
-          )}
-          <small className={mine ? "tenant-lock-renew-help" : "tenant-lock-acquire-help"}>1–240 minutes{mine ? " from now" : ""}.</small>
-          <button className="button button-primary" type="submit">{mine ? "Extend Tenant Lock" : "Acquire Tenant Lock"}</button>
-        </form>
-        {mine && (
-          <div className="tenant-lock-release-action">
-            {confirm
-              ? confirmBox("Release your Tenant Lock?", "Changes will need the lock to be taken again.", "Confirm release", release)
-              : <button className="button button-secondary" type="button" onClick={() => setConfirm(true)}>Release Tenant Lock</button>}
-          </div>
-        )}
-      </>
-    );
-  } else {
-    const owner = lock.locked_by_display_name;
-    actions = (
-      <div className="tenant-lock-override-action">
-        <div className="tenant-lock-override-warning" role="note">
-          <strong>Override {owner}’s Tenant Lock?</strong>
-          <span>This ends their lock now. It does not hand the lock to you: take it as a separate step.</span>
-        </div>
-        {confirm
-          ? confirmBox(`End ${owner}’s lock now?`, "Their next change will tell them to take the lock first.", "Confirm override", override)
-          : <button className="button tenant-lock-destructive-button" type="button" onClick={() => setConfirm(true)}>Override Tenant Lock</button>}
-      </div>
-    );
-  }
-
-  return (
-        <section className="tenant-lock-focus" aria-labelledby="tenant-lock-heading">
-          <header className="lock-heading">
-            <div>
-              <h1 id="tenant-lock-heading">Tenant Lock</h1>
-              <p>{ctx.tenant.tenant_name}</p>
-            </div>
-            <span className={`lock-status ${lock ? "is-locked" : "is-open"}`}>
-              {!lock ? "Tenant is unlocked" : mine ? "Locked by you" : `Locked by ${lock.locked_by_display_name}`}
-            </span>
-          </header>
-          <div className="lock-details">
-            <div className="lock-owner">
-              <span className="avatar is-large">{lock ? initials(lock.locked_by_display_name) : ctx.tenant.tenant_code.slice(0, 2)}</span>
-              <span>
-                <span className="detail-label">Current owner</span>
-                <strong>{lock ? lock.locked_by_display_name : "No current owner"}</strong>
-                <span>{lock ? "Changes are open to the owner only" : "Available to acquire"}</span>
-              </span>
-            </div>
-            {lock && (
-              <>
-                <span className="lock-detail"><span className="detail-label">Expires</span><strong>{time(lock.expires_time)}</strong></span>
-                <span className="lock-detail"><span className="detail-label">Purpose</span><strong>{lock.purpose || "—"}</strong></span>
-              </>
-            )}
-          </div>
-          <div className="lock-actions">{actions}</div>
-        </section>
-  );
 }
 
 // The start page: your tenants and data stores, one row per code with your role, in two folders. Type anywhere to

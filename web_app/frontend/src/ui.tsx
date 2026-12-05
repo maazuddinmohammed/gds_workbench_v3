@@ -45,6 +45,12 @@ export const latest = (rows: { updated_time?: unknown }[]) => when(newest(rows) 
 export const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 
+/** Draws the component again every minute, for a time that counts down or says how long ago. */
+export function useMinute() {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
+}
+
 export const RefreshButton = ({ onClick }: { onClick: () => void }) => (
   <button className="button button-secondary button-small refresh-button" type="button" aria-label="Refresh" title="Refresh" onClick={onClick}>
     <Icon name="refresh" />
