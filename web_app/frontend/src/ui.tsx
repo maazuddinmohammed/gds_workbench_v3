@@ -1,5 +1,5 @@
-// Small pieces the pages share, in the prototype's markup (its ui.js): a status badge, the banner of a draft that
-// waits for review, the refresh button, why a change is not possible now, and how numbers and times are written.
+// Small pieces the pages share, in the prototype's markup (its ui.js): a status badge, the banners of the drafts that
+// wait for review, the refresh button, why a change is not possible now, and how numbers and times are written.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -57,27 +57,33 @@ export const RefreshButton = ({ onClick }: { onClick: () => void }) => (
   </button>
 );
 
-/** The project's newest draft waiting for review, if any. */
-export function useWaitingDraft(ctx: Ctx) {
-  const [draft, setDraft] = useState<ChangeSetRow | null>(null);
+/** The project's drafts waiting for review, newest first. */
+export function useDrafts(ctx: Ctx) {
+  const [drafts, setDrafts] = useState<ChangeSetRow[]>([]);
   useEffect(() => {
     api<ChangeSetRow[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/change-sets?project_id=${ctx.projectId}&status=draft`)
-      .then((list) => setDraft(list[0] ?? null))
+      .then(setDrafts)
       .catch(ctx.showError);
   }, [ctx.projectId, ctx.project?.project_version]);
-  return draft;
+  return drafts;
 }
 
-export const DraftBanner = ({ ctx, draft }: { ctx: Ctx; draft: ChangeSetRow | null }) =>
-  draft && (
-    <div className="atlas-banner is-draft">
-      <span className="atlas-banner-dot" aria-hidden="true" />
+const MADE_BY: Record<string, string> = { ai_run: "a Run", vscode_push: "VS Code push", web_app_edit: "Web app edit" };
+
+/** A banner for each draft waiting for review: what made it, and Review draft, which opens the draft pop-up. */
+export const Banners = ({ ctx, drafts }: { ctx: Ctx; drafts: ChangeSetRow[] }) => drafts.map((d) => {
+  const run = ctx.runs.find((r) => r.project_change_set_id === d.project_change_set_id);
+  return (
+    <div key={d.project_change_set_id} className="bnr">
+      <i aria-hidden="true" />
       <p>
-        <strong>Change set {draft.project_change_set_id}</strong> “{draft.project_change_set_title}” is waiting for review.
+        <b>Change set {d.project_change_set_id}</b> “{d.project_change_set_title}”{" "}
+        {run ? `from Run ${run.run_id}` : `from ${MADE_BY[d.project_change_set_source] ?? d.project_change_set_source} by ${d.created_by_display_name}`} is waiting for review.
       </p>
-      <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(draft.project_change_set_id)}>Review draft</button>
+      <button className="btn2" type="button" onClick={() => ctx.openDraft(d.project_change_set_id)}>Review draft</button>
     </div>
   );
+});
 
 /** The head of a detail page: a link back to the list, and what this page shows. */
 export const DetailHeader = ({ back, label, title, sub }: { back: string; label: string; title: string; sub?: string }) => (

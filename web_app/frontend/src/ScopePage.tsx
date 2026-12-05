@@ -7,7 +7,7 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import type { CatalogTable, ScopeRecord, ScopeTable, TablePage } from "./api";
 import { addRecords, editRecords, keyOfTable, rowKey } from "./scopeChanges";
-import { brk, DraftBanner, RefreshButton, useWaitingDraft, whyNoChange } from "./ui";
+import { Banners, brk, RefreshButton, useDrafts, whyNoChange } from "./ui";
 
 export function ScopePage({ ctx }: { ctx: Ctx }) {
   const [scope, setScope] = useState<ScopeTable[]>([]);
@@ -15,7 +15,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [seen, setSeen] = useState(0);
-  const draft = useWaitingDraft(ctx);
+  const drafts = useDrafts(ctx);
   const why = whyNoChange(ctx);
 
   useEffect(() => {
@@ -67,7 +67,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
           </button>
         </div>
       </header>
-      <DraftBanner ctx={ctx} draft={draft} />
+      <Banners ctx={ctx} drafts={drafts} />
       <div className="review-selectionbar" hidden={chosen.length === 0}>
         <span>{chosen.length} selected</span>
         <div className="workflow-command-actions">
