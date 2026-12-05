@@ -180,24 +180,27 @@ def _known_zones(cur, zones):
 
 
 def list_systems(conn, principal_id, tenant_id, via_mcp=False):
-    """The systems that hold the tenant's own tables, for Home: each with its type, how many connections and active
-    tables hold the tenant's tables there, how many of the tenant's projects scope one of them, and when one last
-    changed. Anyone who can read the tenant may ask (ACCESS-001)."""
+    """The tenant's systems, for Home and Add Tables: the systems its active connections reach, with or without
+    tables. Each with its type, how many connections reach it, how many active tables of the tenant sit on them, how
+    many of the tenant's projects scope one of those, and when one last changed. Anyone who can read the tenant may
+    ask (ACCESS-001)."""
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """SELECT s.system_code, s.system_name, st.system_type_code,
                       count(DISTINCT c.connection_id) AS connection_count, count(DISTINCT o.object_id) AS table_count,
-                      count(DISTINCT p.project_id) AS project_count, max(o.updated_time) AS updated_time
-                 FROM core.object AS o
-                 JOIN core.connection AS c ON c.connection_id = o.connection_id
+                      count(DISTINCT p.project_id) AS project_count,
+                      greatest(max(c.updated_time), max(o.updated_time)) AS updated_time
+                 FROM core.connection AS c
                  JOIN core.system AS s ON s.system_id = c.system_id
                  JOIN reference.system_type AS st ON st.system_type_id = s.system_type_id
+                 LEFT JOIN core.object AS o
+                   ON o.connection_id = c.connection_id AND o.source_tenant_id = c.tenant_id AND o.is_active
                  LEFT JOIN project.project_input_scope AS ps ON ps.object_id = o.object_id AND ps.is_active
-                 LEFT JOIN project.project AS p ON p.project_id = ps.project_id AND p.is_active AND p.tenant_id = %s
-                WHERE o.source_tenant_id = %s AND o.is_active
+                 LEFT JOIN project.project AS p ON p.project_id = ps.project_id AND p.is_active AND p.tenant_id = c.tenant_id
+                WHERE c.tenant_id = %s AND c.is_active
                 GROUP BY s.system_code, s.system_name, st.system_type_code
                 ORDER BY s.system_code""",
-            (tenant_id, tenant_id),
+            (tenant_id,),
         )
         return cur.fetchall()

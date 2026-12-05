@@ -161,8 +161,16 @@ def test_scope_002_own_tenant_or_global_only():
     assert is_scope_tenant(fabrikam, "private", project_tenant_id=contoso) is False  # never another private tenant's
 
 
-def test_systems_list_where_the_tenants_own_tables_sit(cat):
-    """ERP's Source table sits on its own system; its Bronze, Silver and Gold copies on the lake's. The shared and
-    Fabrikam tables on the lake are not ERP's, so they are not counted."""
+def test_a_tenants_systems_come_from_its_connections_with_or_without_tables(cat):
+    """ERP's systems are those its active connections reach: CRM_API has no tables yet and still shows. The lake's
+    GDS_US is the GDS tenant's connection, so it is not ERP's, and a switched-off connection's system is left out."""
+    cat.connection(cat.erp, "crm_api")
+    old = cat.connection(cat.erp, "old_db")
+    cat.conn.execute("UPDATE core.connection SET is_active = FALSE WHERE connection_id = %s", (old,))
     assert [(s["system_code"], s["connection_count"], s["table_count"]) for s in list_systems(cat.conn, cat.eve, cat.erp)] == [
-        ("ERP_DB", 1, 1), ("GDS_US", 1, 3)]
+        ("CRM_API", 1, 0), ("ERP_DB", 1, 1)]
+
+
+def test_the_data_lake_tenant_lists_its_lake_without_counting_other_tenants_tables(cat):
+    """ERP's, Shared's and Fabrikam's tables sit on gds_us but belong to them, so GDS counts none."""
+    assert [(s["system_code"], s["table_count"]) for s in list_systems(cat.conn, cat.gus, cat.gds)] == [("GDS_US", 0)]
