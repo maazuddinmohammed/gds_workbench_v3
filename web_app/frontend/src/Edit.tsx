@@ -3,7 +3,7 @@
 // nothing is saved until it is applied.
 
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import { Icon } from "./icons";
@@ -25,15 +25,22 @@ export function saveDraft(ctx: Ctx, documents: Record<string, Row[]>, title: str
     .catch(ctx.showError);
 }
 
-/** The selection bar's actions on saved records of a part: lock, unlock, deactivate, activate. Each makes a draft of
- * the picked rows it changes. */
-export function recordActs(ctx: Ctx, part: string, title: string): RowActs<Row> {
-  const act = (verb: string, change: Row) => (rows: Row[]) => makeDraft(ctx, part,
-    rows.filter((r) => Object.entries(change).some(([k, v]) => r[k] !== v)).map((r) => ({ ...r, ...change })), `${verb} ${rows.length} ${title}`);
+const ACTS = {
+  lock: ["Lock selected", "Lock", { is_locked: true }], unlock: ["Unlock selected", "Unlock", { is_locked: false }],
+  off: ["Deactivate selected", "Deactivate", { is_active: false }], on: ["Activate selected", "Activate", { is_active: true }],
+} as const;
+
+/** The selection bar's actions on saved records of a part: lock, unlock, deactivate, activate, or those named. Each
+ * makes a draft of the picked rows it changes, titled by what was picked. `rec` gives a list row's saved record, when the row is more than that. */
+export function recordActs<R = Row>(ctx: Ctx, part: string, title: (n: number) => string, keys: (keyof typeof ACTS)[] = ["lock", "unlock", "off", "on"],
+                                    rec: (r: R) => Row | undefined = (r) => r as Row): RowActs<R> {
   return {
     why: whyNoChange(ctx),
-    acts: [["Lock selected", act("Lock", { is_locked: true })], ["Unlock selected", act("Unlock", { is_locked: false })],
-      ["Deactivate selected", act("Deactivate", { is_active: false })], ["Activate selected", act("Activate", { is_active: true })]],
+    acts: keys.map((k) => {
+      const [label, verb, change] = ACTS[k];
+      return [label, (rows: R[]) => makeDraft(ctx, part, rows.map(rec).filter((r) => r && Object.entries(change).some(([f, v]) => r[f] !== v))
+        .map((r) => ({ ...r, ...change })), `${verb} ${title(rows.length)}`)];
+    }),
   };
 }
 
@@ -51,11 +58,12 @@ const shown = (f: Field, v: unknown) => (f.type === "yn" ? yn(v) : f.type === "s
 const saved = (f: Field, v: string) => (f.type === "yn" ? (v === "Unknown" ? null : v === "Yes") : f.type === "status" ? v === "Active" : v || null);
 const OPTIONS = { yn: ["Unknown", "Yes", "No"], status: ["Active", "Inactive"] };
 
-export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTitle, hint, toRecord = (r) => r, onClose }: {
+export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTitle, hint, toRecord = (r) => r, more, onClose, children }: {
   ctx: Ctx; eyebrow: string; title: string; part: string; record: Row; fields: Field[]; hint?: string;
   draftTitle: (r: Row) => string; // the draft's title, from the record it saves
   toRecord?: (r: Row) => Row; // turns what the form shows into the saved shape, where they differ
-  onClose: () => void;
+  more?: (values: Record<string, string>) => Record<string, Row[]>; // records of other parts that `children` change
+  onClose: () => void; children?: ReactNode; // more of the form, under the fields
 }) {
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -65,9 +73,10 @@ export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTit
     const missing = fields.find((f) => f.required && !values[f.name]);
     if (missing) return setError(`${missing.label} is needed.`);
     const changed = fields.filter((f) => values[f.name] !== shown(f, record[f.name]));
-    if (!changed.length) return setError("Nothing was changed, so there is no draft to make.");
     const r = toRecord({ ...record, ...Object.fromEntries(changed.map((f) => [f.name, saved(f, values[f.name])])) });
-    makeDraft(ctx, part, [r], draftTitle(r));
+    const docs = Object.fromEntries(Object.entries({ [part]: changed.length ? [r] : [], ...more?.(values) }).filter(([, rs]) => rs.length));
+    if (!Object.keys(docs).length) return setError("Nothing was changed, so there is no draft to make.");
+    saveDraft(ctx, docs, draftTitle(r));
   }
   const why = whyNoChange(ctx);
   return (
@@ -101,6 +110,7 @@ export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTit
             );
           })}
         </div>
+        {children}
         {error && <p className="err"><Icon name="alert" />{error}</p>}
         <div className="dlgf">
           <p className="dlfn">Saving makes a draft change set. Nothing is saved until it is applied.</p>

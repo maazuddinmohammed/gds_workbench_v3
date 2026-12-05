@@ -968,4 +968,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   one kind of Run has a Run menu (`Menu` in `List.tsx`, also the GDS Export button). A Run's overview names the prompt
   it used (`get_run` now joins it), linked to its page. Piece 8 was the plan's four Understand steps and the Runs
   panel; the panel goes first, so those steps are piece 9.
+- **Profiling, Enrichment, Relationships and Subject areas** (piece 9): the four Understand steps on the list page,
+  their records' pages in the prototype's look (Back, what it is, the name with its buttons and tags, then sections),
+  and their hand edits on the edit pop-up, which can now carry more of the form (a subject area's tables) and save
+  records of more than one part. A measured table links to its profiles; Enrichment and a table's columns can be
+  locked or unlocked; relationships can also be switched off and on; areas can be all four. Unlike the prototype, a
+  table can be in more than one area (design/workflows/subject-areas.md), so the area pop-up adds a table without
+  moving it, and an area's definition is required, as the database has it. A table's page lists every column of the
+  catalog once any is enriched, so one not enriched yet can still be edited by hand.
 

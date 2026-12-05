@@ -1,126 +1,93 @@
-// The Profiling page and a table's column profiles, as the prototype draws them: each scope table with how many
-// columns were measured and its row count, then one table's profiles column by column and its sample values.
+// The Profiling page, as the prototype draws it: each scope table with how many of its columns were measured, its row
+// count and when; a measured table opens its own page, with its profiles column by column and its sample values.
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ScopeTable } from "./api";
+import { Back, Empty, Head, ListPage, Nil, pl, say, Sec, Table, Tag } from "./List";
+import type { Col, Sheet } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
-import { Commandbar, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, brk, latest, num } from "./ui";
+import { newest, num, when } from "./ui";
 
 type Column = { attribute_name: string; attribute_ordinal_position: number; attribute_data_type: string };
-const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${Math.round(Number(v) * 100) / 100}%`);
-const n = (v: unknown) => (v === null || v === undefined ? "—" : num(Number(v)));
+type Profiled = ScopeTable & { profiles: Row[]; n: number; row_count: unknown; profiled: string };
+const count = (v: unknown) => (v == null ? <Nil /> : num(Number(v)));
+const pct = (v: unknown) => (v == null ? <Nil /> : `${Math.round(Number(v) * 100) / 100}%`);
 
-export function ProfilingView(props: ViewProps) {
-  const { ctx, detail, version, bar } = props;
+export function ProfilingView({ ctx, detail, version, bar }: ViewProps) {
   const scope = useScope(ctx, version);
   const profiles = useRecords(ctx, "attribute_profile", version);
-  const [filters, setFilters] = useState(false);
-  const [f, setF] = useState({ source: "", system: "", schema: "", name: "" });
-  if (detail) {
-    const t = scope.find((s) => tableKey(s) === detail);
-    return t ? <ColumnProfiles {...props} table={t} profiles={profiles.filter((p) => tableKey(p) === detail)} /> : null;
-  }
-  const of = (t: ScopeTable) => profiles.filter((p) => tableKey(p) === tableKey(t));
-  const list = scope.filter((t) => (!f.source || t.source_tenant_code === f.source) && (!f.system || t.source_system_code === f.system)
-    && t.object_schema.toLowerCase().includes(f.schema.toLowerCase()) && t.object_name.toLowerCase().includes(f.name.toLowerCase()));
-  const opts = (values: string[]) => [["", "All"], ...[...new Set(values)].sort().map((v): [string, string] => [v, v])] as [string, string][];
+  const rows: Profiled[] = scope.map((t) => {
+    const mine = profiles.filter((p) => tableKey(p) === tableKey(t));
+    return { ...t, profiles: mine, n: mine.length, row_count: mine[0]?.row_count, profiled: newest(mine) };
+  });
+  const t = detail ? rows.find((r) => tableKey(r) === detail) : undefined;
+  const sheet: Sheet<Profiled> = {
+    title: "Profiling", one: "table", many: "tables", rows, id: tableKey, nameKey: "object_name", none: "No tables in scope yet.",
+    find: (t) => `${tableKey(t)} ${t.source_system_code}`,
+    link: (t) => (t.n ? `#/step/profiling/${tableKey(t)}` : undefined),
+    cols: [
+      { key: "source_tenant_code", label: "Tenant", pri: 3 },
+      { key: "source_system_code", label: "System" },
+      { key: "object_schema", label: "Schema", mono: true, pri: 2 },
+      { key: "object_name", label: "Table", mono: true },
+      { key: "n", label: "Profiles", show: (t) => (t.n ? pl(t.n, "column") : <span className="dim">Not profiled</span>) },
+      { key: "row_count", label: "Rows", num: true, show: (t) => count(t.row_count) },
+      { key: "profiled", label: "Last profiled", dim: true, pri: 2, show: (t) => when(t.profiled || null) || <Nil /> },
+    ],
+    filters: [
+      { key: "source_system_code", label: "System", all: "All systems", options: [...new Set(scope.map((t) => t.source_system_code))].sort().map((s) => [s, s]) },
+      { key: "zone_code", label: "Zone", all: "All zones", options: [["source", "Source"], ["bronze", "Bronze"]] },
+    ],
+  };
   return (
-    <div className="profiling-page workflow-command-center">
-      <Commandbar title="Profiling" context={<strong className="workflow-view-label">Results</strong>}>
-        <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
-        {bar.activity}{bar.refresh}{bar.run}
-      </Commandbar>
-      {bar.drafts}
-      <section className="workflow-surface">
-        <div className="workflow-filter-panel" hidden={!filters}>
-          <form className="workflow-filterbar profiling-filterbar" onSubmit={(e) => e.preventDefault()}>
-            <FilterSelect label="Tenant" value={f.source} options={opts(scope.map((t) => t.source_tenant_code))} onChange={(source) => setF({ ...f, source })} />
-            <FilterSelect label="System" value={f.system} options={opts(scope.map((t) => t.source_system_code))} onChange={(system) => setF({ ...f, system })} />
-            <FilterInput label="Schema" value={f.schema} onChange={(schema) => setF({ ...f, schema })} />
-            <FilterInput label="Table name" value={f.name} onChange={(name) => setF({ ...f, name })} />
-            <FilterClear onClear={() => setF({ source: "", system: "", schema: "", name: "" })} />
-          </form>
-        </div>
-        <Ledger cols={8} label="Profiling results" empty="No tables in scope yet."
-                head={<><th>Tenant</th><th>System</th><th>Schema</th><th>Table</th><th>Profiles</th><th>Rows</th><th>Last profiled</th><th>Actions</th></>}>
-          {list.map((t) => {
-            const mine = of(t);
-            return (
-              <tr key={tableKey(t)}>
-                <td><strong>{t.source_tenant_code}</strong></td>
-                <td><strong>{t.source_system_code}</strong></td>
-                <td>{t.object_schema}</td>
-                <td><strong>{brk(t.object_name)}</strong></td>
-                <td>{mine.length ? `${mine.length} columns` : "Not profiled"}</td>
-                <td>{mine.length ? n(mine[0].row_count) : "—"}</td>
-                <td>{latest(mine)}</td>
-                <td>{mine.length > 0 && <a className="text-action" href={`#/step/profiling/${tableKey(t)}`}>Show details</a>}</td>
-              </tr>
-            );
-          })}
-        </Ledger>
-      </section>
-    </div>
+    <>
+      <div hidden={!!t}>
+        <ListPage title="Profiling" refresh={bar.refresh} actions={<>{bar.activity}{bar.run}</>} banner={bar.drafts} tabs={{ all: sheet }} />
+      </div>
+      {t && <ColumnProfiles ctx={ctx} table={t} />}
+    </>
   );
 }
 
-function ColumnProfiles({ ctx, table: t, profiles }: ViewProps & { table: ScopeTable; profiles: Row[] }) {
+// One table's page: its profiles in the catalog's column order, then the sample values kept, as the project allows.
+function ColumnProfiles({ ctx, table: t }: { ctx: Ctx; table: Profiled }) {
   const [catalog, setCatalog] = useState<Column[]>([]);
-  const enriched = useRecords(ctx, "attribute_enrichment", 0).filter((c) => tableKey(c) === tableKey(t));
+  const inferred = new Map(useRecords(ctx, "attribute_enrichment", 0).filter((c) => tableKey(c) === tableKey(t))
+    .map((c) => [String(c.attribute_name), c.attribute_inferred_data_type]));
   useEffect(() => {
     api<Column[]>("GET", `/api/projects/${ctx.projectId}/columns?object_schema=${encodeURIComponent(t.object_schema)}&object_name=${encodeURIComponent(t.object_name)}`)
       .then(setCatalog).catch(ctx.showError);
   }, [ctx.projectId, tableKey(t)]);
-  const profile = new Map(profiles.map((p) => [String(p.attribute_name), p]));
-  const inferred = new Map(enriched.map((c) => [String(c.attribute_name), c.attribute_inferred_data_type]));
-  const shown = catalog.filter((c) => profile.has(c.attribute_name));
-  const num_ = (v: unknown) => <td className="profile-evidence-number">{v as React.ReactNode}</td>;
+  const profile = new Map(t.profiles.map((p) => [String(p.attribute_name), p]));
+  const rows: Row[] = catalog.filter((c) => profile.has(c.attribute_name)).map((c) => ({ ...profile.get(c.attribute_name), ...c, inferred: inferred.get(c.attribute_name) }));
+  const samples = rows.filter((r) => (r.sample_values as unknown[] | null)?.length);
+  const n = (key: string, label: string): Col<Row> => ({ key, label, num: true, show: (r) => count(r[key]) });
   return (
-    <article className="workflow-detail-page profiling-detail-page">
-      <header className="workflow-detail-header">
-        <div className="workspace-record-heading"><a className="text-action" href="#/step/profiling">← Back to Profiling</a><h1>{t.object_name}</h1></div>
-        <Badge kind="neutral">{t.column_count} column profiles</Badge>
-      </header>
-      <section className="detail-section">
-        <header><h2>Column profiles</h2><span>{shown.length} of {t.column_count} shown</span></header>
-        <Ledger cols={13} scroll="profile-evidence-table-scroll table-scroll ledger-grid" cls="profile-evidence-table"
-                head={<>
-                  <th>Column</th><th className="profile-evidence-number">Position</th><th>Data type</th><th>Inferred data type</th>
-                  {["Total rows", "Non-null rows", "Null rows", "Distinct values", "Populated (%)", "Distinct (%)", "Minimum length", "Maximum length", "Average length"]
-                    .map((h) => <th key={h} className="profile-evidence-number">{h}</th>)}
-                </>}>
-          {shown.map((c) => {
-            const p = profile.get(c.attribute_name)!;
-            return (
-              <tr key={c.attribute_name}>
-                <th className="profile-evidence-name">{brk(c.attribute_name)}</th>
-                {num_(c.attribute_ordinal_position)}
-                <td className="profile-evidence-wrap">{c.attribute_data_type}</td>
-                <td className="profile-evidence-wrap">{String(inferred.get(c.attribute_name) ?? "—")}</td>
-                {num_(n(p.row_count))}{num_(n(p.non_null_count))}{num_(n(p.null_count))}{num_(n(p.distinct_count))}
-                {num_(pct(p.percent_populated))}{num_(pct(p.percent_distinct))}
-                {num_(n(p.min_data_length))}{num_(n(p.max_data_length))}{num_(n(p.avg_data_length))}
-              </tr>
-            );
-          })}
-        </Ledger>
-      </section>
-      <section className="detail-section">
-        <header><h2>Sample values</h2><span>stored, as the project allows</span></header>
-        <Ledger cols={2} scroll="table-scroll ledger-grid" empty="No sample values stored."
-                head={<><th>Column</th><th>Sample values</th></>}>
-          {shown.filter((c) => (profile.get(c.attribute_name)!.sample_values as unknown[] | null)?.length).map((c) => (
-            <tr key={c.attribute_name}>
-              <td><strong>{brk(c.attribute_name)}</strong></td>
-              <td>{(profile.get(c.attribute_name)!.sample_values as unknown[]).map(String).join(" | ")}</td>
-            </tr>
-          ))}
-        </Ledger>
-      </section>
-    </article>
+    <div className="doc full">
+      <Back to="#/step/profiling" label="Profiling" />
+      <Head eyebrow={`${t.source_system_code} · ${say(t.zone_code)} · ${t.object_schema}`} title={t.object_name} tags={<Tag cls="off">{pl(t.n, "column profile")}</Tag>} />
+      <Sec title="Column profiles" n={`${rows.length} of ${t.column_count} shown`} />
+      <Table label={`Column profiles of ${t.object_name}`} x rows={rows} nameKey="attribute_name" cols={[
+        { key: "attribute_name", label: "Column", mono: true },
+        { key: "attribute_ordinal_position", label: "Position", num: true, dim: true },
+        { key: "attribute_data_type", label: "Data type", mono: true },
+        { key: "inferred", label: "Inferred data type", mono: true, show: (r) => (r.inferred ? String(r.inferred) : <Nil />) },
+        n("row_count", "Total rows"), n("non_null_count", "Non-null rows"), n("null_count", "Null rows"), n("distinct_count", "Distinct values"),
+        { key: "percent_populated", label: "Populated (%)", num: true, show: (r) => pct(r.percent_populated) },
+        { key: "percent_distinct", label: "Distinct (%)", num: true, show: (r) => pct(r.percent_distinct) },
+        n("min_data_length", "Minimum length"), n("max_data_length", "Maximum length"), n("avg_data_length", "Average length"),
+      ]} />
+      <Sec title="Sample values" n="stored, as the project allows" />
+      {samples.length ? (
+        <Table label="Sample values" rows={samples} cols={[
+          { key: "attribute_name", label: "Column", mono: true },
+          { key: "sample_values", label: "Sample values", wrap: true, show: (r) => (r.sample_values as unknown[]).map((v, i) => <Fragment key={i}><code className="sv">{String(v)}</code> </Fragment>) },
+        ]} />
+      ) : <Empty text="No sample values stored." />}
+    </div>
   );
 }

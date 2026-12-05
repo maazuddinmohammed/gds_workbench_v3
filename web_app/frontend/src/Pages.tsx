@@ -1,6 +1,6 @@
 // The smaller pages: the project's overview, the tenant's projects, one Run.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Project, RunSummary } from "./api";
@@ -8,7 +8,7 @@ import { fullOf, PATH, stateOf, workflowsOf } from "./Frame";
 import type { StepState } from "./Frame";
 import { RunDetail } from "./RunPanel";
 import { Icon } from "./icons";
-import { Clip, Dialog, DialogHead, ListPage, LockTag, Nil, Refresher, Table, Tag } from "./List";
+import { Back, Clip, Dialog, DialogHead, ListPage, LockTag, Nil, pl, Refresher, Table, Tag } from "./List";
 import type { Col, Sheet } from "./List";
 import { Banners, num, useDrafts, when, whyNoChange } from "./ui";
 
@@ -25,7 +25,6 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
   if (!p) return null;
   const n = p.row_counts;
   const cfg = p.project_config ?? {};
-  const pl = (k: number, one: string, many = `${one}s`) => `${num(k)} ${k === 1 ? one : many}`;
   const cov: Record<string, string> = {
     scope: pl(n.project_input_scope, "table"), context: pl(n.context_record, "record"),
     "step/profiling": pl(n.attribute_profile, "column measured", "columns measured"),
@@ -143,7 +142,7 @@ export function RunPage({ ctx, runId }: { ctx: Ctx; runId: number }) {
   const step = PATH.flatMap((p) => p.steps).find((k) => workflowsOf(k).includes(wf));
   return (
     <div className="doc rpage">
-      <a className="backl" href={step ? `#/${step}` : "#/overview"}><Icon name="left" /><span>Back to {step ? fullOf(step) : "Overview"}</span></a>
+      <Back to={step ? `#/${step}` : "#/overview"} label={step ? fullOf(step) : "Overview"} />
       <RunDetail ctx={ctx} runId={runId} page />
     </div>
   );

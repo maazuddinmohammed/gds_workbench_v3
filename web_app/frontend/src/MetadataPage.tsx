@@ -11,7 +11,7 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import { ExportMenu, ImportMenu } from "./Gds";
 import { Icon } from "./icons";
-import { Clip, ListPage, Nil, Props, Refresher, Table } from "./List";
+import { Back, Clip, ListPage, Nil, Props, Refresher, Table } from "./List";
 import type { Col, Sheet } from "./List";
 import type { Row } from "./Records";
 import { num } from "./ui";
@@ -93,7 +93,7 @@ function TablePage({ ctx, r }: { ctx: Ctx; r: Row }) {
   const cols = useColumns(ctx, r);
   return (
     <div className="doc full">
-      <a className="backl" href="#/metadata"><Icon name="left" /><span>Back to Catalog</span></a>
+      <Back to="#/metadata" label="Catalog" />
       <p className="qvp top">{String(r.zone_code)} / {String(r.object_schema)}</p>
       <h1>{String(r.object_name)}</h1>
       <Props pairs={tableProps(r)} />

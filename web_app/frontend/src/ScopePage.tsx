@@ -8,7 +8,7 @@ import { api } from "./api";
 import type { CatalogTable, ScopeTable, TablePage } from "./api";
 import { makeDraft } from "./Edit";
 import { Icon } from "./icons";
-import { ActTag, Dialog, DialogHead, ListPage, LockTag, Props, Refresher, Tag, ZoneTag } from "./List";
+import { ActTag, Dialog, DialogHead, ListPage, LockTag, LockWord, Props, QvText, Refresher, Tag, ZoneTag } from "./List";
 import type { Sheet } from "./List";
 import { addRecords, editRecords, keyOfTable, rowKey } from "./scopeChanges";
 import { Banners, num, useDrafts, whyNoChange } from "./ui";
@@ -38,7 +38,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
       { key: "object_schema", label: "Schema", mono: true, pri: 2 },
       { key: "object_name", label: "Table", mono: true, show: (t) => <>{t.object_name}{!t.table_is_active && <> <Tag cls="off">Off in the catalog</Tag></>}</> },
       { key: "zone_code", label: "Zone", pri: 2, show: (t) => <ZoneTag zone={t.zone_code} /> },
-      { key: "is_locked", label: "Lock", show: (t) => (t.is_locked ? <LockTag /> : <span className="dim">Open</span>) },
+      { key: "is_locked", label: "Lock", show: (t) => <LockWord on={t.is_locked} /> },
     ],
     filters: [
       { key: "source_system_code", label: "System", all: "All systems", options: systems },
@@ -53,7 +53,7 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
       name: (t) => t.object_name, mono: true, sub: (t) => <><ActTag on={t.is_active} />{t.is_locked && <LockTag />}</>,
       body: (t) => (
         <div className="qvb">
-          <p className="qvd">{t.object_description || <span className="nil">No definition yet.</span>}</p>
+          <QvText text={t.object_description} />
           <Props pairs={[["Connection", t.connection_code, true], ["Columns", num(t.column_count)], ["Batch column", t.batch_attribute_name, true]]} />
         </div>
       ),
