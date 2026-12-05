@@ -135,12 +135,14 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
   const [zone, setZone] = useState<"source" | "bronze">("source");
   const [search, setSearch] = useState("");
   const [system, setSystem] = useState("");
-  const [systems, setSystems] = useState<{ system_code: string; system_type_code: string }[]>([]);
+  const [systems, setSystems] = useState<{ system_code: string }[]>([]);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<TablePage | null>(null);
   const [picks, setPicks] = useState<Map<number, CatalogTable>>(new Map());
   const inScope = new Set(scope.filter((t) => t.is_active).map(rowKey));
 
+  // The tenant's own systems, from its connections. Both zones pick from them: a Bronze copy sits on the data lake
+  // but is found by the system it was ingested from.
   useEffect(() => { api<typeof systems>("GET", `/api/tenants/${ctx.tenant.tenant_id}/systems`).then(setSystems).catch(ctx.showError); }, []);
   useEffect(() => setPage(1), [zone]);
   useEffect(() => setPage(1), [search, system]);
@@ -148,8 +150,6 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
     const query = new URLSearchParams({ zones: zone, page: String(page), search, ...(system ? { system_code: system } : {}) });
     api<TablePage>("GET", `/api/tenants/${ctx.tenant.tenant_id}/tables?${query}`).then(setResult).catch(ctx.showError);
   }, [zone, search, system, page]);
-  // A Bronze copy sits on the data lake but comes from one of the tenant's own systems, so both zones pick from those.
-  const ownSystems = systems.filter((s) => s.system_type_code !== "DATA_LAKE").map((s) => s.system_code);
   const lake = ctx.tenant.data_lake_connection?.tenant_code;
 
   const pick = (t: CatalogTable) =>
@@ -191,7 +191,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
             <span>System</span>
             <select value={system} onChange={(e) => setSystem(e.target.value)}>
               <option value="">All systems</option>
-              {ownSystems.map((s) => <option key={s} value={s}>{s}</option>)}
+              {systems.map((s) => <option key={s.system_code} value={s.system_code}>{s.system_code}</option>)}
             </select>
           </label>
           <label className="atlas-pick-field atlas-pick-search">

@@ -712,7 +712,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   and Add Tables (Source or Bronze, the prototype's Tenant and System pickers, a search on schema, table or system,
   50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
   Source, the data lake for Bronze); the System picker lists the tenant's own systems (`GET
-  /api/tenants/{t}/systems`, the data lake left out), for both zones. Each makes a draft that opens on the review page; the old list of changes not saved yet
+  /api/tenants/{t}/systems`, from its connections), for both zones. Each makes a draft that opens on the review page; the old list of changes not saved yet
   (with Undo) is gone. Left out for now: the quick view.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
@@ -766,8 +766,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   named in the record by `agent_provider_code` and `agent_model_name` (both null: the app's defaults), its reasoning
   effort (only the efforts the model allows) and the maximum turns.
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
-  version), the tenant lock with its actions, and the systems that hold the tenant's tables (`catalog.list_systems`,
+  version), the tenant lock with its actions, and the tenant's systems (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
+- **A tenant's systems come from its connections** (Dec 4, Maaz): the systems its active connections reach, with or
+  without tables, never the systems its tables sit on. Home and the Add Tables System picker list them. The data
+  lake's connection belongs to the data lake tenant, so an ordinary tenant does not list it; tables count only the
+  tenant's own, so the data lake tenant does not count other tenants' copies.
 - **Context** (Nov 29): the app uses the prototype's word for what was called Notes: context, context group, context
   type (`docs/terminology.md`; the tables were always `context_record` and `context_group`). The page is the
   prototype's: the context groups (Create group), then one group's context (Add context, Edit, Edit group, the bulk
