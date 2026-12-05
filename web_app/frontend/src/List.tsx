@@ -9,7 +9,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import type { IconName } from "./icons";
-import { num, useMinute } from "./ui";
+import { num, sqlLines, useMinute } from "./ui";
 
 /* tags: a status in colour; a lock is a quiet outline, as it protects a row from Runs rather than warns */
 export const Tag = ({ cls, children }: { cls: string; children: ReactNode }) => <span className={`st ${cls}`}>{children}</span>;
@@ -52,6 +52,17 @@ export const Sec = ({ title, n }: { title: string; n?: ReactNode }) => <div clas
 export const Empty = ({ text }: { text: string }) => <div className="empty"><b>{text}</b></div>;
 /** A definition, as the quick view and a record's page open. */
 export const QvText = ({ text }: { text: unknown }) => <p className="qvd">{text ? String(text) : <span className="nil">No definition yet.</span>}</p>;
+/** SQL with line numbers, its keywords, strings, comments and :placeholders marked. */
+const SQ: Record<string, string> = { keyword: "sq-k", string: "sq-s", placeholder: "sq-p", comment: "sq-c" };
+export const SqlBlock = ({ sql, label }: { sql: string; label?: string }) => (
+  <pre className="sql" aria-label={label}>
+    <code>
+      {sqlLines(sql.trimEnd()).map((line, i) => (
+        <span key={i} className="ln"><i>{i + 1}</i>{line.length ? line.map(([kind, text], j) => (SQ[kind] ? <span key={j} className={SQ[kind]}>{text}</span> : text)) : " "}</span>
+      ))}
+    </code>
+  </pre>
+);
 
 export function Sel({ label, value, options, onChange, big }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void; big?: boolean }) {
   return (

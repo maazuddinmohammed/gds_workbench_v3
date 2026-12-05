@@ -129,7 +129,7 @@ const SQL_TOKENS = new RegExp([
 ].join("|"), "gi");
 const SQL_KINDS = ["comment", "string", "placeholder", "number", "keyword"];
 
-function sqlLines(sql: string) {
+export function sqlLines(sql: string) {
   const lines: [string, string][][] = [[]];
   const add = (kind: string, text: string) => text.split("\n").forEach((part, i) => {
     if (i > 0) lines.push([]);

@@ -44,7 +44,7 @@ the Silver and Gold models: areas with their last build, entities, links, an ent
    view, tags and pop-ups, with Projects, Access and the draft pop-up (done); 3 Home (done); 4 Review and the change set
    page (done); 5 Catalog with import and export (done); 6 the project's Overview and Settings (done); 7 Scope and
    Context (done); 8 the Runs panel (done); 9 Profiling, Enrichment, Relationships and Subject areas (done); 10 the
-   Silver and Gold models (done); 11 Silver and Gold mapping; 12 code and validation; 13 Prompts; 14 the cleanup (`v2.css`, `atlas.css`, `proto.tsx`, old classes). Then Maaz picks one theme after a demo.
+   Silver and Gold models (done); 11 Silver and Gold mapping (done); 12 code and validation; 13 Prompts; 14 the cleanup (`v2.css`, `atlas.css`, `proto.tsx`, old classes). Then Maaz picks one theme after a demo.
 1. Review the decisions marked "for Maaz to check" in `design.md`, and the GRDM results in the thread summary.
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
    lower `subject_area_target_column_count` for GRDM (Luna's 11 areas averaged about 270 columns, close to v2's 13

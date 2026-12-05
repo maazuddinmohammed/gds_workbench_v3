@@ -184,6 +184,9 @@ key has a line.
 
 - `core/mapping.py` (its context is prepared there), with the starter prompts
   `database/seed/prompts/operational_mapping.md` and `dimensional_mapping.md`.
+- The web app (Dec 5, the prototype's pages): a list per layer with a tab per source system; a mapping's page; its
+  edit page, where the person changes the tables, the entity part and the lines (a line left empty is switched off)
+  and saves a draft; and Add mapping, which picks an entity and system with no mapping yet and opens that page.
 
 ## Decided when we build it
 
