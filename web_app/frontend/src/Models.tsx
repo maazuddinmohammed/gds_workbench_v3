@@ -76,7 +76,7 @@ export function modelView(m: M) {
           const loop = r.loop.length ? ` These link to each other in a loop, so they load last, by name: ${r.loop.join(", ")}.` : "";
           if (!r.change_set_id) return ctx.tell(`The load order is already up to date.${loop}`);
           ctx.tell(`Load order worked out from the links: parents first, and entities with the same number load at the same time. Review the draft to apply it.${loop}`);
-          ctx.go(`#/change-set/${r.change_set_id}`);
+          ctx.openDraft(r.change_set_id);
         })
         .catch(ctx.showError);
     }

@@ -2,6 +2,7 @@
 // on, how many records it adds, changes or switches off in each list, and every problem with its rule ID. Then Apply
 // or Reject, each asked once more. The record by record changes sit folded under the counts, where a record that
 // causes a problem can be taken out. The backend works everything out again on Apply and saves all of it or nothing.
+// A draft made or picked on a project or the Metadata page opens in a pop-up first (DraftDialog).
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
@@ -20,6 +21,48 @@ export const sourceName = (source: string) => SOURCE[source] ?? source;
 export const Banner = ({ kind, children }: { kind: string; children: React.ReactNode }) => (
   <div className={`atlas-banner is-${kind}`}><span className="atlas-banner-dot" aria-hidden="true" /><p>{children}</p></div>
 );
+
+/** The pop-up a draft opens in on a project or the Metadata page (Dec 4, Maaz), so the page stays where it is: Apply
+ * or Reject it here, or Show details opens its review page. No counts here; the pop-up itself is the second ask. */
+export function DraftDialog({ ctx, changeSetId, kind, onClose }: { ctx: Ctx; changeSetId: number; kind: Kind; onClose: () => void }) {
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const path = `/api/change-sets/${kind}/${changeSetId}`;
+  const noChange = whyNoChange(ctx);
+
+  function decide(action: "apply" | "reject") {
+    api<{ problems: Problem[] }>("POST", `${path}/${action}`)
+      .then((answer) => {
+        if (answer.problems.length) return setProblems(answer.problems);
+        onClose();
+        ctx.tell(`Change set ${changeSetId} is ${action === "apply" ? "applied" : "rejected"}.`);
+        ctx.refresh();
+      })
+      .catch(ctx.showError);
+  }
+  const details = () => { onClose(); ctx.go(kind === "project" ? `#/change-set/${changeSetId}` : `#/change-set/metadata/${changeSetId}`); };
+
+  return (
+    <div className="dialog-scrim" role="presentation" onClick={onClose}>
+      <section className="atlas-dialog atlas-draft-dialog" role="dialog" aria-modal="true" aria-label={`Change set ${changeSetId}`} onClick={(e) => e.stopPropagation()}>
+        <header>
+          <div><small>Draft · waiting for review</small><h2>Change set {changeSetId}</h2></div>
+          <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
+        </header>
+        {problems.length ? (
+          <Banner kind="stop">
+            <strong>Not applied.</strong> {problems[0].rule_id}: {problems[0].message}
+            {problems.length > 1 && ` And ${problems.length - 1} more; Show details lists them.`}
+          </Banner>
+        ) : <p>Apply saves it to the {kind === "project" ? "project" : "catalog"} in one go, or nothing. Reject closes it without saving. Show details opens its review page.</p>}
+        <footer>
+          <button className="button button-secondary" type="button" onClick={details}>Show details</button>
+          <button className="button tenant-lock-destructive-button" type="button" disabled={!!noChange} title={noChange} onClick={() => decide("reject")}>Reject</button>
+          <button className="button button-primary" type="button" disabled={!!noChange || problems.length > 0} title={noChange} onClick={() => decide("apply")}>Apply</button>
+        </footer>
+      </section>
+    </div>
+  );
+}
 
 export function ReviewPage({ ctx, changeSetId, kind }: { ctx: Ctx; changeSetId: number; kind: Kind }) {
   const [cs, setCs] = useState<ChangeSet | null>(null);

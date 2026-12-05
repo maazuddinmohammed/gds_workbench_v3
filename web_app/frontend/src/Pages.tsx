@@ -35,7 +35,7 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
     const kind: BadgeKind = s === "complete" ? "success" : s === "failed" || s === "stopped" ? "danger" : s === "none" ? "neutral" : "warning";
     if (s === "waiting")
       return [state(kind, STATE_WORD[s], `Change set ${run!.project_change_set_id}`),
-        <a href={`#/change-set/${run!.project_change_set_id}`} className="text-action">Review change set {run!.project_change_set_id}</a>];
+        <button className="text-action" type="button" onClick={() => ctx.openDraft(run!.project_change_set_id!)}>Review change set {run!.project_change_set_id}</button>];
     return [state(kind, STATE_WORD[s], at), <a href={`#/${key}`} className="text-action">Open {label}</a>];
   }
   const ready = (count: number, key: string, label: string) =>
@@ -64,7 +64,7 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
         <div className="workflow-command-context"><span>Step coverage</span></div>
         <div className="workflow-command-actions"><RefreshButton onClick={ctx.refresh} /></div>
       </header>
-      <DraftBanner draft={draft} />
+      <DraftBanner ctx={ctx} draft={draft} />
       <header className="project-overview-header" aria-label="Project summary">
         <dl className="project-overview-schemas">
           <div><dt>Silver schemas</dt><dd><ul role="list">{schemas(cfg.operational_schemas)}</ul></dd></div>

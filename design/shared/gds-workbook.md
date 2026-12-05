@@ -50,7 +50,8 @@ flowchart TD
   (dev at first). `GET /api/tenants/{id}/gds-workbook` lists the sheets; `POST .../gds-workbook/export` sends the file.
 - **Import on the page:** the Import menu (Developer and above) has one item, GDS workbook (.xlsx), which opens a
   panel: choose or drop the file, see the check (each sheet OK or not OK, problems folded per sheet and grouped by
-  rule; the skipped sheets listed), then Move to draft, which needs the tenant lock and opens the draft's review.
+  rule; the skipped sheets listed), then Move to draft, which needs the tenant lock and opens the draft pop-up (Apply,
+  Reject or Show details).
   `POST .../gds-workbook/check` and `POST .../gds-workbook/draft?file_name=` take the file as the request's body.
 - **Code:** `core/workbook.py` writes and reads .xlsx; `core/gds.py` holds the sheets, the export, the import check
   and the draft; the page's part is `web_app/frontend/src/Gds.tsx`.

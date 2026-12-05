@@ -59,14 +59,14 @@ export function useWaitingDraft(ctx: Ctx) {
   return draft;
 }
 
-export const DraftBanner = ({ draft }: { draft: ChangeSetRow | null }) =>
+export const DraftBanner = ({ ctx, draft }: { ctx: Ctx; draft: ChangeSetRow | null }) =>
   draft && (
     <div className="atlas-banner is-draft">
       <span className="atlas-banner-dot" aria-hidden="true" />
       <p>
         <strong>Change set {draft.project_change_set_id}</strong> “{draft.project_change_set_title}” is waiting for review.
       </p>
-      <a href={`#/change-set/${draft.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
+      <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(draft.project_change_set_id)}>Review draft</button>
     </div>
   );
 

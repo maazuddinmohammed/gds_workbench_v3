@@ -160,7 +160,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
       <div key={r.run_id} className="atlas-banner is-draft">
         <span className="atlas-banner-dot" aria-hidden="true" />
         <p><strong>Change set {r.project_change_set_id}</strong> from Run {r.run_id} ({r.project_workflow}) is waiting for review.</p>
-        <a href={`#/change-set/${r.project_change_set_id}`} className="button button-secondary button-small">Review draft</a>
+        <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(r.project_change_set_id!)}>Review draft</button>
       </div>
     )),
   };

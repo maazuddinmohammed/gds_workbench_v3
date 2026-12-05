@@ -119,7 +119,7 @@ export function RunDialog({ ctx, workflow, label, about, pick, layer, preset, no
                 <strong>Change set {waitingDraft}</strong> is a draft waiting for review. A draft applies only on the version it was built
                 on (CHANGE-SET-002): if one is applied first, the other goes stale and its Run must be done again.
               </p>
-              <a href={`#/change-set/${waitingDraft}`} className="button button-secondary button-small">Review it first</a>
+              <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(waitingDraft)}>Review it first</button>
             </div>
           )}
           <RunPick ctx={ctx} pick={pick} layer={layer} preset={preset} onRequest={(r, words) => { setRequest(r); setPicked(words); }} />
@@ -191,7 +191,9 @@ export function RunDetail({ ctx, runId, onEnded }: { ctx: Ctx; runId: number; on
           <strong>Change set {draft}</strong> is {run.project_change_set_status === "draft" ? "a draft waiting for review" : run.project_change_set_status}.
           {run.run_status === "stopped" && ` The Run stopped early: ${run.failure_message}`}
         </p>
-        <a href={`#/change-set/${draft}`} className="button button-secondary button-small">{run.project_change_set_status === "draft" ? "Review draft" : "Open"}</a>
+        {run.project_change_set_status === "draft"
+          ? <button className="button button-secondary button-small" type="button" onClick={() => ctx.openDraft(draft)}>Review draft</button>
+          : <a href={`#/change-set/${draft}`} className="button button-secondary button-small">Open</a>}
       </div>
     ) : <p className="atlas-quiet">The AI proposed no change, so no draft was made.</p>;
 

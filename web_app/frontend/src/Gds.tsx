@@ -147,7 +147,7 @@ function CheckView({ ctx, file, found, onAgain }: { ctx: Ctx; file: File; found:
   const toggle = (sheet: string) => setOpen((o) => new Set(o.has(sheet) ? [...o].filter((s) => s !== sheet) : [...o, sheet]));
   const toDraft = () =>
     api<{ change_set_id: number }>("POST", `/api/tenants/${ctx.tenant.tenant_id}/gds-workbook/draft?file_name=${encodeURIComponent(file.name)}`, file)
-      .then((r) => { ctx.tell(`${file.name} is a metadata draft. Review it and Apply, like any other change set.`); ctx.go(`#/change-set/metadata/${r.change_set_id}`); })
+      .then((r) => ctx.openDraft(r.change_set_id, "metadata"))
       .catch(ctx.showError);
   return (
     <>

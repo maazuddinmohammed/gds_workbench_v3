@@ -151,6 +151,7 @@ If a new term comes up, add it here.
 | Standard check | A check a separate framework runs on every entity: natural key unique per system, required attributes not null, links that hold a real parent key. The AI never writes these. |
 | Change set | A group of changes that are reviewed together and saved together. Two kinds: **metadata** (catalog) and **project**. |
 | Draft | A change set that is not saved yet. Runs, pushes and hand edits all make drafts. |
+| Draft pop-up | The small window a draft opens in on a project or the Metadata page: Apply, Reject, or Show details (its review page). |
 | Section | One part of a change set: the JSON list of records for one table (for example `operational_object_mapping`). |
 | Apply | Saving a whole draft to Postgres in one go, or nothing if something fails. A person applies, or tells the AI in chat to apply after reviewing the draft. |
 | Reject | Closing a change set without saving it: a draft, or one that is still receiving. |

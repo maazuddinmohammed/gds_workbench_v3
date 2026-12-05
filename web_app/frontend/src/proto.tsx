@@ -1,7 +1,7 @@
 // The Atlas prototype's building blocks (its ui.js and overlays.js), in React: the command bar, tabs, the filter
 // panel, the selection bar, a ledger table, the quick view panel, facts, and the hand edit dialog. Every hand edit and
 // bulk action makes a draft change set from saved records (the shape GET /records gives), so nothing is saved until
-// it is applied on the review page.
+// it is applied in the draft's pop-up or on the review page.
 
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -24,16 +24,16 @@ export const LockBadge = ({ locked }: { locked: unknown }) => <Badge kind={locke
 export const yn = (v: unknown) => (v === null || v === undefined ? "Unknown" : v ? "Yes" : "No");
 export const quiet = (text: string) => <span className="field-help">{text}</span>;
 
-/** Save records of one part as a draft and open it on the review page. */
+/** Save records of one part as a draft and open it in the draft's pop-up. */
 export function makeDraft(ctx: Ctx, part: string, records: Row[], title: string) {
   if (!records.length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
   saveDraft(ctx, { [part]: records }, title);
 }
 
-/** A draft with records of several parts, which then opens on its review page. */
+/** A draft with records of several parts, which then opens in the draft's pop-up. */
 export function saveDraft(ctx: Ctx, documents: Record<string, Row[]>, title: string) {
   api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title, documents })
-    .then((r) => ctx.go(`#/change-set/${r.change_set_id}`))
+    .then((r) => ctx.openDraft(r.change_set_id))
     .catch(ctx.showError);
 }
 
