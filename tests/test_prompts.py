@@ -48,6 +48,19 @@ def test_saving_adds_the_next_version_and_keeps_the_one_before(demo, copied):
     assert prompts.save_version(demo.conn, demo.ben, demo.contoso, copied, "Be brief.", v1["instruction_prompt"]) == 2
     versions = prompts.get_prompt(demo.conn, demo.ben, demo.contoso, copied)["versions"]
     assert [(v["prompt_version_number"], v["system_prompt"]) for v in versions] == [(2, "Be brief."), (1, v1["system_prompt"])]
+    demo.conn.execute("""UPDATE application.prompt_version SET created_time = created_time - interval '1 day'
+                          WHERE prompt_id = %s AND prompt_version_number = 1""", (copied,))  # saved a day before
+    listed = next(p for p in prompts.list_prompts(demo.conn, demo.ben, demo.contoso) if p["prompt_id"] == copied)
+    assert (listed["latest_version"], listed["updated_time"]) == (2, versions[0]["created_time"])
+
+
+def test_a_prompt_says_who_saved_each_version_and_which_notes_its_step_reads(demo, copied):
+    copy = prompts.get_prompt(demo.conn, demo.ben, demo.contoso, copied)
+    starter = prompts.get_prompt(demo.conn, demo.ben, demo.contoso, global_default(demo))
+    ben = demo.conn.execute("SELECT principal_display_name FROM security.principal WHERE principal_id = %s", (demo.ben,)).fetchone()[0]
+    assert copy["versions"][0]["created_by_name"] == ben
+    assert starter["versions"][-1]["created_by_name"] is None  # the install's starter version
+    assert copy["note_types"] == ("source_information", "enrichment_requirement")
 
 
 def test_prompt_001_an_unknown_placeholder_is_refused_and_nothing_is_saved(demo, copied):
@@ -77,13 +90,19 @@ def test_a_super_admin_moves_the_global_default_and_the_old_one_stops_being_it(d
 
 
 def test_only_a_tenant_admin_sets_the_default_and_runs_then_use_it_until_it_is_taken_back(demo, copied):
+    def used():  # which of the two the list says Contoso's Runs use
+        rows = prompts.list_prompts(demo.conn, demo.ben, demo.contoso)
+        return {p["prompt_id"]: p["is_used"] for p in rows if p["prompt_id"] in (copied, global_default(demo))}
+
     refused("ACCESS-002", lambda: prompts.set_default(demo.conn, demo.ben, demo.contoso, copied, True))
     prompts.set_default(demo.conn, demo.cara, demo.contoso, copied, True)
     tenant_v1 = prompts.get_prompt(demo.conn, demo.ben, demo.contoso, copied)["versions"][0]["prompt_version_id"]
     with demo.conn.cursor(row_factory=dict_row) as cur:
         assert prompts.default_version(cur, demo.contoso, STEP, MODE)["prompt_version_id"] == tenant_v1
+        assert used() == {copied: True, global_default(demo): False}
         prompts.set_default(demo.conn, demo.cara, demo.contoso, copied, False)
         assert prompts.default_version(cur, demo.contoso, STEP, MODE)["prompt_version_id"] != tenant_v1
+        assert used() == {copied: False, global_default(demo): True}
 
 
 def test_a_new_default_replaces_the_tenants_old_one(demo, copied):

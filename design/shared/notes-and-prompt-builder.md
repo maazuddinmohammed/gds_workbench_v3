@@ -77,6 +77,9 @@ the Run involves that system. Notes of the `agent` type never go into a Run.
   instruction puts each input in a tag of its name, `<table>` then `{{ table }}` then `</table>`. The builder only
   fills in the placeholders and adds the person's extra instructions in `<extra_instructions>`, so what a person
   reads on the Prompts page is what the AI gets.
+- The web app (Dec 5, the prototype's pages): the Prompts list with a tab per step, and a prompt's page with which
+  prompt the tenant's Runs use, the Note types the step reads (from the builder's table), its text by version and the
+  version history.
 - House standards (trim text, how a lookup is joined, the batch filter) are Notes. Naming and audit columns are project settings (`project_config`). A new project
   starts with a set of starter Notes, and the user can change them.
 

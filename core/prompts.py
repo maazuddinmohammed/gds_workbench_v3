@@ -109,12 +109,16 @@ def build(prompt, inputs, extra_instructions=None):
 
 
 def list_prompts(conn, principal_id, tenant_id, via_mcp=False):
-    """The prompts a tenant's Runs can use: the global ones and the tenant's own, each with its latest version."""
+    """The prompts a tenant's Runs can use: the global ones and the tenant's own, each with its latest version, when
+    it was saved, and whether the tenant's Runs use it: the tenant's default, else the global one (`default_version`)."""
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """SELECT p.prompt_id, p.prompt_name, p.project_workflow, p.workflow_execution_mode, p.is_default,
-                      p.tenant_id IS NULL AS is_global, max(v.prompt_version_number) AS latest_version
+                      p.tenant_id IS NULL AS is_global, max(v.prompt_version_number) AS latest_version,
+                      max(v.created_time) AS updated_time,
+                      p.is_default AND row_number() OVER (PARTITION BY p.project_workflow, p.workflow_execution_mode,
+                                                          p.is_default ORDER BY p.tenant_id IS NULL) = 1 AS is_used
                  FROM application.prompt AS p LEFT JOIN application.prompt_version AS v USING (prompt_id)
                 WHERE p.is_active AND (p.tenant_id IS NULL OR p.tenant_id = %s)
                 GROUP BY p.prompt_id ORDER BY p.project_workflow, p.prompt_name""",
@@ -124,7 +128,7 @@ def list_prompts(conn, principal_id, tenant_id, via_mcp=False):
 
 
 def get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=False):
-    """One prompt with every version's texts, newest first."""
+    """One prompt with every version's texts and who saved it, newest first, and the Note types its step reads."""
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""SELECT prompt_id, prompt_name, project_workflow, workflow_execution_mode, is_default,
@@ -134,10 +138,14 @@ def get_prompt(conn, principal_id, tenant_id, prompt_id, via_mcp=False):
         prompt = cur.fetchone()
         if prompt is None:
             raise NotFound("ACCESS-001", "Prompt not found.")
-        cur.execute("""SELECT prompt_version_id, prompt_version_number, system_prompt, instruction_prompt, created_time
-                         FROM application.prompt_version WHERE prompt_id = %s ORDER BY prompt_version_number DESC""",
+        cur.execute("""SELECT v.prompt_version_id, v.prompt_version_number, v.system_prompt, v.instruction_prompt,
+                              v.created_time, s.principal_display_name AS created_by_name
+                         FROM application.prompt_version AS v
+                         LEFT JOIN security.principal AS s ON s.principal_id = v.created_by_principal_id
+                        WHERE v.prompt_id = %s ORDER BY v.prompt_version_number DESC""",
                     (prompt_id,))
         prompt["versions"] = cur.fetchall()
+    prompt["note_types"] = NOTE_TYPES[prompt["project_workflow"]]
     return prompt
 
 

@@ -9,6 +9,7 @@ import { api } from "./api";
 import type { Model, Run, RunSummary } from "./api";
 import { Icon } from "./icons";
 import { Dialog, DialogHead, Props, Tag } from "./List";
+import { promptHref } from "./PromptsPage";
 import type { Row } from "./Records";
 import { RunPick } from "./RunPick";
 import type { Pick } from "./RunPick";
@@ -202,7 +203,7 @@ export function RunDetail({ ctx, runId, page, onEnded }: { ctx: Ctx; runId: numb
           <>
             <Props pairs={[["Model", run.agent_model_display_name ?? "No AI"], ["Reasoning effort", run.reasoning_effort_code],
               ["Kind of Run", run.workflow_execution_mode === "tool_assisted" ? "Tool based" : run.agent_model_display_name ? "One shot" : "No AI"],
-              ...(run.prompt_id ? [["Prompt", <a className="ul" href={`#/prompt/${run.prompt_id}`}>{run.prompt_name}</a>] as [string, ReactNode]] : []),
+              ...(run.prompt_id ? [["Prompt", <a className="ul" href={promptHref({ prompt_id: run.prompt_id, prompt_name: run.prompt_name! })}>{run.prompt_name}</a>] as [string, ReactNode]] : []),
               ...(run.subject_area_name ? [["Subject area", run.subject_area_name] as [string, string]] : []),
               ["Extra instructions", run.extra_instructions || "None"]]} />
             <Outcome ctx={ctx} run={run} />
