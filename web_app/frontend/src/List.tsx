@@ -66,6 +66,7 @@ export const DialogHead = ({ eyebrow, title, onClose }: { eyebrow: string; title
 export type Col<R> = {
   key: string; label: ReactNode; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3; show?: (r: R) => ReactNode;
   w?: string; cls?: string; // a fixed table's column width; a class of its own
+  head?: ReactNode; // a control beside the heading
 };
 const cls = (c: Col<never>) => [c.num && "num", c.mono && "mono", c.dim && "dim", c.wrap && "wrap", c.pri && `p${c.pri}`, c.cls].filter(Boolean).join(" ") || undefined;
 const valueOf = (r: object, key: string) => (r as Record<string, unknown>)[key];
@@ -95,6 +96,7 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, fix
               return (
                 <th key={c.key} scope="col" className={cls(c)} aria-sort={on ? (dir > 0 ? "ascending" : "descending") : undefined}>
                   {onSort ? <button type="button" data-sort={c.key} onClick={() => onSort(c.key)}>{c.label}<Icon name={on ? (dir > 0 ? "up" : "down") : "updown"} className="si" /></button> : c.label}
+                  {c.head}
                 </th>
               );
             })}
@@ -143,19 +145,22 @@ const PER_PAGE = 25;
 const START = { q: "", f: {} as Record<string, string>, sort: null as string | null, dir: 1, page: 0, peek: null as string | null, at: 0 };
 const narrow = () => matchMedia("(max-width: 760px)").matches; // on phones the quick view covers the screen, so focus goes into it
 
-export function ListPage({ title, refresh, actions, banner, tabs, open }: {
+export function ListPage({ title, refresh, actions, banner, groups, tabs, open, f = {} }: {
   title: string; refresh?: ReactNode; actions?: ReactNode; banner?: ReactNode; tabs: Record<string, Sheet>;
+  groups?: { tabs: Record<string, string>; on: string; pick: (g: string) => void }; // Catalog: groups of sheets, the sheets a row under them
   open?: string; // the row whose quick view starts open, as a link from another page asks
+  f?: Record<string, string>; // filters a link from another page starts with
 }) {
   const keys = Object.keys(tabs);
-  const [tab, setTab] = useState(keys[0]);
-  const [s, setS] = useState({ ...START, peek: open ?? null });
+  const [picked, setTab] = useState(keys[0]);
+  const tab = tabs[picked] ? picked : keys[0]; // a new group starts on its first sheet
+  const [s, setS] = useState({ ...START, peek: open ?? null, f });
   const [wide, setWide] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const focusTo = useRef<string | null>(null); // a row's name, or the quick view's Close, to focus once drawn
   const put = (o: Partial<typeof START>) => setS((now) => ({ ...now, ...o }));
 
-  const t = tabs[tab] ?? tabs[keys[0]];
+  const t = tabs[tab];
   const words = s.q.trim().toLowerCase();
   const all = t.rows.filter((r) => (!words || t.find(r).toLowerCase().includes(words))
     && (t.filters ?? []).every((x) => !s.f[x.key] || (x.test ? x.test(r, s.f[x.key]) : String(valueOf(r, x.key)) === s.f[x.key])));
@@ -172,10 +177,10 @@ export function ListPage({ title, refresh, actions, banner, tabs, open }: {
     root.current?.querySelector<HTMLElement>(focusTo.current)?.focus();
     focusTo.current = null;
   });
-  useEffect(() => { // Escape closes the quick view, unless a pop-up is open over it
+  useEffect(() => { // Escape closes the quick view, unless a pop-up is open over it or a page is open in its place
     if (!peeked) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (e.key !== "Escape" || document.querySelector("dialog[open]") || !root.current?.checkVisibility()) return;
       e.preventDefault();
       focusTo.current = `.rn[data-peek="${CSS.escape(s.peek!)}"]`;
       put({ peek: null });
@@ -199,17 +204,18 @@ export function ListPage({ title, refresh, actions, banner, tabs, open }: {
     put({ at: i, peek: s.peek === null ? null : id });
     focusTo.current = `.rn[data-peek="${CSS.escape(id)}"]`;
   }
-  function tabKeys(e: React.KeyboardEvent) { // tabs: left and right arrows move between them
+  const pickGroup = (g: string) => { groups!.pick(g); setTab(""); setS(START); };
+  const arrows = (list: string[], on: string, go: (k: string) => void, id: string) => (e: React.KeyboardEvent) => { // tabs: left and right arrows move between them
     const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
     if (!d) return;
     e.preventDefault();
-    const k = keys[(keys.indexOf(tab) + d + keys.length) % keys.length];
-    pick(k);
-    focusTo.current = `#tab-${k}`;
-  }
+    const k = list[(list.indexOf(on) + d + list.length) % list.length];
+    go(k);
+    focusTo.current = `#${CSS.escape(`${id}-${k}`)}`; // a sheet's name may hold spaces
+  };
   const many = t.many;
   const from = s.page * PER_PAGE + 1;
-  const one = keys.length === 1;
+  const one = !groups && keys.length === 1;
   const w = wide ? "Reduce" : "Expand";
   const q = t.quick;
 
@@ -218,8 +224,15 @@ export function ListPage({ title, refresh, actions, banner, tabs, open }: {
       <div className="doc full">
         <div className="phd"><h1>{title}</h1><div className="pha">{refresh}{actions}</div></div>
         {banner}
+        {groups && (
+          <div className="utabs" role="tablist" aria-label={title} onKeyDown={arrows(Object.keys(groups.tabs), groups.on, pickGroup, "sec")}>
+            {Object.entries(groups.tabs).map(([k, name]) => (
+              <button key={k} type="button" role="tab" id={`sec-${k}`} aria-selected={k === groups.on} aria-controls="tp" tabIndex={k === groups.on ? 0 : -1} onClick={() => pickGroup(k)}>{name}</button>
+            ))}
+          </div>
+        )}
         {!one && (
-          <div className="utabs" role="tablist" aria-label={title} onKeyDown={tabKeys}>
+          <div className={groups ? "stabs" : "utabs"} role="tablist" aria-label={groups ? `${groups.tabs[groups.on]} sheets` : title} onKeyDown={arrows(keys, tab, pick, "tab")}>
             {keys.map((k) => (
               <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={k === tab} aria-controls="tp" tabIndex={k === tab ? 0 : -1} onClick={() => pick(k)}>
                 {tabs[k].title}<small>{tabs[k].rows.length}</small>

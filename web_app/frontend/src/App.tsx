@@ -35,7 +35,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "projects", "access", "change-sets", "change-set"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
+const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
@@ -138,6 +138,7 @@ export function App() {
   const pages = (
     <>
       {page === "home" && <HomePage ctx={ctx} projects={projects} />}
+      {page === "metadata" && <MetadataPage ctx={ctx} args={args} />}
       {page === "access" && <TenantAccessPage ctx={ctx} projects={projects} />}
       {page === "projects" && <ProjectsPage ctx={ctx} projects={projects} creating={args[0] === "new"} onOpen={setProjectId} />}
       {page === "change-sets" && <ChangeSetsPage ctx={ctx} open={args[0]} />}
@@ -165,7 +166,7 @@ export function App() {
       <main className="panel fpanel">
         <PathBar ctx={ctx} crumbs={crumbsOf(ctx, page, args)} runs={runs} home={page === "home"} onMenu={() => setDrawer(!drawer)} />
         <div key={drafts} className={MOVED.includes(page) ? undefined : inProject ? "project-workspace" : "workspace"}>
-          {page === "metadata" ? <MetadataPage ctx={ctx} /> : pages}
+          {pages}
         </div>
       </main>
       {draft && <DraftDialog ctx={ctx} {...draft} onClose={() => { setDraft(null); setDrafts((n) => n + 1); }} />}

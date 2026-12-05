@@ -76,7 +76,7 @@ export function HomePage({ ctx, projects }: { ctx: Ctx; projects: Project[] }) {
         <LockPanel ctx={ctx} />
       </div>
       {systems.length
-        ? <div className="tbox"><Table label="Systems" cols={SYSTEM_COLS} rows={systems} link={() => "#/metadata"} /></div>
+        ? <div className="tbox"><Table label="Systems" cols={SYSTEM_COLS} rows={systems} link={(s) => `#/metadata/system/${encodeURIComponent(s.system_code)}`} /></div>
         : <div className="empty"><b>No connections for this tenant yet.</b></div>}
     </div>
   );

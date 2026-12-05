@@ -19,7 +19,7 @@ thead th { text-transform: capitalize !important; }
 /* v2.css's rules kept off the prototype's parts (List.tsx) until v2.css goes: its bare table rules and its eyebrow. */
 .tbl { table-layout: auto; min-width: 0; }
 .tbl :is(th, td) { border: 0; background: none; letter-spacing: normal; text-transform: none; font-size: inherit; }
-.dlh .eyebrow { letter-spacing: normal; text-transform: none; line-height: 18px; }
+.dlh .eyebrow { letter-spacing: normal; text-transform: none; line-height: 20px; }
 /* Settings, audit columns (Nov 29, Maaz): Column and Data type wide enough for their values, Definition takes the rest. */
 .atlas-audit-table td input:not([type="checkbox"]) { width: 100%; }
 .atlas-audit-table td:nth-child(2) input { min-width: 11rem; }

@@ -330,6 +330,7 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   const detail = (s?: string) => (s ? decodeURIComponent(s).split("|")[0] : "");
   if (page === "change-set") return [tenant, ["Review", "#/change-sets"], [`Change set ${args.at(-1)}`]];
   if (page === "prompt") return [tenant, ["Prompts", "#/prompts"], [`Prompt ${args[0]}`]];
+  if (page === "metadata" && args[0] === "table") return [tenant, ["Catalog", "#/metadata"], [decodeURIComponent(args[1]).split("/").at(-1)!]];
   if (!ctx.inProject) {
     const title: Record<string, string> = { home: "Home", "change-sets": "Review", metadata: "Catalog", projects: "Projects", prompts: "Prompts", access: "Access" };
     return [tenant, [title[page] ?? page]];
