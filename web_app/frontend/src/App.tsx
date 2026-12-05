@@ -8,6 +8,7 @@ import { api, ApiError } from "./api";
 import type { Kind, Lock, Project, ProjectDetail, RunSummary, Tenant, User } from "./api";
 import { crumbsOf, PathBar, setTheme, Side, StartPage } from "./Frame";
 import { HomePage } from "./HomePage";
+import { Empty } from "./List";
 import { TenantAccessPage } from "./TenantAccessPage";
 import { MetadataPage } from "./MetadataPage";
 import { OverviewPage, ProjectsPage, RunPage } from "./Pages";
@@ -36,9 +37,6 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
-const MOVED = ["home", "metadata", "projects", "access", "change-sets", "change-set", "prompts", "prompt", "overview", "settings", "scope", "context", "run",
-  "step/profiling", "step/enrichment", "step/relationships", "step/subject-areas", "step/op-model", "step/dim-model", "step/op-mapping", "step/dim-mapping",
-  "step/op-code", "step/dim-code", "step/op-validation", "step/dim-validation"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
@@ -149,7 +147,7 @@ export function App() {
       {page === "change-set" && <ReviewPage ctx={ctx} changeSetId={Number(args.at(-1))} kind={args.length > 1 ? "metadata" : "project"} />}
       {page === "prompts" && <PromptsPage ctx={ctx} />}
       {page === "prompt" && <PromptPage key={args[0]} ctx={ctx} promptId={Number(args[0])} />}
-      {inProject && projectId === null && <p className="muted">This tenant has no projects.</p>}
+      {inProject && projectId === null && <div className="doc"><Empty text="This tenant has no projects." /></div>}
       {inProject && projectId !== null && (
         <>
           {page === "overview" && <OverviewPage ctx={ctx} />}
@@ -169,9 +167,7 @@ export function App() {
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <main className="panel fpanel">
         <PathBar ctx={ctx} crumbs={crumbsOf(ctx, page, args)} runs={runs} home={page === "home"} onMenu={() => setDrawer(!drawer)} />
-        <div key={drafts} className={MOVED.includes(current) ? undefined : inProject ? "project-workspace" : "workspace"}>
-          {pages}
-        </div>
+        <div key={drafts}>{pages}</div>
       </main>
       {draft && <DraftDialog ctx={ctx} {...draft} onClose={() => { setDraft(null); setDrafts((n) => n + 1); }} />}
       <div className="toasts" aria-live="polite">

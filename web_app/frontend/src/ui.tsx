@@ -1,17 +1,10 @@
-// Small pieces the pages share, in the prototype's markup (its ui.js): a status badge, the banners of the drafts that
-// wait for review, the refresh button, why a change is not possible now, and how numbers and times are written.
+// Small pieces the pages share: the banners of the drafts that wait for review, why a change is not possible now, how
+// numbers and times are written, the words for a list of records, and SQL's parts for SqlBlock.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ChangeSetRow } from "./api";
-import { Icon } from "./icons";
-
-export type BadgeKind = "success" | "warning" | "danger" | "neutral" | "stale";
-
-export const Badge = ({ kind, children }: { kind: BadgeKind; children: React.ReactNode }) => (
-  <span className={`status-badge is-${kind}`}>{children}</span>
-);
 
 /** Why this person cannot change the project now, or "" when they can (the backend checks it again). */
 export function whyNoChange(ctx: Ctx) {
@@ -27,16 +20,6 @@ export const num = (n: number) => n.toLocaleString("en-US");
 /** A Silver or Gold step's key, as the sidebar's path names them (Dec 5, Maaz: each layer has its own steps). */
 export const stepOf = (m: "operational" | "dimensional", part: string) => `${m === "operational" ? "op" : "dim"}-${part}`;
 
-/** A long name in a table may go onto two lines, split at the underscore or dot nearest its middle, never inside a
- * word; a short name stays on one line (Nov 29, Maaz). */
-export function brk(name: unknown) {
-  const s = String(name);
-  const cuts = [...s.matchAll(/[_.]/g)].map((m) => m.index + 1);
-  if (s.length <= 24 || !cuts.length) return s;
-  const at = cuts.reduce((a, b) => (Math.abs(b - s.length / 2) < Math.abs(a - s.length / 2) ? b : a));
-  return <>{s.slice(0, at)}<wbr />{s.slice(at)}</>;
-}
-
 /** The newest last change among records read with their times (ISO text, so they sort), or "". */
 export const newest = (rows: { updated_time?: unknown }[]) => rows.map((r) => String(r.updated_time ?? "")).sort().at(-1) ?? "";
 /** The same, written as a time, or "—". */
@@ -50,12 +33,6 @@ export function useMinute() {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
 }
-
-export const RefreshButton = ({ onClick }: { onClick: () => void }) => (
-  <button className="button button-secondary button-small refresh-button" type="button" aria-label="Refresh" title="Refresh" onClick={onClick}>
-    <Icon name="refresh" />
-  </button>
-);
 
 /** The project's drafts waiting for review, newest first. */
 export function useDrafts(ctx: Ctx) {
@@ -84,17 +61,6 @@ export const Banners = ({ ctx, drafts }: { ctx: Ctx; drafts: ChangeSetRow[] }) =
     </div>
   );
 });
-
-/** The head of a detail page: a link back to the list, and what this page shows. */
-export const DetailHeader = ({ back, label, title, sub }: { back: string; label: string; title: string; sub?: string }) => (
-  <header className="workflow-detail-header">
-    <div className="workspace-record-heading">
-      <a className="text-action" href={back}>← Back to {label}</a>
-      <h1>{title}</h1>
-      {sub && <p>{sub}</p>}
-    </div>
-  </header>
-);
 
 // Plain words for a list of records (a part), so a count reads without knowing the table names (the prototype's).
 const PART_WORDS: Record<string, string> = {

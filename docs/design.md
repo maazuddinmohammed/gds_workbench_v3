@@ -1005,4 +1005,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   the tenant's Runs use (the same order as `default_version`), and a prompt says who saved each version and which Note
   types its step reads, so the page holds no copy of those rules. A Super Admin still edits a global prompt and makes
   it the global default, which the prototype leaves out.
+- **The cleanup** (piece 14): every page draws the prototype's markup, so `v2.css`, `atlas.css`, `styles.css` and
+  `proto.tsx` are gone, with the unused helpers in `ui.tsx` and the list of pages already moved in `App.tsx`. Headings
+  the old stylesheets still sized now take the prototype's sizes. A hidden table heading no longer makes the window
+  itself scroll on Settings (the prototype has the same slip; `.vh` sits at the top now).
 
