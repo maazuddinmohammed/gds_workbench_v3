@@ -337,7 +337,7 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   }
   const project: [string, string] = [ctx.project?.project_name ?? "Project", "#/overview"];
   const key = page === "step" ? `step/${args[0]}` : page;
-  const table = ["profiling", "enrichment"].includes(args[0]); // a table's page says the table's name, without its schema
+  const table = ["profiling", "enrichment", "op-model", "dim-model"].includes(args[0]); // a table or entity page says its name, without its schema
   const item = page === "step" ? (table ? detail(args[1]).split(".").at(-1)! : detail(args[1])) : page === "context" ? detail(args[0]) : "";
   if (page === "run") return [tenant, project, [`Run ${args[0]}`]];
   if (page === "overview") return [tenant, project, ["Overview"]];

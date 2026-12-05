@@ -63,10 +63,10 @@ export function Sel({ label, value, options, onChange, big }: { label: string; v
   );
 }
 
-/** A menu on a page header: Export's formats, or a step's Runs. A click outside or Escape closes it. */
+/** A menu on a page header: Export's formats, a step's Runs, or More. A click outside or Escape closes it. */
 export function Menu({ label, icon, main, off, items }: {
-  label: string; icon: IconName; main?: boolean; off?: string;
-  items: [string, () => void, string?][]; // what it says, what it does, and a word on it
+  label: string; icon?: IconName; main?: boolean; off?: string;
+  items: [string, () => void, string?, string?][]; // what it says, what it does, a word on it, and why it is off
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -82,11 +82,13 @@ export function Menu({ label, icon, main, off, items }: {
   return (
     <div ref={root} className="mnw">
       <button className={main ? "btn" : "btn2"} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!!off} title={off} onClick={() => setOpen(!open)}>
-        <Icon name={icon} /><span>{label}</span><Icon name="down" className="cv" />
+        {icon && <Icon name={icon} />}<span>{label}</span><Icon name="down" className="cv" />
       </button>
       {open && (
         <div className="mnu" role="menu">
-          {items.map(([text, pick, tip]) => <button key={text} type="button" role="menuitem" title={tip} onClick={() => { setOpen(false); pick(); }}>{text}</button>)}
+          {items.map(([text, pick, tip, why]) => (
+            <button key={text} type="button" role="menuitem" disabled={!!why} title={why || tip} onClick={() => { setOpen(false); pick(); }}>{text}</button>
+          ))}
         </div>
       )}
     </div>

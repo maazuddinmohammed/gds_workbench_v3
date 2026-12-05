@@ -50,12 +50,13 @@ export const lockedWhy = (ctx: Ctx, r: Row) => whyNoChange(ctx) || (r.is_locked 
 // The edit pop-up: fields of one saved record (or a new one); Make draft saves the changed record as a draft.
 // A "yn" field is a Yes, No or Unknown flag, saved as true, false or empty; a "status" field is Active or Inactive.
 export type Field = {
-  name: string; label: string; type?: "text" | "area" | "code" | "select" | "yn" | "status"; options?: (string | [string, string])[];
+  name: string; label: string; type?: "text" | "number" | "area" | "code" | "select" | "yn" | "status"; options?: (string | [string, string])[];
   required?: boolean; readOnly?: boolean; wide?: boolean; help?: string;
 };
 const yn = (v: unknown) => (v === null || v === undefined ? "Unknown" : v ? "Yes" : "No");
 const shown = (f: Field, v: unknown) => (f.type === "yn" ? yn(v) : f.type === "status" ? (v === false ? "Inactive" : "Active") : String(v ?? "").trim());
-const saved = (f: Field, v: string) => (f.type === "yn" ? (v === "Unknown" ? null : v === "Yes") : f.type === "status" ? v === "Active" : v || null);
+const saved = (f: Field, v: string) => (f.type === "yn" ? (v === "Unknown" ? null : v === "Yes") : f.type === "status" ? v === "Active"
+  : f.type === "number" && v ? Number(v) : v || null);
 const OPTIONS = { yn: ["Unknown", "Yes", "No"], status: ["Active", "Inactive"] };
 
 export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTitle, hint, toRecord = (r) => r, more, onClose, children }: {
@@ -100,8 +101,8 @@ export function EditDialog({ ctx, eyebrow, title, part, record, fields, draftTit
                     </select>
                     <Icon name="down" />
                   </span>
-                ) : f.type === "text" ? (
-                  <input name={f.name} type="text" defaultValue={v} autoComplete="off" readOnly={f.readOnly} />
+                ) : f.type === "text" || f.type === "number" ? (
+                  <input name={f.name} type={f.type} defaultValue={v} autoComplete="off" readOnly={f.readOnly} />
                 ) : (
                   <textarea name={f.name} rows={f.type === "code" ? 8 : 3} className={f.type === "code" ? "code" : undefined} spellCheck={f.type !== "code"} defaultValue={v} />
                 )}

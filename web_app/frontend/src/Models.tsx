@@ -1,26 +1,32 @@
-// The Silver Model and Gold Model pages and an entity's page, as the prototype draws them: the model three ways (by
-// subject area, as entities, as links), a quick view, the bulk bar and More; then one entity with its definition,
-// attributes and their roles, its entity sources with their attribute sources, and its links.
+// The Silver model and Gold model pages and an entity's page, as the prototype draws them: the model three ways (by
+// subject area with each area's last build, as entities, as links), a quick view, the selection bar and More; then
+// one entity with its definition, attributes and their roles, its sources with their attribute sources, and its links.
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
-import { makeDraft } from "./Edit";
+import type { RunSummary } from "./api";
+import { EditDialog, lockedWhy, makeDraft, recordActs } from "./Edit";
+import { Icon } from "./icons";
+import { ActTag, Back, Empty, Head, Lead, ListPage, LockWord, Menu, Nil, pl, Props, QvList, QvText, say, Sec, SelBar, Table, Tag } from "./List";
+import type { Col, Sheet } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
-import {
-  ActiveBadge, Check, CheckAll, Commandbar, DetailHead, EditDialog, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger,
-  LockBadge, lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
-} from "./proto";
 import type { ViewProps } from "./StepPage";
-import { brk, latest, whyNoChange } from "./ui";
+import { latest, num, when, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const LAYER = { operational: { name: "Silver", page: "op-model", key: "Silver key" }, dimensional: { name: "Gold", page: "dim-model", key: "Gold key" } };
-const DOWN = <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg>;
-const CHECK = <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>;
-const typeOf = (m: M, e: Row) => String(m === "operational" ? e.operational_entity_type_code : e.dimensional_entity_type);
-const Endpoint = ({ a, b }: { a: string; b: string }) => <span className="endpoint-cell"><strong>{a}</strong><span>{b}</span></span>;
+const typeOf = (m: M, e: Row) => e[m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type"];
+// An area's last build: its newest Run of this model, by how it ended and what became of its draft.
+const BUILD: Record<string, [string, string]> = { draft: ["warn", "Draft waiting"], applied: ["ok", "Built"], rejected: ["bad", "Rejected"] };
+const buildTag = (r?: RunSummary) => {
+  const [cls, text] = !r ? ["off", "Not built"] : r.run_status === "running" ? ["run", "Running"]
+    : r.project_change_set_status ? BUILD[r.project_change_set_status] ?? ["off", r.project_change_set_status]
+    : r.run_status === "completed" ? ["off", "No change"] : ["bad", "Failed"];
+  return <Tag cls={cls}>{text}</Tag>;
+};
 
 /** One model's records, each entity's subject areas, and the helpers the pages use. */
 function useModel(ctx: Ctx, m: M, version: number) {
@@ -44,251 +50,216 @@ function useModel(ctx: Ctx, m: M, version: number) {
   const attrsOf = (e: Row) => attributes.filter((a) => name(a) === name(e)).sort((x, y) => Number(x[`${m}_attribute_ordinal_position`]) - Number(y[`${m}_attribute_ordinal_position`]));
   const role = (a: Row) => {
     const link = links.find((l) => name(l) === name(a) && l[`${m}_attribute_name`] === a[`${m}_attribute_name`]);
-    return a.is_surrogate_key ? LAYER[m].key : a.is_natural_key ? "Natural key" : link ? `Link to ${link[`parent_${m}_entity_name`]}` : "";
+    return a.is_surrogate_key ? LAYER[m].key : a.is_natural_key ? "Natural key" : link ? `Links to ${link[`parent_${m}_entity_name`]}` : "";
   };
-  return { m, entities, attributes, sources, attrSources, links, areas, members, scope, name, areasOf, attrsOf, role };
+  const attrCols: Col<Row>[] = [
+    { key: `${m}_attribute_name`, label: "Attribute", mono: true },
+    { key: `${m}_attribute_data_type`, label: "Data type", mono: true },
+    { key: "is_nullable", label: "Nullable", show: (a) => (a.is_nullable ? "Yes" : "No") },
+    { key: "role", label: "Role", show: (a) => role(a) || <Nil /> },
+  ];
+  return { m, entities, sources, attrSources, links, areas, members, scope, name, areasOf, attrsOf, attrCols };
 }
-
-const RoleChip = ({ role }: { role: string }) =>
-  !role ? <>—</> : <span className={`atlas-chip${role === "Natural key" ? " is-key" : ""}`}>{role}</span>;
+type Model = ReturnType<typeof useModel>;
 
 export function modelView(m: M) {
   return function ModelView({ ctx, detail, version, bar }: ViewProps) {
     const model = useModel(ctx, m, version);
-    const { entities, links, areas, members, name, areasOf, attrsOf, role, sources } = model;
-    const [tab, setTab] = useState<"areas" | "entities" | "links">("entities");
-    const [filters, setFilters] = useState(false);
-    const [f, setF] = useState({ name: "", area: "", status: "Active", lock: "" });
-    const [picked, setPicked] = useState<Set<string>>(new Set());
-    const [quick, setQuick] = useState<string | null>(null);
+    const { entities, links, areas, members, name, areasOf, attrsOf, attrCols } = model;
+    const [editing, setEditing] = useState<Row | null>(null);
     const L = LAYER[m];
-    if (detail) {
-      const e = entities.find((x) => name(x) === detail);
-      return e ? <EntityPage ctx={ctx} entity={e} model={model} /> : null;
-    }
-    const list = entities.filter((e) => String(e[`${m}_entity_name`]).toLowerCase().startsWith(f.name.toLowerCase())
-      && (!f.area || areasOf(e).includes(f.area)) && (f.status === "All" || onOff(e.is_active) === f.status) && (!f.lock || lockWord(e.is_locked) === f.lock))
-      .sort((a, b) => Number(a[`${m}_entity_dependency_order`] ?? 1e9) - Number(b[`${m}_entity_dependency_order`] ?? 1e9) || name(a).localeCompare(name(b)));
-    const q = entities.find((e) => name(e) === quick);
-    function loadOrder(el: HTMLElement) {
-      el.closest("details")?.removeAttribute("open");
+    const why = whyNoChange(ctx);
+    const e = detail ? entities.find((x) => name(x) === detail) : undefined;
+    const lastBuild = (a: Row) => ctx.runs.find((r) => r.project_workflow === m && r.subject_area_name === a.subject_area_name);
+    const order = (e: Row) => e[`${m}_entity_dependency_order`];
+    function loadOrder() {
       api<{ change_set_id: number | null; loop: string[] }>("POST", `/api/projects/${ctx.projectId}/load-order/${m}`)
         .then((r) => {
           const loop = r.loop.length ? ` These link to each other in a loop, so they load last, by name: ${r.loop.join(", ")}.` : "";
-          if (!r.change_set_id) return ctx.tell(`The load order is already up to date.${loop}`);
-          ctx.tell(`Load order worked out from the links: parents first, and entities with the same number load at the same time. Review the draft to apply it.${loop}`);
+          if (!r.change_set_id) return ctx.tell(`Every load order already follows the links, so there is no draft to make.${loop}`);
+          if (loop) ctx.tell(loop.trim());
           ctx.openDraft(r.change_set_id);
         })
         .catch(ctx.showError);
     }
-    const why = whyNoChange(ctx);
-    return (
-      <div className="operational-page workflow-command-center">
-        <Commandbar title={`${L.name} model`} cls="operational-commandbar"
-                    context={<Tabs items={[["areas", "Subject Areas"], ["entities", "Entities", entities.length], ["links", "Links", links.length]]} value={tab} onChange={setTab} />}>
-          <FilterToggle open={filters} onClick={() => setFilters(!filters)} count={tab === "entities" ? 1 : 0} />
-          {bar.activity}
-          <details className="workflow-command-menu">
-            <summary className="button button-secondary button-small">More{DOWN}</summary>
-            <div className="workflow-command-menu-content">
-              <button className="button button-secondary button-small" type="button" disabled={!!why} title={why || "Works the load order out from the links: parents first, and entities that can load at the same time share a number. Makes a draft."}
-                      onClick={(e) => loadOrder(e.currentTarget)}>Update load order</button>
-            </div>
-          </details>
-          {bar.refresh}{bar.run}
-        </Commandbar>
-        {bar.drafts}
-        {tab === "entities" && <SelectionBar ctx={ctx} part={`${m}_entity`} rows={entities.filter((e) => picked.has(name(e)))} title={`${L.name} entities`} />}
-        <section className="workflow-surface">
-          <div className="workflow-filter-panel" hidden={!filters}>
-            <form className="workflow-filterbar operational-filterbar operational-entity-filterbar" onSubmit={(e) => e.preventDefault()}>
-              <FilterInput label="Entity name starts with" value={f.name} onChange={(v) => setF({ ...f, name: v })} />
-              <FilterSelect label="Subject area" value={f.area} options={[["", "All subject areas"], ...areas.map((a): [string, string] => [String(a.subject_area_name), String(a.subject_area_name)])]} onChange={(area) => setF({ ...f, area })} />
-              <FilterSelect label="Status" value={f.status} options={[["Active", "Active"], ["Inactive", "Inactive"], ["All", "All statuses"]]} onChange={(status) => setF({ ...f, status })} />
-              <FilterSelect label="Lock" value={f.lock} options={[["", "All lock states"], ["Locked", "Locked"], ["Open", "Open"]]} onChange={(lock) => setF({ ...f, lock })} />
-              <FilterClear onClear={() => setF({ name: "", area: "", status: "Active", lock: "" })} />
-            </form>
+    const areaSheet: Sheet<Row> = {
+      title: "Subject Areas", one: "area", many: "areas", rows: areas, id: (a) => String(a.subject_area_name), nameKey: "subject_area_name",
+      find: (a) => String(a.subject_area_name), link: (a) => `#/step/subject-areas/${encodeURIComponent(String(a.subject_area_name))}`, none: "No subject areas yet.",
+      cols: [
+        { key: "subject_area_name", label: "Subject area" },
+        { key: "n", label: "Tables", num: true, show: (a) => num(members.filter((t) => t.subject_area_name === a.subject_area_name).length) },
+        { key: "e", label: `${L.name} entities`, num: true, show: (a) => num(entities.filter((e) => areasOf(e).includes(String(a.subject_area_name))).length) },
+        { key: "build", label: "Last build", show: (a) => buildTag(lastBuild(a)) },
+        { key: "run", label: "Run", pri: 2, show: (a) => { const r = lastBuild(a); return r ? <a className="lnk" href={`#/run/${r.run_id}`}>Run {r.run_id}</a> : <Nil />; } },
+        { key: "when", label: "When", dim: true, pri: 3, show: (a) => when(lastBuild(a)?.started_time ?? null) || <Nil /> },
+      ],
+    };
+    const entitySheet: Sheet<Row> = {
+      title: "Entities", one: "entity", many: "entities", id: (e) => name(e), nameKey: `${m}_entity_name`,
+      rows: [...entities].sort((a, b) => Number(order(a) ?? 1e9) - Number(order(b) ?? 1e9) || name(a).localeCompare(name(b))),
+      find: (e) => `${e[`${m}_entity_name`]} ${e[`${m}_entity_definition`] ?? ""}`,
+      cols: [
+        { key: `${m}_entity_schema_name`, label: "Schema", mono: true, dim: true, pri: 2 },
+        { key: `${m}_entity_name`, label: "Entity name", mono: true },
+        { key: "type", label: "Type", pri: 2, show: (e) => say(typeOf(m, e)) },
+        { key: `${m}_entity_dependency_order`, label: "Load order", num: true, show: (e) => (order(e) == null ? <Nil /> : num(Number(order(e)))) },
+        { key: "is_active", label: "Status", show: (e) => <ActTag on={e.is_active} /> },
+        { key: "is_locked", label: "Lock", show: (e) => <LockWord on={e.is_locked} /> },
+        { key: "updated_time", label: "Updated", dim: true, pri: 2, show: (e) => latest([e, ...attrsOf(e)]) },
+      ],
+      filters: [
+        { key: "area", label: "Subject area", all: "All subject areas", options: areas.map((a) => [String(a.subject_area_name), String(a.subject_area_name)]), test: (e, v) => areasOf(e).includes(v) },
+        { key: "is_active", label: "Status", all: "All statuses", options: [["true", "Active"], ["false", "Inactive"]] },
+        { key: "is_locked", label: "Lock", all: "All lock states", options: [["true", "Locked"], ["false", "Open"]] },
+      ],
+      none: `No ${L.name} entities yet. Run the ${L.name} model for a subject area.`,
+      pick: recordActs(ctx, `${m}_entity`, (n) => pl(n, `${L.name} entity`, `${L.name} entities`)),
+      quick: {
+        where: (e) => `${L.name} model · ${e[`${m}_entity_schema_name`]}`, name: (e) => String(e[`${m}_entity_name`]), mono: true, sub: (e) => <Lead r={e} />,
+        body: (e) => (
+          <div className="qvb">
+            <QvText text={e[`${m}_entity_definition`]} />
+            <Props pairs={[["Type", say(typeOf(m, e))], ["Grain", e[`${m}_entity_grain`] as string], ["Load order", order(e) as number]]} />
+            <QvList title="Attributes" n={attrsOf(e).length} cols={attrCols} rows={attrsOf(e)} />
           </div>
-          {tab === "areas" && (
-            <Ledger cols={4} cls="model-subject-area-ledger" empty="No subject areas yet."
-                    head={<><th>Subject area</th><th className="is-numeric">Tables</th><th className="is-numeric">{L.name} entities</th><th>Last build</th></>}>
-              {areas.map((a) => {
-                const n = entities.filter((e) => areasOf(e).includes(String(a.subject_area_name))).length;
-                return (
-                  <tr key={String(a.subject_area_name)}>
-                    <td><Endpoint a={String(a.subject_area_name)} b={String(a.subject_area_definition ?? "")} /></td>
-                    <td className="is-numeric">{members.filter((t) => t.subject_area_name === a.subject_area_name).length}</td>
-                    <td className="is-numeric">{n}</td>
-                    <td><span className={`build-status is-${n ? "complete" : ""}`}><span className="build-status-icon">{n ? CHECK : null}</span><span className="build-status-text">{n ? "Built" : "Not built yet"}</span></span></td>
-                  </tr>
-                );
-              })}
-            </Ledger>
-          )}
-          {tab === "links" && (
-            <Ledger cols={4} empty="No links yet." head={<><th>Child entity</th><th>Foreign-key attribute</th><th>Parent entity</th><th>Status</th></>}>
-              {links.map((l) => (
-                <tr key={`${name(l)}.${l[`${m}_attribute_name`]}`}>
-                  <td><strong>{name(l)}</strong></td><td>{String(l[`${m}_attribute_name`])}</td><td><strong>{name(l, "parent_")}</strong></td><td>{onOff(l.is_active)}</td>
-                </tr>
-              ))}
-            </Ledger>
-          )}
-          {tab === "entities" && (
-            <Ledger cols={8} cls="modeled-entity-ledger" label={`${L.name} entities`} empty={`No ${L.name} entities yet. Run the ${L.name} model for a subject area.`}
-                    head={<>
-                      <th><CheckAll keys={list.map((e) => name(e))} picked={picked} onSet={setPicked} /></th>
-                      <th>Schema</th><th>Entity name</th><th>Load order</th><th>Status</th><th>Lock</th><th>Updated</th><th>Actions</th>
-                    </>}>
-              {list.map((e) => (
-                <tr key={name(e)}>
-                  <td><Check on={picked.has(name(e))} onChange={() => setPicked(toggled(picked, name(e)))} /></td>
-                  <td>{String(e[`${m}_entity_schema_name`])}</td>
-                  <td><a className="text-action" href={`#/step/${L.page}/${name(e)}`}><Endpoint a={String(e[`${m}_entity_name`])} b={typeOf(m, e)} /></a></td>
-                  <td>{String(e[`${m}_entity_dependency_order`] ?? "—")}</td>
-                  <td>{onOff(e.is_active)}</td>
-                  <td>{lockWord(e.is_locked)}</td>
-                  <td>{latest([e, ...attrsOf(e)])}</td>
-                  <td><QuickButton open={quick === name(e)} label={String(e[`${m}_entity_name`])} onClick={() => setQuick(quick === name(e) ? null : name(e))} /></td>
-                </tr>
-              ))}
-            </Ledger>
-          )}
-        </section>
-        {q && (
-          <QuickView title={String(q[`${m}_entity_name`])} sub={`${q[`${m}_entity_schema_name`]} · ${typeOf(m, q)}`} href={`#/step/${L.page}/${name(q)}`} onClose={() => setQuick(null)}>
-            <QvDef text={q[`${m}_entity_definition`]} />
-            <QvFacts pairs={[["Grain", String(q[`${m}_entity_grain`] ?? "—")],
-              ["Natural key", attrsOf(q).filter((a) => a.is_natural_key).map((a) => String(a[`${m}_attribute_name`])).join(", ") || "—"],
-              ["Subject areas", areasOf(q).join(", ") || "None"],
-              ["Sources", sources.filter((s) => s.is_active && name(s) === name(q)).map((s) => (m === "operational" ? tableKey(s) : `${s.operational_entity_name}`)).join(", ") || "None"]]} />
-            <QvList title="Attributes" count={attrsOf(q).length} head={["Attribute", "Data type", "Nullable", "Role"]}
-                    rows={attrsOf(q).map((a) => [String(a[`${m}_attribute_name`]), String(a[`${m}_attribute_data_type`]), a.is_nullable ? "Yes" : "No", role(a) || "—"])} />
-          </QuickView>
-        )}
-      </div>
+        ),
+        open: (e) => `#/step/${L.page}/${name(e)}`,
+      },
+    };
+    const linkSheet: Sheet<Row> = {
+      title: "Links", one: "link", many: "links", rows: links, id: (l) => `${name(l)}.${l[`${m}_attribute_name`]}`, nameKey: "child", none: "No links yet.",
+      find: (l) => `${l[`${m}_entity_name`]} ${l[`${m}_attribute_name`]} ${l[`parent_${m}_entity_name`]}`, link: (l) => `#/step/${L.page}/${name(l)}`,
+      cols: [
+        { key: "child", label: "Child entity", mono: true, show: (l) => String(l[`${m}_entity_name`]) },
+        { key: `${m}_attribute_name`, label: "Foreign-key attribute", mono: true },
+        { key: "parent", label: "Parent entity", mono: true, show: (l) => String(l[`parent_${m}_entity_name`]) },
+        { key: "is_active", label: "Status", show: (l) => <ActTag on={l.is_active} /> },
+      ],
+    };
+    return (
+      <>
+        <div hidden={!!e}>
+          <ListPage title={`${L.name} model`} refresh={bar.refresh} banner={bar.drafts} tabs={{ areas: areaSheet, entities: entitySheet, links: linkSheet }}
+                    actions={<>{bar.activity}<Menu label="More" items={[["Update load order", loadOrder, "Works out each entity’s load order from its links: parents load first.", why]]} />{bar.run}</>} />
+        </div>
+        {e && <EntityPage ctx={ctx} entity={e} model={model} banner={bar.drafts} onEdit={() => setEditing(e)} />}
+        {editing && <EntityDialog ctx={ctx} m={m} entity={editing} onClose={() => setEditing(null)} />}
+      </>
     );
   };
 }
 
-function EntityPage({ ctx, entity: e, model }: { ctx: Ctx; entity: Row; model: ReturnType<typeof useModel> }) {
-  const { m, name, areasOf, attrsOf, role, sources, attrSources, links, scope, entities } = model;
-  const [editing, setEditing] = useState(false);
+function EntityPage({ ctx, entity: e, model, banner, onEdit }: { ctx: Ctx; entity: Row; model: Model; banner: ReactNode; onEdit: () => void }) {
+  const { m, name, areasOf, attrsOf, attrCols, sources, attrSources, links, scope } = model;
   const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [picks, setPicks] = useState<Set<string>>(new Set());
   const L = LAYER[m];
-  const why = e.is_locked ? "This entity is locked. Unlock it first." : whyNoChange(ctx);
-  const system = new Map(scope.map((t) => [tableKey(t), t.source_system_code]));
+  const op = m === "operational";
   const attrs = attrsOf(e);
-  const mySources = sources.filter((s) => name(s) === name(e));
+  const attrKey = (a: Row) => String(a[`${m}_attribute_name`]);
+  const chosen = attrs.filter((a) => picks.has(attrKey(a)));
+  const acts = recordActs(ctx, `${m}_attribute`, (n) => `${pl(n, `attribute`)} of ${e[`${m}_entity_name`]}`);
+  const mine = sources.filter((s) => name(s) === name(e));
   const myLinks = links.filter((l) => name(l) === name(e));
-  const sourceKey = (s: Row) => (m === "operational" ? tableKey(s) : `${s.operational_entity_schema_name}.${s.operational_entity_name}`);
-  const colsOf = (s: Row) => attrSources.filter((a) => name(a) === name(e) && (m === "operational" ? tableKey(a) === tableKey(s)
+  const sourceKey = (s: Row) => (op ? tableKey(s) : `${s.operational_entity_schema_name}.${s.operational_entity_name}`);
+  const colsOf = (s: Row) => attrSources.filter((a) => name(a) === name(e) && (op ? tableKey(a) === tableKey(s)
     : `${a.operational_entity_schema_name}.${a.operational_entity_name}` === sourceKey(s)));
-  const act = (label: string, change: Row) => (
-    <button className="button button-secondary button-small" type="button" disabled={!!whyNoChange(ctx)}
-            onClick={() => makeDraft(ctx, `${m}_entity`, [{ ...e, ...change }], `${label} ${name(e)}`)}>{label}</button>
-  );
-  const types = [...new Set([typeOf(m, e), ...entities.map((x) => typeOf(m, x))])];
-  const typeField = m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type";
+  const audit = (ctx.project?.project_config?.[`${m}_audit_columns`] as { name: string }[] | null)?.map((c) => c.name).join(", ");
+  const act = (label: string, change: Row) => () => makeDraft(ctx, `${m}_entity`, [{ ...e, ...change }], `${label} ${e[`${m}_entity_name`]}`);
+  const why = lockedWhy(ctx, e);
   return (
-    <article className="workflow-detail-page operational-detail-page modeled-detail-page">
-      <DetailHead back={`#/step/${L.page}`} label={`${L.name} Model`} title={name(e)}
-                  badges={<><ActiveBadge active={e.is_active} /><LockBadge locked={e.is_locked} /></>}>
-        <div className="project-detail-tools">
-          <div className="workflow-command-actions">
-            <button className="button button-secondary button-small" type="button" disabled={!!why} title={why} onClick={() => setEditing(true)}>Edit definition</button>
-            <details className="workflow-command-menu">
-              <summary className="button button-secondary button-small">More{DOWN}</summary>
-              <div className="workflow-command-menu-content">
-                {e.is_locked ? act("Unlock", { is_locked: false }) : act("Lock", { is_locked: true })}
-                {e.is_active ? act("Deactivate", { is_active: false }) : act("Activate", { is_active: true })}
-              </div>
-            </details>
-          </div>
-        </div>
-      </DetailHead>
-      <section className="detail-section detail-primary">
-        <header><h2>Entity definition</h2></header>
-        <dl className="modeled-detail-fields">
-          <div className="is-definition"><dt>Definition</dt><dd>{String(e[`${m}_entity_definition`] ?? "—")}</dd></div>
-          <div><dt>Grain</dt><dd>{String(e[`${m}_entity_grain`] ?? "—")}</dd></div>
-          <div><dt>Type</dt><dd>{typeOf(m, e)}</dd></div>
-          <div><dt>Natural key</dt><dd>{attrs.filter((a) => a.is_natural_key).map((a) => String(a[`${m}_attribute_name`])).join(", ") || "—"}</dd></div>
-          <div><dt>Load order</dt><dd>{String(e[`${m}_entity_dependency_order`] ?? "—")}</dd></div>
-          <div><dt>Updated</dt><dd>{latest([e, ...attrs])}</dd></div>
-          <div><dt>Subject areas</dt><dd><ul className="entity-subject-areas">
-            {areasOf(e).map((a) => <li key={a}><a href={`#/step/subject-areas/${encodeURIComponent(a)}`} className="subject-area-tag">{a}</a></li>)}
-          </ul></dd></div>
-        </dl>
-      </section>
-      <section className="detail-section">
-        <header><h2>Attributes</h2><span>{attrs.length}</span></header>
-        <Ledger cols={6} cls="entity-detail-attributes" head={<><th>Attribute</th><th>Data type</th><th>Nullable</th><th>Role</th><th>Status</th><th>Lock</th></>}>
-          {attrs.map((a) => (
-            <tr key={String(a[`${m}_attribute_name`])}>
-              <td><strong>{brk(a[`${m}_attribute_name`])}</strong></td><td>{String(a[`${m}_attribute_data_type`])}</td>
-              <td>{a.is_nullable ? "Yes" : "No"}</td><td><RoleChip role={role(a)} /></td><td>{onOff(a.is_active)}</td><td>{lockWord(a.is_locked)}</td>
-            </tr>
-          ))}
-        </Ledger>
-      </section>
-      <section className="detail-section modeled-source-mappings">
-        <header><h2>Entity sources</h2><span>{mySources.length} {m === "operational" ? "tables in scope" : "Silver entities"}</span></header>
-        <Ledger cols={7} empty="No source yet." head={<><th>System</th><th>Schema</th><th>{m === "operational" ? "Table" : "Silver entity"}</th><th>Driving source</th><th>Note for mapping</th><th>Status</th><th>Details</th></>}>
-          {mySources.map((s) => {
-            const open = opened.has(sourceKey(s));
-            return (
-              <Fragment key={sourceKey(s)}>
-                <tr>
-                  <td>{m === "operational" ? system.get(tableKey(s)) : "—"}</td>
-                  <td>{String(m === "operational" ? s.object_schema : s.operational_entity_schema_name)}</td>
-                  <td><strong>{brk(m === "operational" ? s.object_name : s.operational_entity_name)}</strong></td>
-                  <td>{s.is_driving_source ? <span className="atlas-chip">Driving</span> : "—"}</td>
-                  <td className="modeled-source-rationale">{String(s[`${m}_entity_source_note`] ?? "—")}</td>
-                  <td>{onOff(s.is_active)}</td>
-                  <td><button className="text-action" type="button" aria-expanded={open} onClick={() => setOpened(toggled(opened, sourceKey(s)))}>
-                    {open ? "Hide" : "Show"} attribute sources ({colsOf(s).length})</button></td>
-                </tr>
-                {open && (
-                  <tr className="modeled-source-attributes">
-                    <td colSpan={7}>
-                      <table>
-                        <thead><tr><th>{m === "operational" ? "Source column" : "Silver attribute"}</th><th>{L.name} attribute</th></tr></thead>
-                        <tbody>
-                          {colsOf(s).map((a) => (
-                            <tr key={String(a[`${m}_attribute_name`])}>
-                              <td>{brk(m === "operational" ? a.attribute_name : a.operational_attribute_name)}</td>
-                              <td><strong>{brk(a[`${m}_attribute_name`])}</strong></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+    <div className="doc full">
+      <Back to={`#/step/${L.page}`} label={`${L.name} model`} />
+      <Head eyebrow={`${L.name} model · ${e[`${m}_entity_schema_name`]}`} title={String(e[`${m}_entity_name`])}
+            tags={<><Lead r={e} /><Tag cls="off">{say(typeOf(m, e))}</Tag></>}
+            actions={<>
+              <Menu label="More" items={[
+                e.is_locked ? ["Unlock", act("Unlock", { is_locked: false }), undefined, whyNoChange(ctx)] : ["Lock", act("Lock", { is_locked: true }), undefined, whyNoChange(ctx)],
+                e.is_active ? ["Deactivate", act("Deactivate", { is_active: false }), undefined, why] : ["Activate", act("Activate", { is_active: true }), undefined, why],
+              ]} />
+              <button className="btn2" type="button" disabled={!!why} title={why} onClick={onEdit}><Icon name="pen" /><span>Edit definition</span></button>
+            </>} />
+      {banner}
+      <Sec title="Entity definition" />
+      <Props pairs={[["Definition", e[`${m}_entity_definition`] as string], ["Grain", e[`${m}_entity_grain`] as string], ["Load order", e[`${m}_entity_dependency_order`] as number],
+        ["Subject area", !areasOf(e).length ? "" : areasOf(e).map((a, i) => <Fragment key={a}>{i > 0 && ", "}<a className="lnk" href={`#/step/subject-areas/${encodeURIComponent(a)}`}>{a}</a></Fragment>)]]} />
+      <Sec title="Attributes" n={attrs.length} />
+      {chosen.length > 0 && <SelBar acts={acts} rows={chosen} onClear={() => setPicks(new Set())} />}
+      <Table label="Attributes" rows={attrs} id={attrKey} pick={{ on: picks, of: attrs.map(attrKey), set: setPicks }} cols={[
+        ...attrCols,
+        { key: "is_active", label: "Status", show: (a) => <ActTag on={a.is_active} /> },
+        { key: "is_locked", label: "Lock", show: (a) => <LockWord on={a.is_locked} /> },
+      ]} />
+      <p className="quiet sm">{audit ? `Python adds the audit columns after these, in this order: ${audit}.` : "Python adds the default audit columns after these."} They are set in Settings.</p>
+      <Sec title="Entity sources" n={pl(mine.length, op ? "table in scope" : "Silver entity", op ? "tables in scope" : "Silver entities")} />
+      <div className="tw">
+        <table className="tbl" aria-label="Entity sources">
+          <thead><tr><th>System</th><th>Schema</th><th>{op ? "Table" : "Silver entity"}</th><th>Driving source</th><th>Note for mapping</th><th>Status</th><th>Details</th></tr></thead>
+          <tbody>
+            {mine.map((s) => {
+              const k = sourceKey(s);
+              const cols = colsOf(s);
+              const open = opened.has(k);
+              const from = String(op ? s.object_name : s.operational_entity_name);
+              return (
+                <Fragment key={k}>
+                  <tr>
+                    <td>{op ? scope.find((t) => tableKey(t) === k)?.source_system_code : <Nil />}</td>
+                    <td className="mono dim">{String(op ? s.object_schema : s.operational_entity_schema_name)}</td>
+                    <th scope="row" className="mono">{from}</th>
+                    <td>{s.is_driving_source ? <Tag cls="ok">Driving</Tag> : <span className="dim">Joined</span>}</td>
+                    <td className="wrap">{s[`${m}_entity_source_note`] ? String(s[`${m}_entity_source_note`]) : <Nil />}</td>
+                    <td><ActTag on={s.is_active} /></td>
+                    <td>
+                      <button className="btn2 ghost sm" type="button" aria-expanded={open}
+                              onClick={() => setOpened((now) => { const next = new Set(now); if (open) next.delete(k); else next.add(k); return next; })}>{pl(cols.length, "column")}</button>
                     </td>
                   </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </Ledger>
-      </section>
-      <section className="detail-section">
-        <header><h2>Links</h2><span>{myLinks.length} to a parent</span></header>
-        <Ledger cols={3} empty="This entity points at no parent." head={<><th>Foreign-key attribute</th><th>Parent entity</th><th /></>}>
-          {myLinks.map((l) => (
-            <tr key={String(l[`${m}_attribute_name`])}>
-              <td><strong>{String(l[`${m}_attribute_name`])}</strong></td><td>{name(l, "parent_")}</td>
-              <td><a className="text-action" href={`#/step/${L.page}/${name(l, "parent_")}`}>Show parent</a></td>
-            </tr>
-          ))}
-        </Ledger>
-      </section>
-      {editing && (
-        <EditDialog ctx={ctx} small={`${L.name} model · entity`} title={`Edit ${name(e)}`} part={`${m}_entity`} record={e} onClose={() => setEditing(false)}
-                    hint={`Attributes, sources and links are changed by a Run or from VS Code. Python adds the ${L.key} and the audit columns.`}
-                    draftTitle={`Edit ${name(e)}`}
-                    fields={[{ name: `${m}_entity_definition`, label: "Definition", type: "area" }, { name: `${m}_entity_grain`, label: "Grain", type: "text" },
-                      { name: typeField, label: "Type", type: "select", options: types }]} />
-      )}
-    </article>
+                  {open && (
+                    <tr className="subr">
+                      <td colSpan={7}>
+                        <ul className="asrc">
+                          {cols.map((a) => (
+                            <li key={attrKey(a) + String(op ? a.attribute_name : a.operational_attribute_name)}>
+                              <code>{from}.{String(op ? a.attribute_name : a.operational_attribute_name)}</code><i aria-hidden="true">→</i><code>{attrKey(a)}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Sec title="Links" n={`${myLinks.length} to a parent`} />
+      {myLinks.length ? (
+        <Table label="Links" rows={myLinks} nameKey="parent" link={(l) => `#/step/${L.page}/${name(l, "parent_")}`} cols={[
+          { key: `${m}_attribute_name`, label: "Foreign-key attribute", mono: true },
+          { key: "parent", label: "Parent entity", mono: true, show: (l) => String(l[`parent_${m}_entity_name`]) },
+        ]} />
+      ) : <Empty text="This entity points at no parent." />}
+    </div>
+  );
+}
+
+// Edit definition: the entity's type, load order, definition and Grain. Attributes, sources and links are changed by
+// a Run or from VS Code.
+function EntityDialog({ ctx, m, entity: e, onClose }: { ctx: Ctx; m: M; entity: Row; onClose: () => void }) {
+  const [types, setTypes] = useState<[string, string][]>(m === "dimensional" ? [["dimension", "Dimension"], ["fact", "Fact"]] : []);
+  useEffect(() => {
+    if (m === "operational") api<Row[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/metadata/reference/Operational%20Entity%20Types`)
+      .then((r) => setTypes(r.map((t) => [String(t.operational_entity_type_code), String(t.operational_entity_type_name)]))).catch(ctx.showError);
+  }, []);
+  if (!types.length) return null;
+  return (
+    <EditDialog ctx={ctx} eyebrow={`${LAYER[m].name} model · ${e[`${m}_entity_schema_name`]}`} title="Edit definition" part={`${m}_entity`} record={e}
+                draftTitle={() => `Edit ${e[`${m}_entity_name`]}`} onClose={onClose}
+                fields={[{ name: m === "operational" ? "operational_entity_type_code" : "dimensional_entity_type", label: "Type", type: "select", options: types },
+                  { name: `${m}_entity_dependency_order`, label: "Load order", type: "number" },
+                  { name: `${m}_entity_definition`, label: "Definition", type: "area", required: true, wide: true },
+                  { name: `${m}_entity_grain`, label: "Grain", type: "area", wide: true }]} />
   );
 }

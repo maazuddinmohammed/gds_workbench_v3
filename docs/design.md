@@ -976,4 +976,10 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   table can be in more than one area (design/workflows/subject-areas.md), so the area pop-up adds a table without
   moving it, and an area's definition is required, as the database has it. A table's page lists every column of the
   catalog once any is enriched, so one not enriched yet can still be edited by hand.
+- **The Silver and Gold models** (piece 10): each model's list page has Subject Areas (each area's last build: the
+  state of its newest Run of the model and that Run's draft), Entities (with a quick view and the selection bar) and
+  Links, and More with Update load order. An entity's page has More (Lock or Unlock, Deactivate or Activate) and Edit
+  definition, which now also takes the load order; its attributes can be picked to lock or unlock them; each source
+  opens to its column sources. The plan's piece 10, Silver and Gold, is split in three: the models, the mappings,
+  then code and validation.
 
