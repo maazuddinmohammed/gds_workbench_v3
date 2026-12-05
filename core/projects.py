@@ -41,6 +41,7 @@ class ScopeTable:
     batch_attribute_name: str | None  # the column that names a row's ingestion batch, if the table has one
     column_count: int  # the table's active columns in the catalog
     source_system_code: str  # the system its rows come from: for a Bronze copy, its source's (core/catalog.py)
+    object_description: str | None  # the table's definition in the catalog
 
 
 def list_projects(conn, principal_id, tenant_id, via_mcp=False):
@@ -179,7 +180,8 @@ def current_scope(conn, principal_id, project_id, include_switched_off=False, vi
                       lower(btrim(z.zone_code)) AS zone_code, st.tenant_code AS source_tenant_code,
                       s.is_active, s.is_locked, o.is_active AND c.is_active AS table_is_active, o.batch_attribute_name,
                       (SELECT count(*) FROM core.attribute AS a WHERE a.object_id = o.object_id AND a.is_active)
-                          AS column_count, coalesce(src_sys.system_code, sy.system_code) AS source_system_code
+                          AS column_count, coalesce(src_sys.system_code, sy.system_code) AS source_system_code,
+                      o.object_description
                  FROM project.project_input_scope AS s
                  JOIN core.object AS o ON o.object_id = s.object_id
                  JOIN core.connection AS c ON c.connection_id = o.connection_id

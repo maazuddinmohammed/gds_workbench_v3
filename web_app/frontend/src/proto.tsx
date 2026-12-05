@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { Ctx } from "./App";
-import { api } from "./api";
+import { makeDraft } from "./Edit";
 import type { Row } from "./Records";
 import { Badge, whyNoChange } from "./ui";
 
@@ -23,19 +23,6 @@ export const ActiveBadge = ({ active }: { active: unknown }) => <Badge kind={act
 export const LockBadge = ({ locked }: { locked: unknown }) => <Badge kind={locked ? "warning" : "neutral"}>{lockWord(locked)}</Badge>;
 export const yn = (v: unknown) => (v === null || v === undefined ? "Unknown" : v ? "Yes" : "No");
 export const quiet = (text: string) => <span className="field-help">{text}</span>;
-
-/** Save records of one part as a draft and open it in the draft's pop-up. */
-export function makeDraft(ctx: Ctx, part: string, records: Row[], title: string) {
-  if (!records.length) return ctx.showError(new Error("Nothing was changed, so there is no draft to make."));
-  saveDraft(ctx, { [part]: records }, title);
-}
-
-/** A draft with records of several parts, which then opens in the draft's pop-up. */
-export function saveDraft(ctx: Ctx, documents: Record<string, Row[]>, title: string) {
-  api<{ change_set_id: number }>("POST", `/api/projects/${ctx.projectId}/change-sets`, { title, documents })
-    .then((r) => ctx.openDraft(r.change_set_id))
-    .catch(ctx.showError);
-}
 
 export function Commandbar({ title, context, cls = "", children }: { title: string; context: ReactNode; cls?: string; children: ReactNode }) {
   return (

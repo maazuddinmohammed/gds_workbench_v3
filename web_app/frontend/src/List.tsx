@@ -15,6 +15,10 @@ export const Tag = ({ cls, children }: { cls: string; children: ReactNode }) => 
 export const ActTag = ({ on }: { on: unknown }) => (on === false ? <Tag cls="off">Inactive</Tag> : <Tag cls="ok">Active</Tag>);
 export const LockTag = () => <Tag cls="lk"><Icon name="lock" />Locked</Tag>;
 export const Nil = () => <span className="nil">—</span>;
+/** A zone: Bronze, Silver and Gold take their metals; Source stays plain. */
+export const ZoneTag = ({ zone }: { zone: string }) => (
+  <span className={`tag ${({ bronze: "brz", silver: "slv", gold: "gld" } as Record<string, string>)[zone] ?? ""}`}>{zone[0].toUpperCase() + zone.slice(1)}</span>
+);
 /** A long text in a table: one line, the rest on hover. */
 export const Clip = ({ text }: { text: string | null | undefined }) => (text ? <span className="clip" title={text}>{text}</span> : <Nil />);
 /** A record's facts, as the quick view and detail pages list them. */
@@ -64,33 +68,57 @@ export const DialogHead = ({ eyebrow, title, onClose }: { eyebrow: string; title
 
 /* the table: any list of records, any columns */
 export type Col<R> = {
-  key: string; label: ReactNode; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3; show?: (r: R) => ReactNode;
+  key: string; label: ReactNode; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3;
+  show?: (r: R, i: number, rows: R[]) => ReactNode; // i: the row's place among the rows shown
   w?: string; cls?: string; // a fixed table's column width; a class of its own
   head?: ReactNode; // a control beside the heading
 };
 const cls = (c: Col<never>) => [c.num && "num", c.mono && "mono", c.dim && "dim", c.wrap && "wrap", c.pri && `p${c.pri}`, c.cls].filter(Boolean).join(" ") || undefined;
 const valueOf = (r: object, key: string) => (r as Record<string, unknown>)[key];
-function cell<R extends object>(c: Col<R>, r: R): ReactNode {
-  if (c.show) return c.show(r);
+function cell<R extends object>(c: Col<R>, r: R, i: number, rows: R[]): ReactNode {
+  if (c.show) return c.show(r, i, rows);
   const v = valueOf(r, c.key);
   return typeof v === "number" ? num(v) : String(v ?? "");
 }
 
-export function Table<R extends object>({ label, cols, rows, nameKey, small, fixed, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort }: {
+/** The selection bar's actions on the picked rows, and why they are off when they are. */
+export type RowActs<R> = { why?: string; acts: [string, (rows: R[]) => void][] };
+export function SelBar<R>({ acts, rows, onClear }: { acts: RowActs<R>; rows: R[]; onClear: () => void }) {
+  return (
+    <div className="selb" role="region" aria-label="Selected rows">
+      <b>{rows.length} selected</b>
+      {acts.acts.map(([label, act]) => (
+        <button key={label} className="btn2" type="button" disabled={!!acts.why} title={acts.why} onClick={() => { act(rows); onClear(); }}>{label}</button>
+      ))}
+      <button className="ib" type="button" aria-label="Clear selection" title="Clear selection" onClick={onClear}><Icon name="close" /></button>
+    </div>
+  );
+}
+
+export function Table<R extends object>({ label, cols, rows, nameKey, small, fixed, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort, pick }: {
   label: string; cols: Col<R>[]; rows: R[]; nameKey?: string; small?: boolean; x?: boolean;
   fixed?: boolean; // columns keep their set widths and long text ends in …
   link?: (r: R) => string; // the name goes to the record's page
   id?: (r: R) => string; peek?: string | null; at?: number; onPeek?: (id: string, i: number) => void; // the name opens the quick view
   sort?: string | null; dir?: number; onSort?: (key: string) => void;
+  pick?: { on: Set<string>; of: string[]; set: (on: Set<string>) => void }; // rows start with a checkbox; Select all picks every row in `of`
 }) {
   const ni = Math.max(0, cols.findIndex((c) => c.key === nameKey)); // the cell that names the row: the first unless the list says which
   const peeks = !link && id && onPeek;
+  const n = pick ? pick.of.filter((k) => pick.on.has(k)).length : 0;
+  const flip = (keys: string[], add: boolean) => { const on = new Set(pick!.on); keys.forEach((k) => (add ? on.add(k) : on.delete(k))); pick!.set(on); };
   return (
     <div className={`tw${x ? " x" : ""}`}>
       <table className={`tbl${small ? " sm" : ""}${fixed ? " fixed" : ""}`} aria-label={label}>
         {fixed && <colgroup>{cols.map((c) => <col key={c.key} style={{ width: c.w }} />)}</colgroup>}
         <thead>
           <tr>
+            {pick && (
+              <th className="ck">
+                <input type="checkbox" className="cbx" aria-label="Select all" checked={n > 0 && n === pick.of.length}
+                       ref={(el) => { if (el) el.indeterminate = n > 0 && n < pick.of.length; }} onChange={() => flip(pick.of, n < pick.of.length)} />
+              </th>
+            )}
             {cols.map((c) => {
               const on = sort === c.key;
               return (
@@ -110,11 +138,16 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, fix
             return (
               <tr key={key} data-id={peeks ? key : undefined} className={open ? "on" : undefined}
                   onClick={peeks ? (e) => { if (!(e.target as Element).closest("td button, td a, td input, td select, td label")) onPeek(key, i); } : undefined}>
-                {cols.map((c, j) => (j !== ni ? <td key={c.key} className={cls(c)}>{cell(c, r)}</td> : (
+                {pick && (
+                  <td className="ck">
+                    <input type="checkbox" className="cbx" aria-label={`Select ${valueOf(r, cols[ni].key)}`} checked={pick.on.has(key)} onChange={() => flip([key], !pick.on.has(key))} />
+                  </td>
+                )}
+                {cols.map((c, j) => (j !== ni ? <td key={c.key} className={cls(c)}>{cell(c, r, i, rows)}</td> : (
                   <th key={c.key} scope="row" className={cls(c)}>
-                    {link ? <a className="rn" href={link(r)} title={fixed ? String(valueOf(r, c.key)) : undefined}>{cell(c, r)}</a>
-                      : peeks ? <button className="rn" type="button" data-peek={key} tabIndex={i === at ? 0 : -1} aria-expanded={!!open} aria-controls="qv">{cell(c, r)}</button>
-                      : cell(c, r)}
+                    {link ? <a className="rn" href={link(r)} title={fixed ? String(valueOf(r, c.key)) : undefined}>{cell(c, r, i, rows)}</a>
+                      : peeks ? <button className="rn" type="button" data-peek={key} tabIndex={i === at ? 0 : -1} aria-expanded={!!open} aria-controls="qv">{cell(c, r, i, rows)}</button>
+                      : cell(c, r, i, rows)}
                   </th>
                 )))}
                 {peeks && <td className="te"><Icon name="peek" /></td>}
@@ -131,7 +164,7 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, fix
 export type Quick<R> = {
   where: (r: R) => string; name: (r: R) => ReactNode; mono?: boolean; sub?: (r: R) => ReactNode;
   body: (r: R) => ReactNode; // under the header: a .qvb, then a .qvf footer if it has one
-  open?: (r: R) => string; // Show details: the record's own page
+  open?: (r: R) => string | undefined; // Show details: the record's own page, if it has one
 };
 export type Filter<R> = { key: string; label: string; all: string; options: [string, string][]; test?: (r: R, v: string) => boolean };
 export type Sheet<R extends object = any> = {
@@ -139,10 +172,11 @@ export type Sheet<R extends object = any> = {
   id: (r: R) => string; find: (r: R) => string; filters?: Filter<R>[];
   order?: (a: R, b: R) => number; // a set order: the columns do not sort
   link?: (r: R) => string; quick?: Quick<R>; // a row goes to its page, or opens the quick view
+  pick?: RowActs<R>; // rows may be picked, for the selection bar's actions
 };
 
 const PER_PAGE = 25;
-const START = { q: "", f: {} as Record<string, string>, sort: null as string | null, dir: 1, page: 0, peek: null as string | null, at: 0 };
+const START = { q: "", f: {} as Record<string, string>, sort: null as string | null, dir: 1, page: 0, peek: null as string | null, at: 0, picks: new Set<string>() };
 const narrow = () => matchMedia("(max-width: 760px)").matches; // on phones the quick view covers the screen, so focus goes into it
 
 export function ListPage({ title, refresh, actions, banner, groups, tabs, open, f = {} }: {
@@ -171,6 +205,7 @@ export function ListPage({ title, refresh, actions, banner, groups, tabs, open, 
   const rows = all.slice(s.page * PER_PAGE, (s.page + 1) * PER_PAGE);
   const at = Math.max(0, Math.min(s.at, rows.length - 1));
   const peeked = t.quick && s.peek !== null ? t.rows.find((r) => t.id(r) === s.peek) : undefined; // gone after a refresh: the quick view closes
+  const chosen = t.rows.filter((r) => s.picks.has(t.id(r))); // picks stay while the filters and pages change
 
   useEffect(() => {
     if (!focusTo.current) return;
@@ -256,7 +291,9 @@ export function ListPage({ title, refresh, actions, banner, groups, tabs, open, 
                   <button className="btn2" type="button" onClick={() => put({ q: "", f: {}, page: 0, at: 0 })}>Clear filters</button></div>
               ) : (
                 <>
+                  {t.pick && chosen.length > 0 && <SelBar acts={t.pick} rows={chosen} onClear={() => put({ picks: new Set() })} />}
                   <Table label={t.title} cols={t.cols} rows={rows} nameKey={t.nameKey} x={t.x} link={t.link} id={t.id} peek={s.peek} at={at}
+                         pick={t.pick && { on: s.picks, of: all.map(t.id), set: (picks) => put({ picks }) }}
                          onPeek={t.quick ? peek : undefined} sort={s.sort} dir={s.dir}
                          onSort={t.order ? undefined : (k) => { put({ sort: k, dir: s.sort === k ? -s.dir : 1, page: 0, at: 0 }); focusTo.current = `[data-sort="${k}"]`; }} />
                   <div className="tfoot">
@@ -279,7 +316,7 @@ export function ListPage({ title, refresh, actions, banner, groups, tabs, open, 
             <div className="qvh">
               <div className="qvt">
                 <span className="qvp">{q.where(peeked)}</span>
-                {q.open && <a className="btn2" href={q.open(peeked)}>Show details</a>}
+                {q.open?.(peeked) && <a className="btn2" href={q.open(peeked)}>Show details</a>}
                 <button className="ib qvw" type="button" aria-pressed={wide} aria-label={w} title={w} onClick={() => setWide(!wide)}><Icon name={wide ? "shrink" : "expand"} /></button>
                 <button className="ib" type="button" data-close aria-label="Close quick view" title="Close (Esc)"
                         onClick={() => { focusTo.current = `.rn[data-peek="${CSS.escape(s.peek!)}"]`; put({ peek: null }); }}><Icon name="close" /></button>

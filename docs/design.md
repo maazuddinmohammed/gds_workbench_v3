@@ -714,7 +714,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
   Source, the data lake for Bronze); the System picker lists the tenant's own systems (`GET
   /api/tenants/{t}/systems`, from its connections), for both zones. Each makes a draft that opens in the draft pop-up; the old list of changes not saved yet
-  (with Undo) is gone. Left out for now: the quick view.
+  (with Undo) is gone. The quick view came with piece 7.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
   shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
@@ -953,4 +953,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   (a Run, a VS Code push or a web app edit, and by whom), with Review draft. Unlike the prototype, a step shows all of
   the project's drafts, not only those that touch it: the change set list does not say which lists a draft touches.
   Piece 6 was the plan's Overview, Settings, Scope and Context; it is split in two, so Scope and Context are piece 7.
+- **Scope and Context** (piece 7): both on the list page. A list can let rows be picked: a box starts each row, Select
+  all takes every row the filters show (half ticked when some are), and the selection bar offers the page's actions,
+  each a draft of the picked rows it changes. Scope's quick view gives the table's definition (the scope list now
+  carries it), connection, columns and batch column, and Show details opens the table in the Catalog, for the
+  tenant's own tables. Add tables is the prototype's pop-up on the real catalog search. Context lists its groups under
+  their type tags; a group's own page has its context with the selection bar and Edit. The edit pop-up
+  (`Edit.tsx`) is the prototype's: Create group and Edit group take a Status, the group name cannot change once made,
+  and a group's Source system is one of the tenant's systems (it was the systems in scope). The pages still on
+  `proto.tsx` move in pieces 8 to 10.
 

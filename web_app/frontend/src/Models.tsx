@@ -5,11 +5,12 @@
 import { Fragment, useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
+import { makeDraft } from "./Edit";
 import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import {
   ActiveBadge, Check, CheckAll, Commandbar, DetailHead, EditDialog, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger,
-  LockBadge, lockWord, makeDraft, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
+  LockBadge, lockWord, onOff, QuickButton, QuickView, QvDef, QvFacts, QvList, SelectionBar, Tabs, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
 import { brk, latest, whyNoChange } from "./ui";
