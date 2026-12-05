@@ -129,6 +129,7 @@ export type ScopeTable = {
   batch_attribute_name: string | null;
   column_count: number;
   source_system_code: string; // the system its rows come from: for a Bronze copy, its source's (ingestion lineage)
+  object_description: string | null; // the table's definition in the catalog
 };
 export type ScopeRecord = {
   tenant_code: string;

@@ -31,7 +31,8 @@ the shared list page (tabs, filters, table, quick view), tags and pop-ups, with 
 the draft pop-up moved onto them. Piece 3 is Home: the drafts waiting, the tenant lock and the systems. Piece 4 is Review and the change set page.
 Piece 5 is Catalog: the catalog's groups and sheets on the list page, a table's page, and the GDS Export pop-up and
 Import panel in the prototype's look, so they take the theme. Piece 6 is the project's Overview and Settings, with a banner for
-each draft waiting.
+each draft waiting. Piece 7 is Scope and Context: rows picked for the selection bar, the Add tables pop-up, the
+context groups and a group's page, and the prototype's edit pop-up.
 
 ## Next
 
@@ -39,7 +40,7 @@ each draft waiting.
    the app"), one pull request per piece: 1 the frame, start page and themes (done); 2 the shared list page, quick
    view, tags and pop-ups, with Projects, Access and the draft pop-up (done); 3 Home (done); 4 Review and the change set
    page (done); 5 Catalog with import and export (done); 6 the project's Overview and Settings (done); 7 Scope and
-   Context; 8 Profiling, Enrichment, Relationships, Subject areas and the Runs panel; 9 Silver and Gold; 10 Prompts; 11
+   Context (done); 8 Profiling, Enrichment, Relationships, Subject areas and the Runs panel; 9 Silver and Gold; 10 Prompts; 11
    the cleanup (`v2.css`, `atlas.css`, `proto.tsx`, old classes). Then Maaz picks one theme after a demo.
 1. Review the decisions marked "for Maaz to check" in `design.md`, and the GRDM results in the thread summary.
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
