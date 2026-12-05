@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
+import type { IconName } from "./icons";
 import { num, useMinute } from "./ui";
 
 /* tags: a status in colour; a lock is a quiet outline, as it protects a row from Runs rather than warns */
@@ -35,6 +36,36 @@ export function Sel({ label, value, options, onChange, big }: { label: string; v
       <select value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
       <Icon name="down" />
     </label>
+  );
+}
+
+/** A menu on a page header: Export's formats, or a step's Runs. A click outside or Escape closes it. */
+export function Menu({ label, icon, main, off, items }: {
+  label: string; icon: IconName; main?: boolean; off?: string;
+  items: [string, () => void, string?][]; // what it says, what it does, and a word on it
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    const click = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); root.current?.querySelector("button")?.focus(); } };
+    document.addEventListener("click", click);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <div ref={root} className="mnw">
+      <button className={main ? "btn" : "btn2"} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!!off} title={off} onClick={() => setOpen(!open)}>
+        <Icon name={icon} /><span>{label}</span><Icon name="down" className="cv" />
+      </button>
+      {open && (
+        <div className="mnu" role="menu">
+          {items.map(([text, pick, tip]) => <button key={text} type="button" role="menuitem" title={tip} onClick={() => { setOpen(false); pick(); }}>{text}</button>)}
+        </div>
+      )}
+    </div>
   );
 }
 

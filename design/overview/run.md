@@ -55,6 +55,9 @@ The AI steps were designed together on Nov 28 (Maaz). Prompt texts come later.
   holds the tenant lock. It ends at once as `failed`, "Cancelled by <name>.", so the tenant can start its next Run.
   Its work checks before each AI call (and each table, for profiling) and stops: calls already sent finish, nothing
   more is sent, and nothing is saved. A Run that has ended keeps its end; cancelling it again changes nothing.
+- In the web app a step's **Run** button (a menu when the step has more than one kind of Run) opens the Run pop-up,
+  and **Activity** opens the step's Runs, newest first, each with its overview (model, effort, kind, the prompt it
+  used), its log, its AI usage and its draft. `#/run/<id>` is the same view as a page.
 - All steps share one engine, `core/runs.py`. Each step adds only its inputs, its answer shape and how its answer is
   saved.
 

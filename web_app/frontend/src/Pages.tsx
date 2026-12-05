@@ -137,13 +137,14 @@ function CreateProject({ ctx, onClose, onCreated }: { ctx: Ctx; onClose: () => v
   );
 }
 
+/** A Run's own page, as the Activity panel shows it, with the way back to its step. */
 export function RunPage({ ctx, runId }: { ctx: Ctx; runId: number }) {
+  const wf = ctx.runs.find((r) => r.run_id === runId)?.project_workflow ?? "";
+  const step = PATH.flatMap((p) => p.steps).find((k) => workflowsOf(k).includes(wf));
   return (
-    <article className="workflow-detail-page">
-      <header className="workflow-detail-header">
-        <div className="workspace-record-heading"><a className="text-action" href="#/overview">← Back to Overview</a><h1>Run {runId}</h1></div>
-      </header>
-      <section className="detail-section"><RunDetail ctx={ctx} runId={runId} /></section>
-    </article>
+    <div className="doc rpage">
+      <a className="backl" href={step ? `#/${step}` : "#/overview"}><Icon name="left" /><span>Back to {step ? fullOf(step) : "Overview"}</span></a>
+      <RunDetail ctx={ctx} runId={runId} page />
+    </div>
   );
 }

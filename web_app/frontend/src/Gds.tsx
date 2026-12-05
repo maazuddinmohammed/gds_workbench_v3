@@ -2,12 +2,11 @@
 // the page header, the Export pop-up and the Import side panel. The workbook is one sheet per GDS table, named as the
 // GDS loader expects; core/gds.py writes it, checks an uploaded one and moves it to a catalog draft.
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api, download } from "./api";
 import { Icon } from "./icons";
-import type { IconName } from "./icons";
-import { Dialog, DialogHead, Table, Tag } from "./List";
+import { Dialog, DialogHead, Menu, Table, Tag } from "./List";
 import type { Row } from "./Records";
 import { num, whyNoChange } from "./ui";
 
@@ -15,29 +14,6 @@ const GROUPS: Record<string, [string, string]> = {
   reference: ["Reference", "Matched by name"], foundational: ["Foundational", "Export only"],
   tables: ["Tables", "One row per column"], operational: ["Operational", ""],
 };
-
-/** A menu of the formats on the page header, the GDS workbook for now. A click outside or Escape closes it. */
-function Menu({ label, icon, off, onPick }: { label: string; icon: IconName; off?: string; onPick: () => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-    const click = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); root.current?.querySelector("button")?.focus(); } };
-    document.addEventListener("click", click);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", key); };
-  }, [open]);
-  return (
-    <div ref={root} className="mnw">
-      <button className="btn2" type="button" aria-haspopup="menu" aria-expanded={open} disabled={!!off} title={off} onClick={() => setOpen(!open)}>
-        <Icon name={icon} /><span>{label}</span><Icon name="down" className="cv" />
-      </button>
-      {open && <div className="mnu" role="menu"><button type="button" role="menuitem" onClick={() => { setOpen(false); onPick(); }}>GDS workbook (.xlsx)</button></div>}
-    </div>
-  );
-}
 
 /** A box that chooses one sheet or many: ticked when all are chosen, half ticked when some are. */
 const Box = ({ label, chosen, of, strong, onChange }: { label: string; chosen: number; of: number; strong?: boolean; onChange: (on: boolean) => void }) => (
@@ -121,7 +97,7 @@ export function ExportMenu({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Menu label="Export" icon="download" onPick={() => setOpen(true)} />
+      <Menu label="Export" icon="download" items={[["GDS workbook (.xlsx)", () => setOpen(true)]]} />
       {open && <ExportDialog ctx={ctx} onClose={() => setOpen(false)} />}
     </>
   );
@@ -257,7 +233,7 @@ export function ImportMenu({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Menu label="Import" icon="upload" off={ctx.canChange ? undefined : "ACCESS-002: a Viewer can read, not change."} onPick={() => setOpen(true)} />
+      <Menu label="Import" icon="upload" off={ctx.canChange ? undefined : "ACCESS-002: a Viewer can read, not change."} items={[["GDS workbook (.xlsx)", () => setOpen(true)]]} />
       {open && <ImportPanel ctx={ctx} onClose={() => setOpen(false)} />}
     </>
   );

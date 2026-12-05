@@ -961,5 +961,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   their type tags; a group's own page has its context with the selection bar and Edit. The edit pop-up
   (`Edit.tsx`) is the prototype's: Create group and Edit group take a Status, the group name cannot change once made,
   and a group's Source system is one of the tenant's systems (it was the systems in scope). The pages still on
-  `proto.tsx` move in pieces 8 to 10.
+  `proto.tsx` move in pieces 9 to 11.
+- **The Runs panel** (piece 8): the prototype's Run pop-up (the model, effort and extra instructions, or for a no AI
+  step the batch IDs and environment, then the tables to run), its Activity panel (Runs of this step with a state
+  filter, and the picked Run's overview, Run log, AI usage and draft as tabs) and a Run's page. A step with more than
+  one kind of Run has a Run menu (`Menu` in `List.tsx`, also the GDS Export button). A Run's overview names the prompt
+  it used (`get_run` now joins it), linked to its page. Piece 8 was the plan's four Understand steps and the Runs
+  panel; the panel goes first, so those steps are piece 9.
 

@@ -20,7 +20,7 @@ thead th { text-transform: capitalize !important; }
 .tbl { table-layout: auto; min-width: 0; }
 .tbl :is(th, td) { border: 0; background: none; letter-spacing: normal; text-transform: none; font-size: inherit; }
 .tbl .ck { min-width: 0; text-align: left; } /* v2.css sizes and centres every checkbox cell */
-.dlh .eyebrow { letter-spacing: normal; text-transform: none; line-height: 20px; }
+:is(.dlh, .rdh) .eyebrow { letter-spacing: normal; text-transform: none; line-height: 20px; }
 /* Settings, audit columns (Nov 29, Maaz): Column and Data type wide enough for their values, Definition takes the rest. */
 .atlas-audit-table td input:not([type="checkbox"]) { width: 100%; }
 .atlas-audit-table td:nth-child(2) input { min-width: 11rem; }

@@ -216,6 +216,8 @@ export type Run = RunSummary & {
   extra_instructions: string | null;
   reasoning_effort_code: string | null;
   started_by_display_name: string;
+  prompt_id: number | null; // the prompt it used, with its name; none for profiling
+  prompt_name: string | null;
   events: { run_event_stage: string; run_event_status: string; run_event_message: string | null; created_time: string }[];
   usage: { calls: number; input_tokens: number; cached_input_tokens: number; output_tokens: number; cost_usd: number | null };
 };
