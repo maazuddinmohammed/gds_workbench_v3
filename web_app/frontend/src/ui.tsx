@@ -116,8 +116,8 @@ export function partName(part: string) {
   return PART_WORDS[part] ?? part.replaceAll("_", " ");
 }
 
-// SQL as an editor shows it (Nov 29, Maaz): line numbers, keywords, strings, comments, numbers and :placeholders in
-// colour, and a Copy button. A small tokenizer here, no library.
+// SQL as an editor shows it (Nov 29, Maaz): keywords, strings, comments, numbers and :placeholders, each line's
+// parts for SqlBlock to colour. A small tokenizer here, no library.
 const SQL_TOKENS = new RegExp([
   "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)", // comment
   "('(?:[^']|'')*')", // string
@@ -143,23 +143,4 @@ export function sqlLines(sql: string) {
   }
   add("", sql.slice(at));
   return lines;
-}
-
-export function SqlView({ title, note, sql }: { title: string; note?: string; sql: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => navigator.clipboard.writeText(sql).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
-  return (
-    <section className="workspace-sql atlas-sql">
-      <header>
-        <h2>{title}</h2>
-        <span>{note}</span>
-        <button className="text-action" type="button" onClick={copy}>{copied ? "Copied" : "Copy SQL"}</button>
-      </header>
-      <pre className="sql-view"><code>
-        {sqlLines(sql.trimEnd()).map((line, i) => (
-          <span key={i} className="sql-line">{line.map(([kind, text], j) => kind ? <span key={j} className={`sql-${kind}`}>{text}</span> : text)}{"\n"}</span>
-        ))}
-      </code></pre>
-    </section>
-  );
 }

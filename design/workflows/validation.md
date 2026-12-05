@@ -132,6 +132,8 @@ VALIDATION-002 *(Warning)*: a query reads the loaded table, and no table outside
 
 - `core/validation.py` (its context is prepared there), with the starter prompts
   `database/seed/prompts/operational_validation.md` and `dimensional_validation.md`.
+- The web app (Dec 5, the prototype's pages): the groups, a group's checks and a check's page. Add check and Edit
+  check make a draft; a check passes when Query A compares to a value, or to Query B's value when it has one.
 
 ## Decided when we build it
 

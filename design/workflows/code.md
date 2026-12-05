@@ -125,6 +125,8 @@ CODE-004 *(Warning)*: a column is left as a NOT MAPPED placeholder.
 
 - `core/code.py` (its context is prepared there), with the starter prompts
   `database/seed/prompts/operational_code.md` and `dimensional_code.md`.
+- The web app (Dec 5, the prototype's pages): the entities with an applied mapping and their SQL files; a file's page,
+  where the person copies the SQL, edits it as a draft, or runs the entity again.
 
 ## Decided when we build it
 

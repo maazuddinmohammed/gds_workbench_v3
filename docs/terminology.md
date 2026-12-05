@@ -21,7 +21,7 @@ If a new term comes up, add it here.
 | Start page | The web app's first page: your tenants and data stores, one row per code, to open one. |
 | Sidebar | The web app's left column. In a tenant: Home, Review (the change sets), Catalog (the Metadata page), the projects and Settings (Prompts, Access). In a project: its path. Drag its edge to make it wider or narrower; it folds to icons. |
 | Path bar | The bar at the top of every page in a tenant: where you are, the tenant lock and a Run going. |
-| List page | A page that lists records the same way: tabs, a filter row, a table of 25 rows a page, and the quick view. Projects, Access, Review, Catalog, Scope, Context, the Understand steps and the Silver and Gold models and mappings so far; later code, validation and Prompts. A list may let rows be picked for the selection bar. |
+| List page | A page that lists records the same way: tabs, a filter row, a table of 25 rows a page, and the quick view. Projects, Access, Review, Catalog, Scope, Context, the Understand steps and and Silver and Gold so far; later Prompts. A list may let rows be picked for the selection bar. |
 | Selection bar | The bar over a list when rows are picked: how many, and the page's actions on them (lock, unlock, deactivate, activate), each a draft of the rows it changes. |
 | Quick view | The panel at the side of a list page with one record's facts. Show details opens the record's own page; Expand makes it wider. |
 | Tag | A small coloured label for a status, such as Active, Inactive, Locked or Draft. |
