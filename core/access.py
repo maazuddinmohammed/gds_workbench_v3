@@ -354,14 +354,16 @@ def _load_tenant_lock(cur, tenant_id):
 
 
 def list_members(conn, principal_id, tenant_id, via_mcp=False):
-    """The tenant's people for Tenant Access: each member with role, MCP and SQL access and whether they are active, by name.
-    Super Admins are left out: they reach every tenant. Needs MANAGE_TENANT (ACCESS-002), as the page does."""
+    """The tenant's people for Tenant Access: each member with role, MCP and SQL access, whether they are active, and
+    when and by whom they were added, by name. Super Admins are left out: they reach every tenant. Needs MANAGE_TENANT
+    (ACCESS-002), as the page does."""
     require(conn, principal_id, tenant_id, MANAGE_TENANT, via_mcp=via_mcp)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """SELECT p.principal_display_name, p.principal_email, a.tenant_role, a.mcp_access_enabled,
-                      a.sql_access_enabled, p.is_active
+                      a.sql_access_enabled, p.is_active, a.granted_time, g.principal_display_name AS granted_by_display_name
                  FROM security.tenant_principal_access AS a JOIN security.principal AS p USING (principal_id)
+                 JOIN security.principal AS g ON g.principal_id = a.granted_by_principal_id
                 WHERE a.tenant_id = %s AND NOT p.is_super_admin ORDER BY lower(p.principal_display_name)""",
             (tenant_id,),
         )

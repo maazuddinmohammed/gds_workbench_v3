@@ -7,6 +7,9 @@ import type { ChangeSet, Project, RunSummary } from "./api";
 import { STATE_WORD, stateOf, workflowsOf } from "./Frame";
 import { sourceName, StatusBadge } from "./Review";
 import { RunDetail } from "./RunPanel";
+import { Icon } from "./icons";
+import { Clip, Dialog, DialogHead, ListPage, LockTag, Refresher } from "./List";
+import type { Sheet } from "./List";
 import { Badge, DraftBanner, num, RefreshButton, useWaitingDraft, when, whyNoChange } from "./ui";
 import type { BadgeKind } from "./ui";
 
@@ -94,87 +97,69 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
 // #/projects/new opens Create Project, from here or from the + beside Projects in the sidebar.
 export function ProjectsPage({ ctx, projects, creating, onOpen }: { ctx: Ctx; projects: Project[]; creating: boolean; onOpen: (id: number) => void }) {
   const why = whyNoChange(ctx);
+  const sheet: Sheet<Project> = {
+    title: "Projects", one: "project", many: "projects", none: "No projects yet.", rows: projects, nameKey: "project_name",
+    id: (p) => String(p.project_id), find: (p) => `${p.project_name} ${p.project_description ?? ""}`, link: (p) => `#/project/${p.project_id}`,
+    cols: [
+      { key: "project_name", label: "Project" },
+      { key: "project_description", label: "Description", show: (p) => <Clip text={p.project_description} /> },
+      { key: "project_version", label: "Version", num: true, show: (p) => `v${p.project_version}` },
+      { key: "is_locked", label: "Lock status", show: (p) => (p.is_locked ? <LockTag /> : <span className="dim">Unlocked</span>) },
+    ],
+  };
   return (
-    <section className="projects-page" aria-labelledby="projects-heading">
-      <header className="projects-commandbar">
-        <div><h1 id="projects-heading">Projects</h1></div>
-        <div className="projects-ledger-actions">
-          <button className="button button-primary button-small" type="button" disabled={!!why} title={why} onClick={() => ctx.go("#/projects/new")}>Create Project</button>
-        </div>
-      </header>
+    <>
+      <ListPage title="Projects" refresh={<Refresher data={projects} onClick={ctx.refresh} />} tabs={{ all: sheet }}
+                actions={<button className="btn" type="button" disabled={!!why} title={why} onClick={() => ctx.go("#/projects/new")}><Icon name="plus" /><span>Create project</span></button>} />
       {creating && <CreateProject ctx={ctx} onClose={() => ctx.go("#/projects")}
-                                  onCreated={(id) => { ctx.refresh(); onOpen(id); ctx.go("#/overview"); }} />}
-      <div className="projects-table-scroll table-scroll ledger-grid" role="region" tabIndex={0} aria-label="Projects">
-        <table>
-          <thead><tr><th>Project</th><th>Version</th><th>Lock status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {projects.map((p) => (
-              <tr key={p.project_id}>
-                <td><span className="project-name"><strong>{p.project_name}</strong><span>{p.project_description}</span></span></td>
-                <td>v{p.project_version}</td>
-                <td><Badge kind={p.is_locked ? "warning" : "neutral"}>{p.is_locked ? "Locked" : "Unlocked"}</Badge></td>
-                <td>
-                  <button className="button button-secondary button-small" type="button" onClick={() => { onOpen(p.project_id); ctx.go("#/overview"); }}>Open</button>
-                </td>
-              </tr>
-            ))}
-            {projects.length === 0 && <tr><td colSpan={4}><div className="surface-state compact">No projects yet.</div></td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                                  onCreated={(id, name) => { ctx.refresh(); onOpen(id); ctx.go("#/overview"); ctx.tell(`Created ${name} at version 1. Its path starts with Scope.`); }} />}
+    </>
   );
 }
 
-// Create Project, as the prototype draws it: name, description, and one Silver and one Gold schema to start with.
+// Create project, as the prototype draws it: name, description, and one Silver and one Gold schema to start with.
 // Saved directly at version 1 (a new project has no version for a draft to build on); the rest is on Settings.
-function CreateProject({ ctx, onClose, onCreated }: { ctx: Ctx; onClose: () => void; onCreated: (id: number) => void }) {
-  const [f, setF] = useState({ name: "", desc: "", silver: "silver", silverDesc: "", gold: "gold", goldDesc: "" });
+// The name must be filled in and not used by another project in the tenant, as the backend checks (PROJECT-001).
+function CreateProject({ ctx, onClose, onCreated }: { ctx: Ctx; onClose: () => void; onCreated: (id: number, name: string) => void }) {
+  const [f, setF] = useState({ name: "", desc: "", silver: "", silverDesc: "", gold: "", goldDesc: "" });
+  const [error, setError] = useState("");
   const schema = (name: string, desc: string) => (name.trim() ? [{ schema_name: name.trim(), description: desc.trim() || null }] : []);
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!f.name.trim()) return setError("Give the project a name.");
     api<{ project_id: number }>("POST", `/api/tenants/${ctx.tenant.tenant_id}/projects`, {
       project_name: f.name, project_description: f.desc,
       operational_schemas: schema(f.silver, f.silverDesc), dimensional_schemas: schema(f.gold, f.goldDesc),
-    }).then((r) => onCreated(r.project_id)).catch(ctx.showError);
+    }).then((r) => onCreated(r.project_id, f.name.trim())).catch((e) => setError(e.message));
   }
-  const schemaCard = (label: string, k: "silver" | "gold") => (
-    <details className="create-project-settings project-schema-settings" open>
-      <summary>{label} schemas<span>1</span></summary>
-      <div className="create-project-fields">
-        <fieldset className="project-schema-row is-editing">
-          <label><span>Schema name</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
-          <label><span>Description</span><textarea rows={1} value={f[`${k}Desc`]} onChange={(e) => setF({ ...f, [`${k}Desc`]: e.target.value })} /></label>
-        </fieldset>
-      </div>
-    </details>
+  const field = (label: string, k: keyof typeof f, more: object = {}) => (
+    <label className="fld"><span>{label}</span><input autoComplete="off" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...more} /></label>
+  );
+  const card = (name: string, k: "silver" | "gold") => (
+    <fieldset className="scard top">
+      <legend>{name} schema</legend>
+      <div className="efields">{field("Schema name", k, { placeholder: `${k}_sales` })}{field("Description", `${k}Desc`)}</div>
+    </fieldset>
   );
   return (
-    <div className="dialog-scrim" role="presentation" onClick={onClose}>
-      <section className="run-configuration-dialog create-project-dialog" role="dialog" aria-modal="true" aria-label="Create Project" onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-header">
-          <div><small>{ctx.tenant.tenant_name}</small><h2>Create Project</h2></div>
-          <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
-        </header>
-        <form className="project-definition-form" onSubmit={submit}>
-          <fieldset className="create-project-fields">
-            <div className="project-definition-identity">
-              <label><span>Project name <small>Required</small></span><input required autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-              <label><span>Description</span><textarea rows={2} value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></label>
-            </div>
-            <p className="field-help">Add tables to Scope after creating the Project. Model settings, sample settings and AI defaults are on the Project's Settings page.</p>
-            {schemaCard("Silver", "silver")}{schemaCard("Gold", "gold")}
-          </fieldset>
-          <footer className="dialog-actions">
-            <p>Created in {ctx.tenant.tenant_name} at version 1.</p>
-            <div>
-              <button className="button button-secondary" type="button" onClick={onClose}>Cancel</button>
-              <button className="button button-primary" type="submit">Create Project</button>
-            </div>
-          </footer>
-        </form>
-      </section>
-    </div>
+    <Dialog label="Create project" cls="wide" onClose={onClose}>
+      <form className="gds" noValidate onSubmit={submit}>
+        <DialogHead eyebrow={ctx.tenant.tenant_name} title="Create project" onClose={onClose} />
+        <div className="efields">
+          <label className="fld"><span>Project name <i>Required</i></span>
+            <input autoComplete="off" maxLength={255} data-autofocus aria-invalid={!!error} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label className="fld"><span>Description</span><textarea rows={2} value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></label>
+        </div>
+        {error && <p className="err"><Icon name="alert" />{error}</p>}
+        <p className="dlp">Add tables to Scope after creating the project. Model settings, sample settings and AI defaults are on the project’s Settings page.</p>
+        {card("Silver", "silver")}{card("Gold", "gold")}
+        <div className="dlgf">
+          <p className="dlfn">Created in {ctx.tenant.tenant_name} at version 1.</p>
+          <button className="btn2" type="button" onClick={onClose}>Cancel</button>
+          <button className="btn" type="submit">Create project</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

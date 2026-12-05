@@ -15,6 +15,11 @@ main a { cursor: pointer; }
 /* Every table heading: each word starts with a capital (Nov 29, Maaz: "Customer Name", not "CustomerName"). Important,
    because v2.css sets the headings' case in many page rules. */
 thead th { text-transform: capitalize !important; }
+.tbl > thead th { text-transform: none !important; } /* not the prototype's tables, which say their headings as written */
+/* v2.css's rules kept off the prototype's parts (List.tsx) until v2.css goes: its bare table rules and its eyebrow. */
+.tbl { table-layout: auto; min-width: 0; }
+.tbl :is(th, td) { border: 0; background: none; letter-spacing: normal; text-transform: none; font-size: inherit; }
+.dlh .eyebrow { letter-spacing: normal; text-transform: none; line-height: 18px; }
 /* Settings, audit columns (Nov 29, Maaz): Column and Data type wide enough for their values, Definition takes the rest. */
 .atlas-audit-table td input:not([type="checkbox"]) { width: 100%; }
 .atlas-audit-table td:nth-child(2) input { min-width: 11rem; }
@@ -52,6 +57,3 @@ thead th { text-transform: capitalize !important; }
 .atlas-addmap-find > label:first-child input { min-height: 2.4rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line-strong);
   border-radius: var(--radius-small); background: rgb(255 255 255 / 90%); font: inherit; font-size: 0.8rem; color: var(--ink); }
 .atlas-addmap-find .checkbox-field { white-space: nowrap; padding-bottom: 0.6rem; }
-/* A draft's pop-up (Dec 4, Maaz): Show details on the left, Reject and Apply on the right. */
-.atlas-draft-dialog > footer > :first-child { margin-right: auto; }
-.atlas-draft-dialog > .atlas-banner { margin: 1rem 0 0; }

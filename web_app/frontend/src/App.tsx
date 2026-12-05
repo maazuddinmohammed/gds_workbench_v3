@@ -35,6 +35,7 @@ export type Ctx = {
 };
 
 setTheme(localStorage.getItem("atlas-theme") ?? "navy"); // Navy until another is picked
+const MOVED = ["projects", "access"]; // pages already in the prototype's design draw their own page; the rest keep v2's frame until moved
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash || "#/home");
@@ -163,7 +164,7 @@ export function App() {
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <main className="panel fpanel">
         <PathBar ctx={ctx} crumbs={crumbsOf(ctx, page, args)} runs={runs} home={page === "home"} onMenu={() => setDrawer(!drawer)} />
-        <div key={drafts} className={inProject ? "project-workspace" : "workspace"}>
+        <div key={drafts} className={MOVED.includes(page) ? undefined : inProject ? "project-workspace" : "workspace"}>
           {page === "metadata" ? <MetadataPage ctx={ctx} /> : pages}
         </div>
       </main>
