@@ -24,6 +24,9 @@ export function whyNoChange(ctx: Ctx) {
 
 export const num = (n: number) => n.toLocaleString("en-US");
 
+/** A Silver or Gold step's key, as the sidebar's path names them (Dec 5, Maaz: each layer has its own steps). */
+export const stepOf = (m: "operational" | "dimensional", part: string) => `${m === "operational" ? "op" : "dim"}-${part}`;
+
 /** A long name in a table may go onto two lines, split at the underscore or dot nearest its middle, never inside a
  * word; a short name stays on one line (Nov 29, Maaz). */
 export function brk(name: unknown) {

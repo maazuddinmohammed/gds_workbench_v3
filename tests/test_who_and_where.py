@@ -81,3 +81,12 @@ def test_a_switched_off_user_is_refused(demo):
 def test_each_tenant_says_what_your_role_may_do(demo):
     permissions = {t.tenant_code: t.permissions for t in my_tenants(demo.conn, demo.cara)}
     assert permissions == {"CONTOSO": ["CHANGE", "MANAGE_TENANT", "READ"], "SHARED": ["READ"]}
+
+
+def test_each_tenant_counts_its_active_projects_and_names_its_active_connections(cat):
+    demo = cat.demo
+    demo.conn.execute("UPDATE project.project SET is_active = FALSE WHERE project_id = %s", (demo.hr,))
+    cat.connection(cat.gds, "gds_ca")
+    demo.conn.execute("UPDATE core.connection SET is_active = FALSE WHERE connection_id = %s", (cat.erp_db,))
+    got = {t.tenant_code: (t.project_count, t.connection_codes) for t in my_tenants(demo.conn, demo.sam)}
+    assert got == {"CONTOSO": (1, []), "ERP": (0, []), "FABRIKAM": (0, []), "GDS": (0, ["gds_ca", "gds_us"]), "SHARED": (0, [])}

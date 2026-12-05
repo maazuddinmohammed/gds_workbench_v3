@@ -114,6 +114,8 @@ class MyTenant:
     data_lake_connection: dict | None  # row key of the lake connection its Bronze, Silver and Gold land in
     tenant_metadata_version: int
     is_metadata_locked: bool  # catalog lock (CHANGE-SET-011)
+    project_count: int  # its active projects, for the start page
+    connection_codes: list[str]  # its active connections; the start page lists a data store's
     role: str
     mcp_access_enabled: bool  # your MCP access in this tenant (ACCESS-004); Super Admins always have it
     sql_access_enabled: bool  # your SQL access in this tenant (ACCESS-010); Super Admins always have it
@@ -184,7 +186,12 @@ def my_tenants(conn, principal_id):
                           'tenant_code', ct.tenant_code, 'system_code', s.system_code,
                           'connection_code', c.connection_code) END AS data_lake_connection,
                       coalesce(u.is_super_admin OR a.mcp_access_enabled, FALSE) AS mcp_access_enabled,
-                      coalesce(u.is_super_admin OR a.sql_access_enabled, FALSE) AS sql_access_enabled
+                      coalesce(u.is_super_admin OR a.sql_access_enabled, FALSE) AS sql_access_enabled,
+                      (SELECT count(*) FROM project.project AS p WHERE p.tenant_id = t.tenant_id AND p.is_active)
+                          AS project_count,
+                      ARRAY(SELECT tc.connection_code FROM core.connection AS tc
+                             WHERE tc.tenant_id = t.tenant_id AND tc.is_active ORDER BY tc.connection_code)
+                          AS connection_codes
                  FROM core.tenant AS t
                  JOIN security.principal AS u ON u.principal_id = %(p)s
                  LEFT JOIN security.tenant_principal_access AS a

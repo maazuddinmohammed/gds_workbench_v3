@@ -77,6 +77,8 @@ export type Tenant = {
   tenant_metadata_version: number;
   data_lake_connection: { system_code: string; tenant_code: string; connection_code: string } | null;
   is_metadata_locked: boolean;
+  project_count: number;
+  connection_codes: string[];
   role: Role;
   permissions: Permission[];
 };

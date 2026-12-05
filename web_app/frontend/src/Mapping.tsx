@@ -13,7 +13,7 @@ import {
   QuickView, QvDef, QvFacts, QvList, SelectionBar, toggled,
 } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { brk, latest, whyNoChange } from "./ui";
+import { brk, latest, stepOf, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
 const NAME = { operational: "Silver", dimensional: "Gold" };
@@ -23,20 +23,12 @@ type Table = { alias: string; role: string; object_schema?: string; object_name?
 const tableName = (t: Table) => (t.object_name ? `${t.object_schema}.${t.object_name}` : `${t.operational_entity_schema_name}.${t.operational_entity_name}`);
 const where = (t: Table) => (t.object_name ? "Scope table" : "Silver entity");
 
-export function LayerSwitch({ m, onChange }: { m: M; onChange: (m: M) => void }) {
-  return (
-    <div className="mapping-layer-header">
-      <nav className="target-layer-switch" aria-label="Layer">
-        {(["operational", "dimensional"] as M[]).map((l) => (
-          <a key={l} href="#" className={m === l ? "is-active" : ""} onClick={(e) => { e.preventDefault(); onChange(l); }}>{NAME[l]}</a>
-        ))}
-      </nav>
-      <span>{m === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span>
-    </div>
-  );
-}
+/** What a layer maps from and to. Silver and Gold each have their own steps in the sidebar (Dec 5, Maaz). */
+export const LayerNote = ({ m }: { m: M }) => (
+  <div className="mapping-layer-header"><span>{m === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span></div>
+);
 
-export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: ViewProps) {
+export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) {
   const mappings = useRecords(ctx, `${m}_object_mapping`, version);
   const lines = useRecords(ctx, `${m}_attribute_mapping`, version);
   const entities = useRecords(ctx, `${m}_entity`, version);
@@ -93,7 +85,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
     <div className="mapping-workspace workflow-command-center">
       <h1 className="project-section-title sr-only">Mapping</h1>
       <header className="workflow-commandbar mapping-commandbar project-section-toolbar">
-        <div className="workflow-command-context mapping-command-context"><LayerSwitch m={m} onChange={(l) => { setLayer(l); setPicked(new Set()); setSystem("all"); }} /></div>
+        <div className="workflow-command-context mapping-command-context"><LayerNote m={m} /></div>
         <div className="workflow-command-actions">
           <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
           {bar.activity}{bar.refresh}
@@ -129,7 +121,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
               <td>{String(x.system_code)}</td>
               <td>{order.get(ent(m, x)) === 1e9 ? "—" : order.get(ent(m, x))}</td>
               <td>{String(x[`${m}_entity_schema_name`])}</td>
-              <td><a className="text-action" href={`#/step/mapping/${encodeURIComponent(mapKey(m, x))}`}><strong>{brk(x[`${m}_entity_name`])}</strong></a></td>
+              <td><a className="text-action" href={`#/step/${stepOf(m, "mapping")}/${encodeURIComponent(mapKey(m, x))}`}><strong>{brk(x[`${m}_entity_name`])}</strong></a></td>
               <td>{linesOf(x).length}</td>
               <td>{onOff(x.is_active)}</td>
               <td>{lockWord(x.is_locked)}</td>
@@ -143,7 +135,7 @@ export function MappingView({ ctx, detail, version, layer: m, setLayer, bar }: V
                              attributes={attributes} onClose={() => setAdding(false)} />}
       {q && (
         <QuickView title={`${q[`${m}_entity_name`]} · ${q.system_code}`} sub={`${q[`${m}_entity_schema_name`]} · ${NAME[m]} mapping`}
-                   href={`#/step/mapping/${encodeURIComponent(mapKey(m, q))}`} onClose={() => setQuick(null)}>
+                   href={`#/step/${stepOf(m, "mapping")}/${encodeURIComponent(mapKey(m, q))}`} onClose={() => setQuick(null)}>
           <QvDef text={q[`${m}_object_mapping_transformation`]} />
           <QvFacts pairs={[["Source tables", ((q[`${m}_object_mapping_tables`] as Table[]) ?? []).map((t) => `${tableName(t)} (${t.role})`).join(", ")],
             ["Filter criteria", String(q[`${m}_object_mapping_row_filter`] ?? "All rows")], ["Load order", String(order.get(ent(m, q)) ?? "—")], ["Lock", lockWord(q.is_locked)]]} />
@@ -172,17 +164,17 @@ function MappingPage({ ctx, m, mapping: x, entity: e, lines, attributes, attrSou
     const alias = aliasOf.get(table.toLowerCase());
     return alias ? [{ alias, table, column }] : [];
   });
-  const editHref = `#/step/mapping/${encodeURIComponent(mapKey(m, x))}|edit`;
+  const editHref = `#/step/${stepOf(m, "mapping")}/${encodeURIComponent(mapKey(m, x))}|edit`;
   const byAttr = new Map(lines.map((l) => [String(l[`${m}_attribute_name`]), l]));
   const targets = attributes.filter((a) => a.is_active && !a.is_surrogate_key)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
   const why = x.is_locked ? "This mapping is locked. Unlock it first." : whyNoChange(ctx);
-  const codeOf = "#/step/code";
+  const codeOf = `#/step/${stepOf(m, "code")}`;
   return (
     <div className="mapping-workspace">
       <article className="workflow-detail-page mapping-detail-page mapping-object-detail">
         <header className="workflow-detail-header mapping-detail-heading workspace-entity-heading">
-          <a href="#/step/mapping" className="text-action">← Back to {NAME[m]} Mapping</a>
+          <a href={`#/step/${stepOf(m, "mapping")}`} className="text-action">← Back to {NAME[m]} Mapping</a>
           <div className="mapping-detail-identity">
             <div className="mapping-detail-name workspace-record-heading">
               <h1>{String(x[`${m}_entity_name`])}</h1>
@@ -263,7 +255,7 @@ function MappingEdit({ ctx, m, mapping: x, lines, attributes, silver, isNew }: P
   useEffect(() => setTexts(fromLines()), [lines.length]); // the lines arrive after the page opens
   const [top, setTop] = useState({ logic: String(x[`${m}_object_mapping_transformation`] ?? ""), keep: String(x[`${m}_object_mapping_row_filter`] ?? ""),
     query: String(x[`${m}_object_mapping_sample_query`] ?? "") });
-  const back = isNew ? "#/step/mapping" : `#/step/mapping/${encodeURIComponent(mapKey(m, x))}`;
+  const back = isNew ? `#/step/${stepOf(m, "mapping")}` : `#/step/${stepOf(m, "mapping")}/${encodeURIComponent(mapKey(m, x))}`;
   const why = whyNoChange(ctx);
   const targets = attributes.filter((a) => a.is_active && !a.is_surrogate_key)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
@@ -444,7 +436,7 @@ function AddMapping({ m, entities, mappings, systemsFor, attributes, onClose }: 
                              disabled={mapped.has(x.id)} onChange={() => setPicked(x.id)} />
                     </td>
                     <th scope="row">{x.key}</th><td>{x.system}</td><td>{lines(x.key)}</td>
-                    <td>{mapped.has(x.id) ? <a className="text-action" href={`#/step/mapping/${encodeURIComponent(x.id)}`} onClick={onClose}>Open it</a> : "None yet"}</td>
+                    <td>{mapped.has(x.id) ? <a className="text-action" href={`#/step/${stepOf(m, "mapping")}/${encodeURIComponent(x.id)}`} onClick={onClose}>Open it</a> : "None yet"}</td>
                   </tr>
                 ))}
                 {!shown.length && <tr><td colSpan={5}><div className="surface-state compact">{!pairs.length ? `The ${NAME[m]} model names no source system for any entity yet.`
@@ -458,7 +450,7 @@ function AddMapping({ m, entities, mappings, systemsFor, attributes, onClose }: 
           <div>
             <button className="button button-secondary button-small" type="button" onClick={onClose}>Cancel</button>
             {picked
-              ? <a className="button button-primary button-small" href={`#/step/mapping/${encodeURIComponent(`${picked}|new`)}`} onClick={onClose}>Start mapping</a>
+              ? <a className="button button-primary button-small" href={`#/step/${stepOf(m, "mapping")}/${encodeURIComponent(`${picked}|new`)}`} onClick={onClose}>Start mapping</a>
               : <button className="button button-primary button-small" type="button" disabled title="Pick an entity and system first">Start mapping</button>}
           </div>
         </footer>

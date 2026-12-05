@@ -140,7 +140,7 @@ function AreaPage({ ctx, area: a, data }: { ctx: Ctx; area: Row; data: ReturnTyp
   const grain = new Map(grains.map((g) => [tableKey(g), g.object_grain]));
   const tables = data.tablesOf(a.subject_area_name);
   const built = data.entitiesOf(a.subject_area_name);
-  const ents = [...built.silver.map((e) => ["Silver", "operational", e, "silver"] as const), ...built.gold.map((e) => ["Gold", "dimensional", e, "gold"] as const)];
+  const ents = [...built.silver.map((e) => ["Silver", "operational", e, "op-model"] as const), ...built.gold.map((e) => ["Gold", "dimensional", e, "dim-model"] as const)];
   return (
     <article className="workflow-detail-page">
       <DetailHead back="#/step/subject-areas" label="Subject Areas" title={String(a.subject_area_name)}

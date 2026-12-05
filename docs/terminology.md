@@ -18,6 +18,10 @@ If a new term comes up, add it here.
 | Bridge | How project files move between laptop and server without passing through the AI: **pull**, **check**, **push**. There are two ways in, using the same MCP tools and the same storage path: the Terminal Bridge and the Extension Bridge. |
 | Terminal Bridge | The AI runs short commands in a terminal (the helper script) to pull and push. Works with any AI tool that has the MCP connection. |
 | Extension Bridge | The Atlas Bridge extension for VS Code (`bridge/`): Pull, Push (which checks) and Open Local Workbench, signed in through VS Code. |
+| Start page | The web app's first page: your tenants and data stores, one row per code, to open one. |
+| Sidebar | The web app's left column. In a tenant: Home, Review (the change sets), Catalog (the Metadata page), the projects and Settings (Prompts, Access). In a project: its path. Drag its edge to make it wider or narrower; it folds to icons. |
+| Path bar | The bar at the top of every page in a tenant: where you are, the tenant lock and a Run going. |
+| Theme | One set of the web app's colours: Navy (the default), Cobalt, KPMG Blue, Ice or Grey. Picked at the sidebar's foot and kept in the browser. |
 | Helper script | `atlas.py`, shipped with the plugin: pull, push and view (the Local Workbench). It only moves and shows files; no rules and no sign-in of its own. |
 | Upload link, download link | Short-lived signed links to Azure storage that the MCP server hands out, so files go between laptop and storage directly. Pull gives a download link, push an upload link. |
 | Local Workbench | One HTML page that shows the pulled project folder and the problems the server sent back at the last load. View only; no rules of its own. |
@@ -62,7 +66,7 @@ If a new term comes up, add it here.
 | Zone | **Source** (original system), **Bronze** (ingested), **Silver** (modeled), **Gold** (dimensional). |
 | Table / Column | A registered physical table and its columns (tables `core.object` / `core.attribute`, as in v2). |
 | Source tenant | The tenant a table belongs to: whose data it is (`core.object.source_tenant_id`). Decides who sees it, scope and locks. A Bronze copy of ERP's table is ERP's even though it sits in the lake. |
-| Data lake tenant | A tenant with `is_data_lake`. All its connections are lake instances, such as GDS US or GDS Canada. |
+| Data lake tenant | A tenant with `is_data_lake`. All its connections are lake instances, such as GDS US or GDS Canada. The start page calls it a **data store**. |
 | Data lake connection | The lake instance a tenant's Bronze, Silver and Gold tables land in (`core.tenant.data_lake_connection_id`). |
 | Ingestion lineage | Which Bronze table and column came from which Source table and column. |
 | Pipeline tables | Ingestion and processing setup: copy groups, members, processes, notebooks and their reference lists. |
@@ -81,6 +85,7 @@ If a new term comes up, add it here.
 | Project | One modeling effort inside a tenant. |
 | Scope | The tables a project works on (v2: Project Input Scope). |
 | Step | One part of the workflow: profiling, object and attribute enrichment, relationships, subject areas, Silver model, Gold model, Silver and Gold mapping, code and validation. |
+| Path | A project's steps in order, in four phases: **Prepare** (Scope, Context), **Understand** (Profiling, Enrichment, Relationships, Subject areas), **Silver** and **Gold** (each Model, Mapping, Code, Validation). The sidebar shows it inside a project, a dot per step: green done, amber a draft waiting, red failed, violet running, a grey ring not run yet. |
 | Run | Pressing Run on a step. It ends in a draft. Two kinds in the web app: **one shot** and **tool based**. Only one Run at a time per tenant. |
 | Run log | The stages of a Run, shown while it runs (`application.run_event`). |
 | Provider | How the app calls a group of AI models: one piece of calling code in `core/`, for example `foundry_openai`. Replaces v2's SDK. |

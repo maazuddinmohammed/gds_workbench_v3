@@ -6,10 +6,10 @@ import { useState } from "react";
 import type { Ctx } from "./App";
 import { useRecords } from "./Records";
 import type { Row } from "./Records";
-import { LayerSwitch } from "./Mapping";
+import { LayerNote } from "./Mapping";
 import { EditDialog, Facts, FilterClear, FilterInput, FilterSelect, FilterToggle, Ledger, QuickButton, QuickView, QvFacts, Tabs } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { Badge, brk, latest, newest, SqlView, whyNoChange } from "./ui";
+import { Badge, brk, latest, newest, SqlView, stepOf, whyNoChange } from "./ui";
 
 const State = ({ stale }: { stale: boolean }) => <Badge kind={stale ? "stale" : "success"}>{stale ? "Stale" : "Current"}</Badge>;
 
@@ -20,7 +20,7 @@ const ent = (m: M, r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_
 const fileKey = (m: M, f: Row) => `${ent(m, f)}|${f[`${m}_file_name`]}`;
 const copy = (text: string) => navigator.clipboard.writeText(text);
 
-export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: ViewProps) {
+export function CodeView({ ctx, detail, version, layer: m, bar }: ViewProps) {
   const entities = useRecords(ctx, `${m}_entity`, version);
   const mappings = useRecords(ctx, `${m}_object_mapping`, version).filter((x) => x.is_active);
   const lines = useRecords(ctx, `${m}_attribute_mapping`, version);
@@ -48,7 +48,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
       <header className="workflow-commandbar code-generation-commandbar project-section-toolbar">
         <div className="workflow-command-context code-generation-command-context">
           <h1 className="project-section-title sr-only">Code</h1>
-          <LayerSwitch m={m} onChange={setLayer} />
+          <LayerNote m={m} />
           <Tabs items={[["entities", "Entities"], ["files", "SQL files", files.length]]} value={tab} onChange={setTab} />
         </div>
         <div className="workflow-command-actions code-generation-command-actions">
@@ -92,7 +92,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
                   <td><span className="code-source-systems"><span className="chip-list">{mapsOf(k).map((x) => <span key={String(x.system_code)}>{String(x.system_code)}</span>)}</span></span></td>
                   <td><span className="code-mapping-count"><strong>{mapsOf(k).length}</strong><span>{mapsOf(k).length === 1 ? "mapping" : "mappings"}</span></span></td>
                   <td>{fs.length ? <span className="code-artifact-cell"><State stale={fs.some(stale)} /><small>{fs.length} {fs.length === 1 ? "file" : "files"} · {latest(fs)}</small></span> : <Badge kind="neutral">No file</Badge>}</td>
-                  <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}>{brk(x[`${m}_file_name`])}</a>)
+                  <td>{fs.length ? fs.map((x) => <a key={fileKey(m, x)} className="code-artifact-links text-action" href={`#/step/${stepOf(m, "code")}/${encodeURIComponent(fileKey(m, x))}`}>{brk(x[`${m}_file_name`])}</a>)
                     : <span className="unavailable-action">Not written yet</span>}</td>
                   <td><span className="row-actions">
                     {fs[0] && <QuickButton open={quick === fileKey(m, fs[0])} label={String(fs[0][`${m}_file_name`])} onClick={() => setQuick(quick === fileKey(m, fs[0]) ? null : fileKey(m, fs[0]))} />}
@@ -109,7 +109,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
                   head={<><th>File</th><th>Source systems</th><th>State</th><th>Written</th><th>Size</th><th>Actions</th></>}>
             {files.map((x) => (
               <tr key={fileKey(m, x)}>
-                <td><a className="text-action" href={`#/step/code/${encodeURIComponent(fileKey(m, x))}`}><strong>{brk(x[`${m}_file_name`])}</strong></a></td>
+                <td><a className="text-action" href={`#/step/${stepOf(m, "code")}/${encodeURIComponent(fileKey(m, x))}`}><strong>{brk(x[`${m}_file_name`])}</strong></a></td>
                 <td>{systemsOf(x).join(", ")}</td>
                 <td><State stale={stale(x)} /></td>
                 <td>{latest([x])}</td>
@@ -121,7 +121,7 @@ export function CodeView({ ctx, detail, version, layer: m, setLayer, bar }: View
         )}
       </section>
       {q && (
-        <QuickView title={String(q[`${m}_file_name`])} sub={ent(m, q)} href={`#/step/code/${encodeURIComponent(fileKey(m, q))}`} onClose={() => setQuick(null)}>
+        <QuickView title={String(q[`${m}_file_name`])} sub={ent(m, q)} href={`#/step/${stepOf(m, "code")}/${encodeURIComponent(fileKey(m, q))}`} onClose={() => setQuick(null)}>
           <QvFacts pairs={[["Source systems", systemsOf(q).join(", ")], ["Mappings", mapsOf(ent(m, q)).length], ["Written", latest([q])],
             ["Size", `${String(q[`${m}_code_text`] ?? "").length} bytes`]]} />
           <section><h3>SQL<span>first lines</span></h3><pre className="atlas-quick-code">{String(q[`${m}_code_text`] ?? "").split("\n").slice(0, 6).join("\n")}</pre></section>
@@ -143,7 +143,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar, stale }: {
       <article className="workflow-detail-page code-generation-detail-page">
         <header className="workflow-detail-header code-generation-detail-header workspace-entity-heading">
           <div className="workspace-record-heading">
-            <a href="#/step/code" className="text-action">← Back to {NAME[m]} Code</a>
+            <a href={`#/step/${stepOf(m, "code")}`} className="text-action">← Back to {NAME[m]} Code</a>
             <h1>{String(file[`${m}_file_name`])}</h1>
           </div>
           <div className="code-generation-detail-actions">
@@ -168,7 +168,7 @@ function CodeFile({ ctx, m, file, systems, mappings, entities, bar, stale }: {
             {mappings.map((x) => (
               <tr key={String(x.system_code)}>
                 <td>{String(x.system_code)}</td><td>{String(x[`${m}_entity_schema_name`])}</td><td>{String(x[`${m}_entity_name`])}</td><td>{String(order ?? "—")}</td>
-                <td><a className="text-action" href={`#/step/mapping/${encodeURIComponent(`${ent(m, x)}|${x.system_code}`)}`}>Show mapping</a></td>
+                <td><a className="text-action" href={`#/step/${stepOf(m, "mapping")}/${encodeURIComponent(`${ent(m, x)}|${x.system_code}`)}`}>Show mapping</a></td>
               </tr>
             ))}
           </Ledger>
