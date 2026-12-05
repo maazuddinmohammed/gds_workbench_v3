@@ -338,7 +338,9 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   const project: [string, string] = [ctx.project?.project_name ?? "Project", "#/overview"];
   const key = page === "step" ? `step/${args[0]}` : page;
   const table = ["profiling", "enrichment", "op-model", "dim-model"].includes(args[0]); // a table or entity page says its name, without its schema
-  const item = page === "step" ? (table ? detail(args[1]).split(".").at(-1)! : detail(args[1])) : page === "context" ? detail(args[0]) : "";
+  const [what, system] = decodeURIComponent(args[1] ?? "").split("|"); // a mapping says its entity and system
+  const item = page === "step" ? (args[0].endsWith("-mapping") && system ? `${what.split(".").at(-1)} · ${system}` : table ? what.split(".").at(-1)! : what)
+    : page === "context" ? detail(args[0]) : "";
   if (page === "run") return [tenant, project, [`Run ${args[0]}`]];
   if (page === "overview") return [tenant, project, ["Overview"]];
   return item ? [tenant, project, [fullOf(key), `#/${key}`], [item]] : [tenant, project, [fullOf(key)]];

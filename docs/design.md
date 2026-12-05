@@ -982,4 +982,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   definition, which now also takes the load order; its attributes can be picked to lock or unlock them; each source
   opens to its column sources. The plan's piece 10, Silver and Gold, is split in three: the models, the mappings,
   then code and validation.
+- **Silver and Gold mapping** (piece 11): each layer's mapping list has a tab per source system, each mapping with its
+  load order and attribute lines, a quick view, the selection bar and Add mapping. A mapping's page shows its entity
+  transformation (source tables, transformation logic, filter criteria), the sample query with line numbers, and its
+  attribute transformations with their source attributes; Open the code shows when the entity has a SQL file. Edit
+  mapping is a page of its own, as in the prototype: Save as draft goes back to the mapping and opens the draft. A
+  table's role keeps core's three (Source, Lookup, Added) where the prototype shows two. A radio in a table is drawn
+  as the checkbox's round twin, so it takes the theme's colour like the checkboxes.
 
