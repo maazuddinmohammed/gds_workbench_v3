@@ -1,27 +1,219 @@
-// A change set's review page, as the prototype draws it: its status, where it came from and the version it was built
-// on, how many records it adds, changes or switches off in each list, and every problem with its rule ID. Then Apply
-// or Reject, each asked once more. The record by record changes sit folded under the counts, where a record that
-// causes a problem can be taken out. The backend works everything out again on Apply and saves all of it or nothing.
-// A draft made or picked on a project or the Metadata page opens in a pop-up first (DraftDialog).
+// Review, as the prototype draws it: every change set of the tenant, its projects' and its catalog's, newest first, the
+// waiting ones on their own tab. A change set's quick view and its own page show the same: whether it can be applied,
+// where it came from and the version it was built on, how many records it adds, changes or makes inactive in each
+// list, and every problem with its rule ID; then Apply or Reject, each asked once more. Its page also shows the changes
+// record by record, where a record that causes a problem can be taken out. The backend works everything out again on
+// Apply and saves all of it or nothing. A draft made or picked on a project or the Catalog opens in a pop-up first.
 
 import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api, asChangeSet } from "./api";
-import type { Change, ChangeSet, Kind, Problem } from "./api";
-import { Dialog, DialogHead } from "./List";
-import { Badge, partName, when, whyNoChange } from "./ui";
-import type { BadgeKind } from "./ui";
+import type { Change, ChangeSet, Counts, Kind, Problem } from "./api";
+import { Icon } from "./icons";
+import { Dialog, DialogHead, ListPage, Props, Refresher, Table, Tag } from "./List";
+import type { Col, Sheet } from "./List";
+import { num, partName, when, whyNoChange } from "./ui";
 
-const STATUS: Record<string, [string, BadgeKind]> = {
-  receiving: ["Receiving", "neutral"], draft: ["Draft", "warning"], applied: ["Applied", "success"], rejected: ["Rejected", "danger"],
-};
-const SOURCE: Record<string, string> = { ai_run: "Run", vscode_push: "VS Code push", web_app_edit: "Web app edit" };
-export const StatusBadge = ({ status }: { status: string }) => <Badge kind={STATUS[status][1]}>{STATUS[status][0]}</Badge>;
-export const sourceName = (source: string) => SOURCE[source] ?? source;
+const STATUS: Record<string, [string, string]> = { receiving: ["off", "Receiving"], draft: ["draft", "Draft"], applied: ["applied", "Applied"], rejected: ["rejected", "Rejected"] };
+const SOURCE: Record<string, [string, string]> = { ai_run: ["vio", "Run"], vscode_push: ["cyan", "VS Code push"], web_app_edit: ["teal", "Web app edit"] }; // violet: made by an AI Run
+const StatusTag = ({ status }: { status: string }) => <Tag cls={STATUS[status][0]}>{STATUS[status][1]}</Tag>;
+const SourceTag = ({ source }: { source: string }) => <span className={`tag ${SOURCE[source]?.[0] ?? ""}`}>{SOURCE[source]?.[1] ?? source}</span>;
+const keyOf = (c: ChangeSet) => `${c.kind}-${c.id}`;
+const pageOf = (c: ChangeSet) => (c.kind === "project" ? `#/change-set/${c.id}` : `#/change-set/metadata/${c.id}`);
+const Lead = ({ c }: { c: ChangeSet }) => <><StatusTag status={c.status} />{c.status === "draft" && "Waiting for review"}</>;
+const isOpen = (c: ChangeSet) => c.status === "draft" || c.status === "receiving"; // a decision is still to come
 
 export const Banner = ({ kind, children }: { kind: string; children: React.ReactNode }) => (
   <div className={`atlas-banner is-${kind}`}><span className="atlas-banner-dot" aria-hidden="true" /><p>{children}</p></div>
 );
+
+const COLS: Record<string, Col<ChangeSet>> = {
+  title: { key: "title", label: "Change set" },
+  where: { key: "where", label: "In" },
+  id: { key: "id", label: "ID", num: true, dim: true, pri: 2 },
+  status: { key: "status", label: "Status", show: (c) => <StatusTag status={c.status} /> },
+  source: { key: "source", label: "Source", pri: 3, show: (c) => <SourceTag source={c.source} /> },
+  built: { key: "base_version", label: "Built on", pri: 3, show: (c) => `v${c.base_version}` },
+  by: { key: "created_by_display_name", label: "Made by", pri: 2 },
+  at: { key: "created_time", label: "Made", dim: true, pri: 2, show: (c) => when(c.created_time) },
+  decided: { key: "decided_by_display_name", label: "Decided by", pri: 3 },
+};
+
+/** Review: `open` is the change set whose quick view starts open (project-12 or metadata-3), as Home links to it. */
+export function ChangeSetsPage({ ctx, open }: { ctx: Ctx; open?: string }) {
+  const [rows, setRows] = useState<ChangeSet[]>([]);
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    const t = ctx.tenant.tenant_id;
+    Promise.all([api<Record<string, unknown>[]>("GET", `/api/tenants/${t}/change-sets`),
+                 api<Record<string, unknown>[]>("GET", `/api/tenants/${t}/metadata-change-sets`)])
+      .then(([projects, catalog]) => setRows([...projects.map((r) => asChangeSet("project", r)), ...catalog.map((r) => asChangeSet("metadata", r))]))
+      .catch(ctx.showError);
+  }, [ctx.tenant.tenant_id, seen]);
+  const where = { key: "where", label: "In", all: "Everywhere", options: [...new Set(rows.map((c) => c.where))].sort().map((w): [string, string] => [w, w]) };
+  const sheet = (title: string, list: ChangeSet[], keys: string[], more: Partial<Sheet<ChangeSet>>): Sheet<ChangeSet> => ({
+    title, one: "change set", many: "change sets", none: "", rows: list, cols: keys.map((k) => COLS[k]), nameKey: "title",
+    order: (a, b) => b.created_time.localeCompare(a.created_time), id: keyOf, find: (c) => `${c.title} ${c.id} ${c.created_by_display_name}`,
+    quick: { where: (c) => `Change set ${c.id} · ${c.where}`, open: pageOf, name: (c) => c.title, sub: (c) => <Lead c={c} />,
+      body: (c) => <ChangeSetView key={keyOf(c)} ctx={ctx} row={c} onDone={() => setSeen((n) => n + 1)} /> },
+    ...more,
+  });
+  return (
+    <ListPage title="Review" open={open} refresh={<Refresher data={rows} onClick={() => setSeen((n) => n + 1)} />} tabs={{
+      waiting: sheet("Waiting", rows.filter(isOpen), ["title", "where", "id", "source", "built", "by", "at"], { filters: [where], none: "Nothing is waiting for review." }),
+      all: sheet("All", rows, ["title", "where", "id", "status", "source", "by", "at", "decided"], {
+        filters: [where, { key: "status", label: "Status", all: "Any status", options: Object.entries(STATUS).map(([k, [, w]]) => [k, w]) }], none: "No change sets yet." }),
+    }} />
+  );
+}
+
+const zero = (n: number) => (n ? num(n) : <span className="dim">0</span>);
+type CountRow = Counts & { part: string };
+const COUNT_COLS: Col<CountRow>[] = [
+  { key: "part", label: "List", show: (r) => partName(r.part) },
+  { key: "added", label: "Added", num: true, show: (r) => zero(r.added) },
+  { key: "changed", label: "Changed", num: true, show: (r) => zero(r.changed) },
+  { key: "switched_off", label: "Made inactive", num: true, show: (r) => zero(r.switched_off) },
+  { key: "unchanged", label: "Unchanged", num: true, pri: 2, show: (r) => zero(r.unchanged) },
+];
+const CHANGE: Record<string, [string, string]> = { added: ["ok", "Added"], changed: ["warn", "Changed"], switched_off: ["bad", "Made inactive"] };
+
+/** What a change set's quick view (and, with `full`, its page) shows, read afresh from the backend. */
+function ChangeSetView({ ctx, row, full, onDone }: { ctx: Ctx; row: ChangeSet; full?: boolean; onDone: () => void }) {
+  const [cs, setCs] = useState(row);
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [changes, setChanges] = useState<Record<string, Change[]>>({});
+  const [ask, setAsk] = useState<"apply" | "reject" | null>(null);
+  const [seen, setSeen] = useState(0);
+  const path = `/api/change-sets/${row.kind}/${row.id}`;
+  useEffect(() => {
+    api<Record<string, unknown>>("GET", path).then((r) => setCs(asChangeSet(row.kind, r))).catch(ctx.showError);
+    api<{ problems: Problem[] }>("GET", `${path}/problems`).then((r) => setProblems(r.problems)).catch(ctx.showError);
+    setChanges({});
+  }, [path, seen]);
+
+  function decide(action: "apply" | "reject") {
+    setAsk(null);
+    api<{ problems: Problem[] }>("POST", `${path}/${action}`)
+      .then((answer) => {
+        setSeen((n) => n + 1);
+        if (answer.problems.length) return setProblems(answer.problems);
+        ctx.tell(`Change set ${cs.id} is ${action === "apply" ? "applied" : "rejected"}.`);
+        ctx.refresh();
+        onDone();
+      })
+      .catch(ctx.showError);
+  }
+  function more(part: string) {
+    const page = Math.floor((changes[part]?.length ?? 0) / 50) + 1;
+    api<{ changes: Change[] }>("GET", `${path}/changes?part=${part}&page=${page}`)
+      .then((r) => setChanges((now) => ({ ...now, [part]: [...(now[part] ?? []), ...r.changes] })))
+      .catch(ctx.showError);
+  }
+  const takeOut = (part: string, record: number) =>
+    api("POST", `${path}/take-out`, { part, record }).then(() => setSeen((n) => n + 1)).catch(ctx.showError);
+
+  const open = isOpen(cs);
+  const blocking = problems.filter((p) => p.level === "blocks_apply").length;
+  const warnings = problems.length - blocking;
+  const noChange = whyNoChange(ctx);
+  const stale = cs.status === "draft" && cs.base_version !== cs.version;
+  const versionRule = cs.kind === "project" ? "CHANGE-SET-002" : "CHANGE-SET-007";
+  const noApply = noChange || (stale ? `${versionRule}: built on version ${cs.base_version}, the ${cs.kind === "project" ? "project" : "catalog"} is now on ${cs.version}. Make the draft again from the new version.` : "")
+    || (blocking ? `${blocking} problem${blocking > 1 ? "s" : ""} below must be fixed first.` : "");
+  const lists: CountRow[] = Object.entries(cs.counts ?? {}).map(([part, c]) => ({ part, ...c }));
+  const total = (k: keyof Counts) => lists.reduce((n, c) => n + c[k], 0);
+
+  const note = cs.status === "applied" ? <p className="note"><b>Applied.</b> Everything in it was saved in one go.</p>
+    : cs.status === "rejected" ? <p className="note"><b>Rejected.</b> Nothing was saved.</p>
+    : cs.status === "receiving" ? <p className="note"><b>Still receiving.</b> Nothing has been loaded into it yet, so there is nothing to review. It can be rejected.</p>
+    : noApply ? <p className="note stop"><b>Apply is not available.</b> {noApply}</p>
+    : <p className="note"><b>Ready to apply.</b> No problem blocks Apply{warnings ? `, ${warnings} warning${warnings > 1 ? "s" : ""} to read` : ""}.</p>;
+  const facts = (
+    <>
+      {note}
+      <Props pairs={[["In", cs.kind === "project" ? `Project ${cs.where}` : "Catalog"], ["Source", <SourceTag source={cs.source} />], ["Made by", cs.created_by_display_name],
+                     ["Made", when(cs.created_time)], ["Built on", `Version ${cs.base_version}`],
+                     ...(open ? [] : [["Decided by", cs.decided_by_display_name], ["Decided", when(cs.decided_time)]] as [string, string | null][])]} />
+      <h3>{open ? "What it would do" : "What it did"}</h3>
+      <Table label="Records by list" cols={COUNT_COLS} rows={lists} small={!full} />
+      {open && (
+        <>
+          <h3>Problems<small>{blocking} block Apply · {warnings} warning{warnings === 1 ? "" : "s"}</small></h3>
+          {problems.length ? (
+            <ul className="probs">
+              {problems.map((p, i) => (
+                <li key={i}>
+                  <span><code>{p.rule_id}</code><span className={`tag ${p.level === "blocks_apply" ? "bad" : "warn"}`}>{p.level === "blocks_apply" ? "Blocks Apply" : "Warning"}</span>
+                    {p.part && <span className="dim"> · {partName(p.part)}{p.record !== null && `, record ${p.record}`}</span>}</span>
+                  <p>{p.message}</p>
+                  {full && cs.status === "draft" && !noChange && p.part && p.record !== null && (
+                    <button className="btn2 ghost sm" type="button" onClick={() => takeOut(p.part!, p.record!)}>Take this record out of the draft</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="quiet">No problems. Every rule passed.</p>}
+        </>
+      )}
+    </>
+  );
+  const acts = ask ? (
+    <>
+      <p className="lq"><b>{ask === "apply" ? "Apply" : "Reject"} change set {cs.id}?</b> {ask === "apply"
+        ? `${num(total("added"))} added, ${num(total("changed"))} changed, ${num(total("switched_off"))} made inactive. The rules run once more, then it is all saved in one go, or nothing.`
+        : "It closes without saving and cannot be opened again."}</p>
+      <button className="btn2" type="button" onClick={() => setAsk(null)}>Cancel</button>
+      <button className="btn" type="button" onClick={() => decide(ask)}>{ask === "apply" ? "Apply" : "Reject"} change set</button>
+    </>
+  ) : (
+    <>
+      <button className="btn2" type="button" disabled={!!noChange} title={noChange} onClick={() => setAsk("reject")}>Reject</button>
+      {cs.status === "draft" && <button className="btn" type="button" disabled={!!noApply} title={noApply} onClick={() => setAsk("apply")}>Apply</button>}
+    </>
+  );
+  if (!full) return <><div className="qvb">{facts}</div>{open && <div className="qvf">{acts}</div>}</>;
+  const changed = lists.filter((c) => c.added + c.changed + c.switched_off);
+  return (
+    <div className="doc full cs">
+      <a className="backl" href={`#/change-sets/${keyOf(cs)}`}><Icon name="left" /><span>Back to Review</span></a>
+      <p className="qvp top">Change set {cs.id} · {cs.where}</p>
+      <h1>{cs.title}</h1>
+      <p className="lead stl"><Lead c={cs} /></p>
+      {facts}
+      <h2>Changes, record by record</h2>
+      {changed.length ? changed.map((c) => {
+        const n = c.added + c.changed + c.switched_off;
+        const shown = changes[c.part] ?? [];
+        return (
+          <section key={c.part}>
+            <h3>{partName(c.part)}<small>{shown.length} of {num(n)}</small></h3>
+            {shown.length > 0 && (
+              <Table label={partName(c.part)} small rows={shown.map((ch, i) => ({ ...ch, i }))} cols={[
+                { key: "change", label: "Change", show: (ch) => <Tag cls={CHANGE[ch.change][0]}>{CHANGE[ch.change][1]}</Tag> },
+                { key: "record", label: "Record", wrap: true, show: (ch) => Object.entries(ch.record).map(([field, value]) => (
+                  <div key={field}><span className="dim">{field}</span> {JSON.stringify(value)}
+                    {ch.current && field in ch.current && <span className="dim"> (now {JSON.stringify(ch.current[field])})</span>}</div>
+                )) },
+              ]} />
+            )}
+            {shown.length < n && <button className="btn2 sm" type="button" onClick={() => more(c.part)}>Show {shown.length ? "more" : "the changes"}</button>}
+          </section>
+        );
+      }) : <p className="quiet">No record changes.</p>}
+      {open && <div className="qvf page">{acts}</div>}
+    </div>
+  );
+}
+
+/** A change set's own page, behind Show details. */
+export function ReviewPage({ ctx, changeSetId, kind }: { ctx: Ctx; changeSetId: number; kind: Kind }) {
+  const [cs, setCs] = useState<ChangeSet | null>(null);
+  useEffect(() => {
+    api<Record<string, unknown>>("GET", `/api/change-sets/${kind}/${changeSetId}`).then((r) => setCs(asChangeSet(kind, r))).catch(ctx.showError);
+  }, [kind, changeSetId]);
+  return cs && <ChangeSetView key={keyOf(cs)} ctx={ctx} row={cs} full onDone={() => {}} />;
+}
 
 /** The pop-up a draft opens in on a project or the Metadata page (Dec 4, Maaz), so the page stays where it is: Apply
  * or Reject it here, or Show details opens its review page. No counts here; the pop-up itself is the second ask. */
@@ -68,190 +260,3 @@ export function DraftDialog({ ctx, changeSetId, kind, onClose }: { ctx: Ctx; cha
   );
 }
 
-export function ReviewPage({ ctx, changeSetId, kind }: { ctx: Ctx; changeSetId: number; kind: Kind }) {
-  const [cs, setCs] = useState<ChangeSet | null>(null);
-  const [problems, setProblems] = useState<Problem[]>([]);
-  const [changes, setChanges] = useState<Record<string, Change[]>>({});
-  const [asking, setAsking] = useState<"apply" | "reject" | null>(null);
-  const [seen, setSeen] = useState(0);
-  const path = `/api/change-sets/${kind}/${changeSetId}`;
-
-  useEffect(() => {
-    api<Record<string, unknown>>("GET", path).then((r) => setCs(asChangeSet(kind, r))).catch(ctx.showError);
-    api<{ problems: Problem[] }>("GET", `${path}/problems`).then((r) => setProblems(r.problems)).catch(ctx.showError);
-    setChanges({});
-  }, [path, seen]);
-
-  function more(part: string) {
-    const page = Math.floor((changes[part]?.length ?? 0) / 50) + 1;
-    api<{ changes: Change[] }>("GET", `${path}/changes?part=${part}&page=${page}`)
-      .then((r) => setChanges((now) => ({ ...now, [part]: [...(now[part] ?? []), ...r.changes] })))
-      .catch(ctx.showError);
-  }
-  const takeOut = (part: string, record: number) =>
-    api("POST", `${path}/take-out`, { part, record }).then(() => setSeen((n) => n + 1)).catch(ctx.showError);
-
-  function decide(action: "apply" | "reject") {
-    setAsking(null);
-    api<{ problems: Problem[] }>("POST", `${path}/${action}`)
-      .then((answer) => {
-        if (answer.problems.length) setProblems(answer.problems);
-        setSeen((n) => n + 1);
-        ctx.refresh();
-      })
-      .catch(ctx.showError);
-  }
-
-  if (!cs) return null;
-  const blocking = problems.filter((p) => p.level === "blocks_apply").length;
-  const warnings = problems.length - blocking;
-  const stale = cs.status === "draft" && cs.base_version !== cs.version;
-  const noChange = whyNoChange(ctx);
-  const versionRule = kind === "project" ? "CHANGE-SET-002" : "CHANGE-SET-007";
-  const noApply = cs.status !== "draft" ? "CHANGE-SET-001: only a draft can be applied."
-    : noChange || (stale ? `${versionRule}: built on version ${cs.base_version}, the version is now ${cs.version}.` : "")
-      || (blocking ? `${blocking} problem${blocking > 1 ? "s" : ""} must be fixed before Apply.` : "");
-  const noReject = !["draft", "receiving"].includes(cs.status)
-    ? "CHANGE-SET-001: only a draft, or one still receiving, can be rejected." : noChange;
-  const lists = Object.entries(cs.counts ?? {});
-  const total = (k: "added" | "changed" | "switched_off" | "unchanged") => lists.reduce((n, [, c]) => n + c[k], 0);
-  const open = ["draft", "receiving"].includes(cs.status); // problems only matter before a decision
-  const canTakeOut = cs.status === "draft" && !noChange;
-  const word = kind === "project" ? "project" : "catalog";
-
-  return (
-    <article className="workflow-detail-page atlas-review workflow-command-center">
-      <header className="workflow-detail-header">
-        <div>
-          <a className="text-action" href="#/change-sets">← Back to Change Sets</a>
-          <p className="atlas-context-line">Change set {cs.id} · {cs.about}</p>
-          <h1>{cs.title}</h1>
-        </div>
-        <div className="workflow-command-actions">
-          <div className="detail-badge-stack"><StatusBadge status={cs.status} /><span className="zone-badge">{kind}</span></div>
-          <div className="project-detail-tools">
-            <div className="workflow-command-actions">
-              <button className="button button-secondary button-small" type="button" disabled={!!noReject} title={noReject} onClick={() => setAsking("reject")}>Reject</button>
-              <button className="button button-primary button-small" type="button" disabled={!!noApply} title={noApply} onClick={() => setAsking("apply")}>Apply</button>
-            </div>
-          </div>
-        </div>
-      </header>
-      {cs.status === "applied" ? <Banner kind="ok"><strong>Applied</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Everything in it was saved in one go.</Banner>
-        : cs.status === "rejected" ? <Banner kind="info"><strong>Rejected</strong> by {cs.decided_by_display_name} on {when(cs.decided_time)}. Nothing was saved.</Banner>
-        : cs.status === "receiving" ? <Banner kind="info">This change set is still <strong>receiving</strong>. Nothing has been loaded into it yet, so there is nothing to review. It can be rejected.</Banner>
-        : noApply ? <Banner kind={blocking || stale ? "stop" : "draft"}><strong>Apply is not available.</strong> {noApply}</Banner>
-        : <Banner kind="ok"><strong>Ready to apply.</strong> No problem blocks Apply{warnings ? `, ${warnings} warning${warnings > 1 ? "s" : ""} to read` : ""}. Apply saves everything in one go, or nothing.</Banner>}
-      <section className="detail-section detail-primary">
-        <header><h2>About this change set</h2></header>
-        <dl className="detail-fact-grid">
-          <div><dt>Source</dt><dd>{sourceName(cs.source)}</dd></div>
-          <div><dt>Made by</dt><dd>{cs.created_by_display_name} · {when(cs.created_time)}</dd></div>
-          <div><dt>Built on</dt><dd>{kind === "project" ? "Project" : "Metadata"} version {cs.base_version}</dd></div>
-          <div><dt>Version now</dt><dd>{cs.version}{stale ? " · moved on" : ""}</dd></div>
-        </dl>
-      </section>
-      <section className="detail-section">
-        <header><h2>{open ? "What it would do" : `Its records next to the ${word} now`}</h2><span>{total("added")} added · {total("changed")} changed · {total("switched_off")} made inactive</span></header>
-        <section className="workflow-draft-review atlas-glass-card">
-          <div className="workflow-draft-review-scroll">
-            <table className="atlas-counts" aria-label="What this change set would do">
-              <thead><tr><th>List of records</th><th>Added</th><th>Changed</th><th>Made inactive</th><th>Unchanged</th></tr></thead>
-              <tbody>
-                {lists.map(([part, c]) => (
-                  <tr key={part}>
-                    <td title={part}>{partName(part)}</td>
-                    {([["added", "add"], ["changed", "chg"], ["switched_off", "off"]] as const).map(([k, cls]) => (
-                      <td key={k} className={c[k] ? `has-value is-${cls}` : ""}>{c[k]}</td>
-                    ))}
-                    <td>{c.unchanged}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><td>All lists</td><td>{total("added")}</td><td>{total("changed")}</td><td>{total("switched_off")}</td><td>{total("unchanged")}</td></tr></tfoot>
-            </table>
-          </div>
-        </section>
-      </section>
-      {open && <section className="detail-section">
-        <header><h2>Problems</h2><span>{blocking} block Apply · {warnings} warning{warnings === 1 ? "" : "s"}</span></header>
-        {problems.length ? (
-          <ol className="workflow-draft-errors atlas-problems">
-            {problems.map((p, i) => (
-              <li key={i} className={`is-${p.level}`}>
-                <div>
-                  <code>{p.rule_id}</code>
-                  <Badge kind={p.level === "blocks_apply" ? "danger" : "warning"}>{p.level === "blocks_apply" ? "Blocks Apply" : "Warning"}</Badge>
-                  {p.part && <strong>{partName(p.part)}{p.record !== null && ` · record ${p.record}`}</strong>}
-                </div>
-                <p>{p.message}</p>
-                {canTakeOut && p.part && p.record !== null && (
-                  <button className="text-action" type="button" onClick={() => takeOut(p.part!, p.record!)}>Take this record out of the draft</button>
-                )}
-              </li>
-            ))}
-          </ol>
-        ) : <p className="atlas-quiet">No problems. Every rule passed.</p>}
-      </section>}
-      <details className="detail-section atlas-record-changes">
-        <summary>Changes, record by record</summary>
-        {lists.map(([part, c]) => {
-          const n = c.added + c.changed + c.switched_off;
-          const shown = changes[part] ?? [];
-          return n === 0 ? null : (
-            <section key={part}>
-              <h3>{partName(part)} <span className="muted">{shown.length} of {n} shown</span></h3>
-              {shown.length > 0 && (
-                <div className="workflow-table-scroll table-scroll ledger-grid">
-                  <table>
-                    <thead><tr><th>Change</th><th>Record</th></tr></thead>
-                    <tbody>
-                      {shown.map((ch, i) => (
-                        <tr key={i}>
-                          <td><Badge kind={ch.change === "switched_off" ? "danger" : ch.change === "added" ? "success" : "warning"}>{ch.change.replace("_", " ")}</Badge></td>
-                          <td>
-                            {Object.entries(ch.record).map(([field, value]) => (
-                              <div key={field}>
-                                <span className="muted">{field}</span> {JSON.stringify(value)}
-                                {ch.current && field in ch.current && <span className="muted"> (now {JSON.stringify(ch.current[field])})</span>}
-                              </div>
-                            ))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {shown.length < n && <button className="button button-secondary button-small" type="button" onClick={() => more(part)}>Show {shown.length ? "more" : "the changes"}</button>}
-            </section>
-          );
-        })}
-      </details>
-      {asking && (
-        <div className="dialog-scrim" role="presentation" onClick={() => setAsking(null)}>
-          <section className="atlas-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <header>
-              <div><small>{asking === "apply" ? "Apply" : "Reject"}</small><h2>{asking === "apply" ? "Apply" : "Reject"} change set {cs.id}?</h2></div>
-              <button className="panel-close" type="button" aria-label="Close" onClick={() => setAsking(null)}>×</button>
-            </header>
-            {asking === "apply" ? (
-              <>
-                <p>“{cs.title}” will be saved to the {cs.about.replace("Project", "project")} under your tenant lock: {total("added")} added, {total("changed")} changed, {total("switched_off")} made inactive.</p>
-                <p>The rules run once more first. Then everything is saved in one go, or nothing. The {kind === "project" ? "project" : "metadata"} version goes from {cs.version} to {cs.version + 1}.</p>
-              </>
-            ) : (
-              <p>“{cs.title}” is closed without saving. It is marked rejected with your name and the time. Nothing else changes, and it cannot be opened again.</p>
-            )}
-            <footer>
-              <button className="button button-secondary" type="button" onClick={() => setAsking(null)}>Cancel</button>
-              <button className={`button ${asking === "apply" ? "button-primary" : "tenant-lock-destructive-button"}`} type="button" onClick={() => decide(asking)}>
-                {asking === "apply" ? "Apply change set" : "Reject change set"}
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
-    </article>
-  );
-}

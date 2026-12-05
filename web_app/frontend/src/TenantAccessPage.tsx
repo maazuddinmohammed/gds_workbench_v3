@@ -87,14 +87,14 @@ export function TenantAccessPage({ ctx, projects }: { ctx: Ctx; projects: Projec
     quick: {
       where: (m) => `${ROLE[m.tenant_role]} · ${code}`, name: (m) => m.principal_display_name, sub: (m) => <ActTag on={m.is_active} />,
       body: (m) => (
-        <>
+        <div className="qvb">
           <Props pairs={[["Email", m.principal_email], ["Tenant role", ROLE[m.tenant_role]], ["MCP access", m.mcp_access_enabled ? "On" : "Off"],
                          ["SQL access", m.sql_access_enabled ? "On" : "Off"], ["Added", `${when(m.granted_time)} by ${m.granted_by_display_name}`]]} />
           <h3>What {m.principal_display_name.split(" ")[0]} can do in {code}</h3>
           <ul className="cando">
             {canDo(m).map(([w, ok, text]) => <li key={w}>{ok ? <Tag cls="ok">Yes</Tag> : <Tag cls="off">No</Tag>}<b>{w}</b><span>{text}</span></li>)}
           </ul>
-        </>
+        </div>
       ),
     },
   };

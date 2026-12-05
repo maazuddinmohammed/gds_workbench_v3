@@ -44,8 +44,8 @@ export function HomePage({ ctx, projects }: { ctx: Ctx; projects: Project[] }) {
       api<ChangeSetRow[]>("GET", `/api/tenants/${t}/change-sets?status=draft`),
       api<MetaRow[]>("GET", `/api/tenants/${t}/metadata-change-sets?status=draft`),
     ]).then(([project, meta]) => setDrafts([
-      ...project.map((c) => ({ id: c.project_change_set_id, title: c.project_change_set_title, where: c.project_name, href: `#/change-set/${c.project_change_set_id}`, created_time: c.created_time })),
-      ...meta.map((c) => ({ id: c.metadata_change_set_id, title: c.metadata_change_set_title, where: "Catalog", href: `#/change-set/metadata/${c.metadata_change_set_id}`, created_time: c.created_time })),
+      ...project.map((c) => ({ id: c.project_change_set_id, title: c.project_change_set_title, where: c.project_name, href: `#/change-sets/project-${c.project_change_set_id}`, created_time: c.created_time })),
+      ...meta.map((c) => ({ id: c.metadata_change_set_id, title: c.metadata_change_set_title, where: "Catalog", href: `#/change-sets/metadata-${c.metadata_change_set_id}`, created_time: c.created_time })),
     ].sort((a, b) => b.created_time.localeCompare(a.created_time)))).catch(ctx.showError);
   }, [t, projects]);
 
