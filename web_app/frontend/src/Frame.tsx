@@ -338,9 +338,11 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   const project: [string, string] = [ctx.project?.project_name ?? "Project", "#/overview"];
   const key = page === "step" ? `step/${args[0]}` : page;
   const table = ["profiling", "enrichment", "op-model", "dim-model"].includes(args[0]); // a table or entity page says its name, without its schema
-  const [what, system] = decodeURIComponent(args[1] ?? "").split("|"); // a mapping says its entity and system
-  const item = page === "step" ? (args[0].endsWith("-mapping") && system ? `${what.split(".").at(-1)} · ${system}` : table ? what.split(".").at(-1)! : what)
-    : page === "context" ? detail(args[0]) : "";
+  // a SQL file says its name; a check its name; a mapping or a validation group its entity and system
+  const [what, b, c] = decodeURIComponent(args[1] ?? "").split("|");
+  const short = what.split(".").at(-1)!;
+  const item = page === "context" ? detail(args[0]) : page !== "step" ? ""
+    : args[0].endsWith("-code") ? b ?? what : args[0].endsWith("-validation") && c ? c : b ? `${short} · ${b}` : table ? short : what;
   if (page === "run") return [tenant, project, [`Run ${args[0]}`]];
   if (page === "overview") return [tenant, project, ["Overview"]];
   return item ? [tenant, project, [fullOf(key), `#/${key}`], [item]] : [tenant, project, [fullOf(key)]];

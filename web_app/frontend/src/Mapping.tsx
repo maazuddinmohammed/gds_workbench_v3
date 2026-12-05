@@ -26,11 +26,6 @@ type Table = { alias: string; role: string; object_schema?: string; object_name?
 const tableName = (t: Table) => (t.object_name ? `${t.object_schema}.${t.object_name}` : `${t.operational_entity_schema_name}.${t.operational_entity_name}`);
 const tablesOf = (m: M, x: Row) => (x[`${m}_object_mapping_tables`] as Table[] | null) ?? [];
 
-/** What a layer maps from and to, as the Code and Validation pages still say it. */
-export const LayerNote = ({ m }: { m: M }) => (
-  <div className="mapping-layer-header"><span>{m === "operational" ? "Bronze tables → Silver entities" : "Silver entities → Gold entities"}</span></div>
-);
-
 export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) {
   const mappings = useRecords(ctx, `${m}_object_mapping`, version);
   const lines = useRecords(ctx, `${m}_attribute_mapping`, version);

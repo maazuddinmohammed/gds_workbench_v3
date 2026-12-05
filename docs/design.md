@@ -989,4 +989,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   mapping is a page of its own, as in the prototype: Save as draft goes back to the mapping and opens the draft. A
   table's role keeps core's three (Source, Lookup, Added) where the prototype shows two. A radio in a table is drawn
   as the checkbox's round twin, so it takes the theme's colour like the checkboxes.
+- **Code and validation** (piece 12): each layer's code page lists the entities with an applied mapping (each with its
+  source systems and SQL file, Current, Stale or No file) and the SQL files with a quick view of their first lines, and
+  Copy all SQL. A file's page has Copy SQL, Edit SQL and Run again, says why it is Stale, and lists the mappings it was
+  written from. Each layer's validation page lists the groups with a quick view and the selection bar; a group's page
+  says why it is Stale and lists its checks, which can be picked too; a check's page shows when it passes, Query A and
+  Query B with line numbers, and its details. Add check and Edit check now take the pass condition as the prototype
+  has it: Query A against a value, or against Query B's value when Query B is filled (VALIDATION-001 checks they fit).
+  As in the prototype, a locked group still takes a new check by hand, and only a check's own lock stops Edit check.
 
