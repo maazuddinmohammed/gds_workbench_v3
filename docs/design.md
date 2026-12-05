@@ -940,4 +940,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   where a record that causes a problem can be taken out. A draft on Home opens Review with its quick view
   (`#/change-sets/project-12`); a change set's page goes back there. The Source is a coloured tag: violet a Run,
   cyan a VS Code push, teal a web app edit.
+- **Catalog** (piece 5): the Metadata page on the list page. Its four groups are tabs and each group's sheets a row
+  under them, with their counts; a group's sheets are read when it opens. Column headings are the catalog's column
+  names in words, values as stored. A sheet with many columns opens a row in the quick view. The table sheets fold
+  Tenant, System and Source Tenant Code into Connection Code's button, filter by system, and open a table's quick view
+  with its first 10 columns; Show details opens the table's page (`#/metadata/table/...`) with the list kept behind
+  it. A system on Home opens its tables (`#/metadata/system/ERP`). Export is a pop-up and Import a side panel on the
+  prototype's parts, so Choose file, the boxes and the buttons take the theme; Move to draft opens the draft pop-up.
 

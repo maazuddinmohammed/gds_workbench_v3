@@ -23,10 +23,6 @@ const pageOf = (c: ChangeSet) => (c.kind === "project" ? `#/change-set/${c.id}` 
 const Lead = ({ c }: { c: ChangeSet }) => <><StatusTag status={c.status} />{c.status === "draft" && "Waiting for review"}</>;
 const isOpen = (c: ChangeSet) => c.status === "draft" || c.status === "receiving"; // a decision is still to come
 
-export const Banner = ({ kind, children }: { kind: string; children: React.ReactNode }) => (
-  <div className={`atlas-banner is-${kind}`}><span className="atlas-banner-dot" aria-hidden="true" /><p>{children}</p></div>
-);
-
 const COLS: Record<string, Col<ChangeSet>> = {
   title: { key: "title", label: "Change set" },
   where: { key: "where", label: "In" },

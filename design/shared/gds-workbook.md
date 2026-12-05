@@ -45,11 +45,11 @@ flowchart TD
   stays, for the draft review to name (CHANGE-SET-003). Flags read TRUE, 1 or yes as true, anything else false.
   AttributeNullability reads Nullable, true or yes as nullable. A blank SourceDataOperation is None and a blank member
   cell NA, as in GDS. A copy's SourceSystemCode is its group's system, and its table pair comes in with it.
-- **Export on the page:** the Export menu on the Metadata title bar has one item, GDS workbook (.xlsx). Its dialog
+- **Export on the page:** the Export menu on Catalog's header (the Metadata page) has one item, GDS workbook (.xlsx). Its pop-up
   chooses sheets (all, a group or one at a time; all at first) and an environment from the Environments reference list
   (dev at first). `GET /api/tenants/{id}/gds-workbook` lists the sheets; `POST .../gds-workbook/export` sends the file.
 - **Import on the page:** the Import menu (Developer and above) has one item, GDS workbook (.xlsx), which opens a
-  panel: choose or drop the file, see the check (each sheet OK or not OK, problems folded per sheet and grouped by
+  side panel: choose or drop the file, see the check (each sheet OK or not OK, problems folded per sheet and grouped by
   rule; the skipped sheets listed), then Move to draft, which needs the tenant lock and opens the draft pop-up (Apply,
   Reject or Show details).
   `POST .../gds-workbook/check` and `POST .../gds-workbook/draft?file_name=` take the file as the request's body.
