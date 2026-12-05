@@ -10,7 +10,7 @@ import { api } from "./api";
 import { EditDialog, lockedWhy, recordActs } from "./Edit";
 import type { Field } from "./Edit";
 import { Icon } from "./icons";
-import { ActTag, ListPage, LockTag, Props, Refresher, SelBar, Table } from "./List";
+import { ActTag, Back, Empty, Head, ListPage, LockWord, Props, QvText, Refresher, Sec, SelBar, Table, zero } from "./List";
 import type { Sheet } from "./List";
 import { useRecords } from "./Records";
 import type { Row } from "./Records";
@@ -31,7 +31,6 @@ const HUE: Record<string, string> = {
 const typeOf = (g: Row) => TYPES[String(g.context_type_code)] ?? String(g.context_type_code);
 const WHOLE = "Whole project";
 const systemOf = (g: Row) => String(g.system_code ?? WHOLE);
-const zero = (n: number) => (n ? num(n) : <span className="dim">0</span>);
 
 const groupFields = (systems: string[], isNew: boolean): Field[] => [
   { name: "context_group_name", label: "Context group name", type: "text", required: true, readOnly: !isNew },
@@ -90,7 +89,7 @@ export function ContextPage({ ctx, group }: { ctx: Ctx; group?: string }) {
         const recs = recsOf(g);
         return (
           <div className="qvb">
-            <p className="qvd">{g.context_group_description ? String(g.context_group_description) : <span className="nil">No definition yet.</span>}</p>
+            <QvText text={g.context_group_description} />
             <Props pairs={[["Context", num(recs.length)], ["Locked", num(recs.filter((r) => r.is_locked).length)]]} />
             <h3>Context<small>{recs.length > 3 ? `first 3 of ${recs.length}` : recs.length}</small></h3>
             {recs.length ? (
@@ -131,26 +130,21 @@ function GroupPage({ ctx, group: g, recs, systems, banner }: { ctx: Ctx; group: 
   const key = (r: Row) => String(r.context_record_number);
   const next = Math.max(0, ...recs.map((r) => Number(r.context_record_number))) + 1;
   const isNew = editing !== null && editing !== "group" && !recs.includes(editing);
-  const acts = recordActs(ctx, "context_record", `context in ${name}`);
+  const acts = recordActs(ctx, "context_record", (n) => `${num(n)} context in ${name}`);
   const chosen = recs.filter((r) => picks.has(key(r)));
   return (
     <div className="doc full">
-      <a className="backl" href="#/context"><Icon name="left" /><span>Back to Context</span></a>
-      <p className="qvp top">{typeOf(g)} · {systemOf(g)}</p>
-      <div className="phd">
-        <h1>{name}</h1>
-        <div className="pha">
-          <button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setEditing("group")}>Edit group</button>
-          <button className="btn" type="button" disabled={!!why} title={why}
-                  onClick={() => setEditing({ context_group_name: name, context_record_number: next, is_active: true, is_locked: false })}>
-            <Icon name="plus" /><span>Add context</span>
-          </button>
-        </div>
-      </div>
-      <p className="dtags"><ActTag on={g.is_active} /></p>
+      <Back to="#/context" label="Context" />
+      <Head eyebrow={`${typeOf(g)} · ${systemOf(g)}`} title={name} tags={<ActTag on={g.is_active} />} actions={<>
+        <button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setEditing("group")}>Edit group</button>
+        <button className="btn" type="button" disabled={!!why} title={why}
+                onClick={() => setEditing({ context_group_name: name, context_record_number: next, is_active: true, is_locked: false })}>
+          <Icon name="plus" /><span>Add context</span>
+        </button>
+      </>} />
       {banner}
-      <p className="qvd">{g.context_group_description ? String(g.context_group_description) : <span className="nil">No definition yet.</span>}</p>
-      <div className="sech"><h2>Context<small>{recs.length}</small></h2></div>
+      <QvText text={g.context_group_description} />
+      <Sec title="Context" n={recs.length} />
       {recs.length ? (
         <>
           {chosen.length > 0 && <SelBar acts={acts} rows={chosen} onClear={() => setPicks(new Set())} />}
@@ -159,14 +153,14 @@ function GroupPage({ ctx, group: g, recs, systems, banner }: { ctx: Ctx; group: 
             { key: "context_record_text", label: "Record", wrap: true },
             { key: "context_record_source_reference", label: "Source reference", pri: 2, show: (r) => (r.context_record_source_reference ? String(r.context_record_source_reference) : <span className="nil">—</span>) },
             { key: "is_active", label: "Status", show: (r) => <ActTag on={r.is_active} /> },
-            { key: "is_locked", label: "Lock", show: (r) => (r.is_locked ? <LockTag /> : <span className="dim">Open</span>) },
+            { key: "is_locked", label: "Lock", show: (r) => <LockWord on={r.is_locked} /> },
             { key: "updated_time", label: "Updated", dim: true, pri: 3, show: (r) => latest([r]) },
             { key: "e", label: <span className="vh">Actions</span>, cls: "acts", show: (r) => (
               <button className="btn2 ghost sm" type="button" disabled={!!lockedWhy(ctx, r)} title={lockedWhy(ctx, r)} onClick={() => setEditing(r)}>Edit</button>
             ) },
           ]} />
         </>
-      ) : <div className="empty"><b>No context in this group yet.</b></div>}
+      ) : <Empty text="No context in this group yet." />}
       {editing === "group" && (
         <EditDialog ctx={ctx} eyebrow="Context" title="Edit group" part="context_group" record={asForm(g)} fields={groupFields(systems, false)}
                     toRecord={asRecord} draftTitle={() => `Edit context group ${name}`} onClose={() => setEditing(null)} />

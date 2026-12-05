@@ -1,174 +1,141 @@
-// The Enrichment page and a table's enrichment page, as the prototype draws them: each scope table with its
-// definition and Grain, picked for a Run or for the bulk bar; a quick view; and one table with its columns.
+// The Enrichment page, as the prototype draws it: each scope table with its definition and Grain, picked to lock or
+// unlock, with a quick view; and a table's own page with its columns. A lock keeps a row as it is through later Runs.
+// Every edit makes a draft change set; nothing is saved until it is applied.
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import type { Ctx } from "./App";
 import { api } from "./api";
 import type { ScopeTable } from "./api";
+import { EditDialog, lockedWhy, recordActs } from "./Edit";
+import { Back, Clip, Empty, Head, ListPage, LockWord, Nil, pl, Props, QvList, QvText, say, Sec, SelBar, Table, Tag, yn } from "./List";
+import type { Sheet } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
-import {
-  Check, CheckAll, Commandbar, DetailHead, EditDialog, FilterClear, FilterInput, FilterSelect, FilterToggle, firstOf, Ledger,
-  LockBadge, LockNote, lockWord, QuickButton, QuickView, QvDef, QvFacts, QvList, quiet, SelectionBar, toggled, yn,
-} from "./proto";
 import type { ViewProps } from "./StepPage";
-import { brk, whyNoChange } from "./ui";
+import { num } from "./ui";
 
-const enrichmentRecord = (t: ScopeTable, saved?: Row): Row =>
-  saved ?? { object_schema: t.object_schema, object_name: t.object_name, is_locked: false, is_active: true };
+type Enriched = ScopeTable & { def: unknown; grain: unknown; locked: boolean; saved?: Row };
+type Column = { attribute_name: string; attribute_ordinal_position: number; attribute_data_type: string };
+const text = (v: unknown) => (v ? String(v) : <Nil />);
 
-export function EnrichmentView(props: ViewProps) {
-  const { ctx, detail, picks, setPicks, version, bar } = props;
+export function EnrichmentView({ ctx, detail, version, bar }: ViewProps) {
   const scope = useScope(ctx, version);
   const enriched = useRecords(ctx, "object_enrichment", version);
   const columns = useRecords(ctx, "attribute_enrichment", version);
-  const [filters, setFilters] = useState(false);
-  const [f, setF] = useState({ system: "", name: "", zone: "" });
-  const [quick, setQuick] = useState<string | null>(null);
-  const byTable = new Map(enriched.map((e) => [tableKey(e), e]));
-  if (detail) {
-    const t = scope.find((s) => tableKey(s) === detail);
-    return t ? <EnrichmentTable {...props} table={t} saved={byTable.get(detail)} columns={columns.filter((c) => tableKey(c) === detail)} /> : null;
-  }
-
-  const list = scope.filter((t) => (!f.system || t.source_system_code === f.system) && (!f.zone || t.zone_code === f.zone)
-    && (!f.name || tableKey(t).toLowerCase().includes(f.name.toLowerCase())));
-  const keys = list.map(tableKey);
-  const pickedRows = enriched.filter((e) => picks.has(tableKey(e)));
-  const q = quick ? scope.find((t) => tableKey(t) === quick) : undefined;
-  const qe = q && byTable.get(quick!);
-  const qc = q ? columns.filter((c) => tableKey(c) === quick) : [];
-  const systems = [...new Set(scope.map((t) => t.source_system_code))].sort();
-
+  const colsOf = (r: Enriched) => columns.filter((c) => tableKey(c) === tableKey(r));
+  const rows: Enriched[] = scope.map((t) => {
+    const e = enriched.find((x) => tableKey(x) === tableKey(t));
+    return { ...t, def: e?.object_definition, grain: e?.object_grain, locked: !!e?.is_locked, saved: e };
+  });
+  const t = detail ? rows.find((r) => tableKey(r) === detail) : undefined;
+  const sheet: Sheet<Enriched> = {
+    title: "Enrichment", one: "table", many: "tables", rows, id: tableKey, nameKey: "object_name", none: "No tables in scope yet.",
+    find: (r) => `${tableKey(r)} ${r.def ?? ""}`,
+    cols: [
+      { key: "object_schema", label: "Schema", mono: true, pri: 2 },
+      { key: "object_name", label: "Table", mono: true },
+      { key: "def", label: "Definition", show: (r) => (r.def ? <Clip text={String(r.def)} /> : <span className="dim">Not enriched yet</span>) },
+      { key: "grain", label: "Grain", pri: 2, show: (r) => <Clip text={r.grain as string} /> },
+      { key: "zone_code", label: "Zone", pri: 3, show: (r) => say(r.zone_code) },
+      { key: "column_count", label: "Columns", num: true, pri: 2 },
+      { key: "locked", label: "Lock", show: (r) => <LockWord on={r.locked} /> },
+    ],
+    filters: [
+      { key: "source_system_code", label: "System", all: "All systems", options: [...new Set(scope.map((t) => t.source_system_code))].sort().map((s) => [s, s]) },
+      { key: "zone_code", label: "Zone", all: "All zones", options: [["source", "Source"], ["bronze", "Bronze"]] },
+      { key: "locked", label: "Lock", all: "All lock states", options: [["true", "Locked"], ["false", "Open"]] },
+    ],
+    pick: recordActs(ctx, "object_enrichment", (n) => `${pl(n, "table")} in Enrichment`, ["lock", "unlock"], (r: Enriched) => r.saved),
+    quick: {
+      where: (r) => `${r.source_system_code} · ${say(r.zone_code)} · ${r.object_schema}`, name: (r) => r.object_name, mono: true, sub: (r) => <LockWord on={r.locked} />,
+      body: (r) => {
+        const c = colsOf(r);
+        return (
+          <div className="qvb">
+            <QvText text={r.def} />
+            <Props pairs={[["Grain", r.grain as string], ["Columns", num(r.column_count)]]} />
+            <QvList title="Column definitions" n={c.length > 5 ? `first 5 of ${c.length}` : c.length} rows={c.slice(0, 5)} empty="Columns not enriched yet."
+                    cols={[{ key: "attribute_name", label: "Column", mono: true }, { key: "attribute_definition", label: "Definition", wrap: true }]} />
+          </div>
+        );
+      },
+      open: (r) => `#/step/enrichment/${tableKey(r)}`,
+    },
+  };
   return (
-    <div className="metadata-enrichment-screen workflow-command-center">
-      <Commandbar title="Enrichment" context={<LockNote ctx={ctx} />}>
-        <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
-        {bar.activity}{bar.refresh}{bar.run}
-      </Commandbar>
-      {bar.drafts}
-      <SelectionBar ctx={ctx} part="object_enrichment" rows={pickedRows} title="tables' enrichment" />
-      <section className="workflow-surface">
-        <div className="workflow-filter-panel" hidden={!filters}>
-          <form className="scope-filterbar" onSubmit={(e) => e.preventDefault()}>
-            <FilterSelect label="System" value={f.system} options={[["", "All"], ...systems.map((s): [string, string] => [s, s])]} onChange={(system) => setF({ ...f, system })} />
-            <FilterInput label="Schema or table name" value={f.name} onChange={(name) => setF({ ...f, name })} />
-            <FilterSelect label="Zone" value={f.zone} options={[["", "All zones"], ["source", "Source"], ["bronze", "Bronze"]]} onChange={(zone) => setF({ ...f, zone })} />
-            <FilterClear onClear={() => setF({ system: "", name: "", zone: "" })} />
-          </form>
-        </div>
-        <Ledger cols={9} cls="enrichment-metadata-table" label="Enrichment" empty="No tables in scope yet."
-                head={<>
-                  <th className="selection-cell"><CheckAll keys={keys} picked={picks} onSet={setPicks} /></th>
-                  <th>Schema</th><th>Table</th><th>Definition</th><th>Grain</th><th>Zone</th><th>Columns</th><th>Lock</th><th>Actions</th>
-                </>}>
-          {list.map((t) => {
-            const k = tableKey(t), e = byTable.get(k);
-            return (
-              <tr key={k}>
-                <td className="selection-cell"><Check on={picks.has(k)} onChange={() => setPicks(toggled(picks, k))} /></td>
-                <td>{t.object_schema}</td>
-                <td><a className="text-action" href={`#/step/enrichment/${k}`}><strong>{brk(t.object_name)}</strong></a></td>
-                <td className="enrichment-description">{e?.object_definition ? String(e.object_definition) : quiet("No definition")}</td>
-                <td className="enrichment-description">{e?.object_grain ? String(e.object_grain) : quiet("No grain")}</td>
-                <td>{t.zone_code}</td>
-                <td>{t.column_count}</td>
-                <td>{lockWord(e?.is_locked)}</td>
-                <td><QuickButton open={quick === k} label={t.object_name} onClick={() => setQuick(quick === k ? null : k)} /></td>
-              </tr>
-            );
-          })}
-        </Ledger>
-      </section>
-      {q && (
-        <QuickView title={q.object_name} sub={`${q.object_schema} · ${q.zone_code}`} href={`#/step/enrichment/${quick}`} onClose={() => setQuick(null)}>
-          <QvDef text={qe?.object_definition} />
-          <QvFacts pairs={[["Grain", String(qe?.object_grain ?? "—")], ["Columns", q.column_count], ["Lock", lockWord(qe?.is_locked)],
-            ["Keys and PII", qc.length ? `${qc.filter((c) => c.is_natural_key).length} key, ${qc.filter((c) => c.is_pii).length} PII` : "—"]]} />
-          <QvList title="Column definitions" count={firstOf(qc.length, 5)} head={["Column", "Definition"]}
-                  rows={qc.slice(0, 5).map((c) => [String(c.attribute_name), String(c.attribute_definition ?? "—")])} empty="No column enriched yet." />
-        </QuickView>
-      )}
-    </div>
+    <>
+      <div hidden={!!t}>
+        <ListPage title="Enrichment" refresh={bar.refresh} actions={<>{bar.activity}{bar.run}</>} banner={bar.drafts} tabs={{ all: sheet }} />
+      </div>
+      {t && <TablePage ctx={ctx} table={t} columns={colsOf(t)} banner={bar.drafts} />}
+    </>
   );
 }
 
-type Column = { attribute_name: string; attribute_ordinal_position: number; attribute_data_type: string };
-
-function EnrichmentTable({ ctx, table: t, saved, columns }: ViewProps & { table: ScopeTable; saved?: Row; columns: Row[] }) {
+// One table's page: its definition and Grain, then every column of the catalog with its enrichment, once any column
+// is enriched. A row's Edit opens the edit pop-up; picked rows can be locked or unlocked.
+function TablePage({ ctx, table: t, columns, banner }: { ctx: Ctx; table: Enriched; columns: Row[]; banner: ReactNode }) {
   const [catalog, setCatalog] = useState<Column[]>([]);
   const [editing, setEditing] = useState<Row | "table" | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picks, setPicks] = useState<Set<string>>(new Set());
   useEffect(() => {
     api<Column[]>("GET", `/api/projects/${ctx.projectId}/columns?object_schema=${encodeURIComponent(t.object_schema)}&object_name=${encodeURIComponent(t.object_name)}`)
       .then(setCatalog).catch(ctx.showError);
   }, [ctx.projectId, tableKey(t)]);
-  const byName = new Map(columns.map((c) => [String(c.attribute_name), c]));
-  const why = whyNoChange(ctx);
-  const record = enrichmentRecord(t, saved);
+  type Line = Row & Column & { saved?: Row };
+  const rows: Line[] = catalog.map((c) => {
+    const saved = columns.find((x) => x.attribute_name === c.attribute_name);
+    return { ...saved, ...c, saved };
+  });
+  const acts = recordActs(ctx, "attribute_enrichment", (n) => `${pl(n, "column")} of ${t.object_name}`, ["lock", "unlock"], (r: Line) => r.saved);
+  const chosen = rows.filter((r) => picks.has(r.attribute_name));
+  const blank = { object_schema: t.object_schema, object_name: t.object_name, is_locked: false, is_active: true };
+  const why = lockedWhy(ctx, t.saved ?? {});
   return (
-    <article className="workflow-detail-page metadata-enrichment-screen enrichment-detail-page">
-      <DetailHead back="#/step/enrichment" label="Enrichment" title={t.object_name} sub={`${t.object_schema} · ${t.zone_code}`}
-                  badges={<LockBadge locked={saved?.is_locked} />}>
-        <button className="button button-secondary button-small" type="button" disabled={!!(saved?.is_locked ? "locked" : why)}
-                title={saved?.is_locked ? "This table is locked. Unlock it first." : why} onClick={() => setEditing("table")}>Edit table</button>
-      </DetailHead>
-      <section className="detail-section detail-primary">
-        <header><h2>Table</h2></header>
-        <dl className="modeled-detail-fields">
-          <div className="is-definition"><dt>Definition</dt><dd>{String(saved?.object_definition ?? "—")}</dd></div>
-          <div><dt>Grain</dt><dd>{String(saved?.object_grain ?? "—")}</dd></div>
-        </dl>
-      </section>
-      <SelectionBar ctx={ctx} part="attribute_enrichment" rows={columns.filter((c) => picked.has(String(c.attribute_name)))} title="columns' enrichment" />
-      <section className="detail-section">
-        <header><h2>Columns</h2><span>{columns.length} of {catalog.length} enriched</span></header>
-        <Ledger cols={12} cls="enrichment-metadata-table" empty="No columns in the catalog for this table."
-                head={<>
-                  <th className="selection-cell"><CheckAll keys={columns.map((c) => String(c.attribute_name))} picked={picked} onSet={setPicked} /></th>
-                  <th>Column</th><th>Position</th><th>Data type</th><th>Inferred type</th><th>Definition</th><th>Natural key</th>
-                  <th>Surrogate key</th><th>Nullable</th><th>PII</th><th>Lock</th><th>Actions</th>
-                </>}>
-          {catalog.map((c) => {
-            const e = byName.get(c.attribute_name);
-            return (
-              <tr key={c.attribute_name}>
-                <td className="selection-cell">{e && <Check on={picked.has(c.attribute_name)} onChange={() => setPicked(toggled(picked, c.attribute_name))} />}</td>
-                <td><strong>{brk(c.attribute_name)}</strong></td>
-                <td>{c.attribute_ordinal_position}</td>
-                <td>{c.attribute_data_type}</td>
-                <td>{e?.attribute_inferred_data_type ? String(e.attribute_inferred_data_type) : quiet("Not inferred")}</td>
-                <td className="enrichment-description">{e?.attribute_definition ? String(e.attribute_definition) : quiet("No definition")}</td>
-                <td>{yn(e?.is_natural_key)}</td>
-                <td>{yn(e?.is_surrogate_key)}</td>
-                <td>{yn(e?.is_nullable)}</td>
-                <td>{yn(e?.is_pii)}</td>
-                <td>{lockWord(e?.is_locked)}</td>
-                <td>
-                  <button className="text-action" type="button" disabled={!!(e?.is_locked || saved?.is_locked || why)}
-                          onClick={() => setEditing(e ?? { object_schema: t.object_schema, object_name: t.object_name, attribute_name: c.attribute_name, is_locked: false, is_active: true })}>
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </Ledger>
-      </section>
+    <div className="doc full">
+      <Back to="#/step/enrichment" label="Enrichment" />
+      <Head eyebrow={`${t.source_system_code} · ${t.object_schema} · ${say(t.zone_code)}`} title={t.object_name} tags={<LockWord on={t.locked} />}
+            actions={<button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setEditing("table")}>Edit table</button>} />
+      {banner}
+      <Sec title="Table" />
+      <Props pairs={[["Definition", t.def as string], ["Grain", t.grain as string]]} />
+      <Sec title="Columns" n={columns.length ? (columns.length < catalog.length ? `${columns.length} of ${catalog.length} enriched` : catalog.length) : undefined} />
+      {columns.length ? (
+        <>
+          {chosen.length > 0 && <SelBar acts={acts} rows={chosen} onClear={() => setPicks(new Set())} />}
+          <Table label={`Columns of ${t.object_name}`} x rows={rows} id={(r) => r.attribute_name} nameKey="attribute_name"
+                 pick={{ on: picks, of: rows.map((r) => r.attribute_name), set: setPicks }} cols={[
+            { key: "attribute_name", label: "Column", mono: true },
+            { key: "attribute_ordinal_position", label: "Position", num: true, dim: true, pri: 3 },
+            { key: "attribute_data_type", label: "Data type", mono: true, pri: 2 },
+            { key: "attribute_inferred_data_type", label: "Inferred type", mono: true, show: (r) => text(r.attribute_inferred_data_type) },
+            { key: "attribute_definition", label: "Definition", wrap: true, show: (r) => text(r.attribute_definition) },
+            { key: "is_natural_key", label: "Natural key", show: (r) => yn(r.is_natural_key) },
+            { key: "is_surrogate_key", label: "Surrogate key", pri: 2, show: (r) => yn(r.is_surrogate_key) },
+            { key: "is_nullable", label: "Nullable", pri: 2, show: (r) => yn(r.is_nullable) },
+            { key: "is_pii", label: "PII", show: (r) => (r.is_pii ? <Tag cls="pii">PII</Tag> : yn(r.is_pii)) },
+            { key: "is_locked", label: "Lock", show: (r) => <LockWord on={r.is_locked} /> },
+            { key: "e", label: <span className="vh">Actions</span>, cls: "acts", show: (r) => (
+              <button className="btn2 ghost sm" type="button" disabled={!!lockedWhy(ctx, r)} title={lockedWhy(ctx, r)}
+                      onClick={() => setEditing(r.saved ?? { ...blank, attribute_name: r.attribute_name })}>Edit</button>
+            ) },
+          ]} />
+        </>
+      ) : <Empty text={t.saved ? "Columns not enriched yet. Run Enrichment · Columns for this table." : "Not enriched yet. Run Enrichment · Tables first."} />}
       {editing === "table" && (
-        <EditDialog ctx={ctx} small="Enrichment · table" title={`Edit ${t.object_schema}.${t.object_name}`} part="object_enrichment" record={record}
-                    hint="Grain says what one row is. It is its own field, apart from the definition."
-                    draftTitle={`Edit enrichment of ${t.object_schema}.${t.object_name}`} onClose={() => setEditing(null)}
-                    fields={[{ name: "object_definition", label: "Definition", type: "area" }, { name: "object_grain", label: "Grain", type: "text" }]} />
+        <EditDialog ctx={ctx} eyebrow={`Enrichment · ${tableKey(t)}`} title="Edit table" part="object_enrichment" record={t.saved ?? blank}
+                    draftTitle={() => `Edit table enrichment ${t.object_name}`} onClose={() => setEditing(null)}
+                    fields={[{ name: "object_definition", label: "Definition", type: "area", required: true, wide: true }, { name: "object_grain", label: "Grain", type: "area", wide: true }]} />
       )}
       {editing && editing !== "table" && (
-        <EditDialog ctx={ctx} small={`Enrichment · ${t.object_schema}.${t.object_name}`} title={`Edit ${String(editing.attribute_name)}`}
-                    part="attribute_enrichment" record={editing} onClose={() => setEditing(null)}
-                    draftTitle={`Edit enrichment of ${t.object_name}.${String(editing.attribute_name)}`}
-                    fields={[{ name: "attribute_definition", label: "Definition", type: "area" },
+        <EditDialog ctx={ctx} eyebrow={`Enrichment · ${t.object_name}`} title={`Edit ${editing.attribute_name}`} part="attribute_enrichment" record={editing}
+                    draftTitle={() => `Edit column enrichment ${t.object_name}.${editing.attribute_name}`} onClose={() => setEditing(null)}
+                    fields={[{ name: "attribute_definition", label: "Definition", type: "area", wide: true },
                       { name: "attribute_inferred_data_type", label: "Inferred type", type: "text" },
                       { name: "is_natural_key", label: "Natural key", type: "yn" }, { name: "is_surrogate_key", label: "Surrogate key", type: "yn" },
                       { name: "is_nullable", label: "Nullable", type: "yn" }, { name: "is_pii", label: "PII", type: "yn" }]} />
       )}
-    </article>
+    </div>
   );
 }

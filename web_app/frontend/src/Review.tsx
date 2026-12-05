@@ -9,8 +9,7 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api, asChangeSet } from "./api";
 import type { Change, ChangeSet, Counts, Kind, Problem } from "./api";
-import { Icon } from "./icons";
-import { Dialog, DialogHead, ListPage, Props, Refresher, Table, Tag } from "./List";
+import { Back, Dialog, DialogHead, ListPage, Props, Refresher, Table, Tag, zero } from "./List";
 import type { Col, Sheet } from "./List";
 import { num, partName, when, whyNoChange } from "./ui";
 
@@ -63,7 +62,6 @@ export function ChangeSetsPage({ ctx, open }: { ctx: Ctx; open?: string }) {
   );
 }
 
-const zero = (n: number) => (n ? num(n) : <span className="dim">0</span>);
 type CountRow = Counts & { part: string };
 const COUNT_COLS: Col<CountRow>[] = [
   { key: "part", label: "List", show: (r) => partName(r.part) },
@@ -172,7 +170,7 @@ function ChangeSetView({ ctx, row, full, onDone }: { ctx: Ctx; row: ChangeSet; f
   const changed = lists.filter((c) => c.added + c.changed + c.switched_off);
   return (
     <div className="doc full cs">
-      <a className="backl" href={`#/change-sets/${keyOf(cs)}`}><Icon name="left" /><span>Back to Review</span></a>
+      <Back to={`#/change-sets/${keyOf(cs)}`} label="Review" />
       <p className="qvp top">Change set {cs.id} · {cs.where}</p>
       <h1>{cs.title}</h1>
       <p className="lead stl"><Lead c={cs} /></p>

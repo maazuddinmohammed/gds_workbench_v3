@@ -1,71 +1,50 @@
-// The Relationships page, as the prototype draws it (v2's Analysis page): every relationship between two source
-// columns, with its kind, cardinality and how well the values match, picked for the bulk bar.
+// The Relationships page, as the prototype draws it (v2's Analysis page): which column points at which key, with the
+// counts that back it. Active and switched-off ones on their own tabs; picked rows can be locked, unlocked, switched
+// off or on, each as a draft.
 
-import { useState } from "react";
+import { ListPage, LockWord, Nil, pl, say, zero } from "./List";
+import type { Sheet } from "./List";
+import { recordActs } from "./Edit";
 import { useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
-import { Check, CheckAll, Commandbar, FilterClear, FilterSelect, FilterToggle, Ledger, lockWord, onOff, SelectionBar, toggled } from "./proto";
 import type { ViewProps } from "./StepPage";
-import { brk, num } from "./ui";
+import { num } from "./ui";
 
 const key = (r: Row) => `${r.from_object_schema}.${r.from_object_name}.${r.from_attribute_name}>${r.to_object_schema}.${r.to_object_name}.${r.to_attribute_name}`;
-const words = (v: unknown) => String(v ?? "").replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-const count = (v: unknown) => (v === null || v === undefined ? "—" : num(Number(v)));
-const share = (part: unknown, whole: unknown) =>
-  part === null || part === undefined || !whole ? "—" : `${(Math.round((Number(part) / Number(whole)) * 10000) / 100).toFixed(2)}%`;
+const count = (v: unknown) => (v == null ? <Nil /> : num(Number(v)));
+const misses = (v: unknown) => (v == null ? <Nil /> : zero(Number(v)));
+const miss = (m: unknown, n: unknown) => (m == null || !n ? <Nil /> : `${Math.round((10000 * Number(m)) / Number(n)) / 100}%`);
 
 export function RelationshipsView({ ctx, version, bar }: ViewProps) {
   const links = useRecords(ctx, "analysis_result", version);
   const scope = useScope(ctx, version);
-  const [filters, setFilters] = useState(false);
-  const [f, setF] = useState({ table: "", lock: "", inactive: false });
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const list = links.filter((r) => (f.inactive || r.is_active)
-    && (!f.table || r.from_object_name === f.table || r.to_object_name === f.table) && (!f.lock || lockWord(r.is_locked) === f.lock));
-  const A = (v: React.ReactNode) => <td className="analysis-number">{v}</td>;
-  return (
-    <div className="analysis-page workflow-command-center">
-      <Commandbar title="Relationships" context={<span>{list.length} relationships between source columns</span>}>
-        <FilterToggle open={filters} onClick={() => setFilters(!filters)} />
-        {bar.activity}{bar.refresh}{bar.run}
-      </Commandbar>
-      {bar.drafts}
-      <SelectionBar ctx={ctx} part="analysis_result" rows={links.filter((r) => picked.has(key(r)))} title="relationships" />
-      <section className="workflow-surface">
-        <div className="workflow-filter-panel" hidden={!filters}>
-          <form className="workflow-filterbar analysis-filterbar" onSubmit={(e) => e.preventDefault()}>
-            <FilterSelect label="Table" value={f.table} options={[["", "All tables"], ...scope.map((t): [string, string] => [t.object_name, t.object_name])]}
-                          onChange={(table) => setF({ ...f, table })} />
-            <FilterSelect label="Lock" value={f.lock} options={[["", "All"], ["Locked", "Locked"], ["Open", "Open"]]} onChange={(lock) => setF({ ...f, lock })} />
-            <label className="inline-checkbox">
-              <input type="checkbox" checked={f.inactive} onChange={(e) => setF({ ...f, inactive: e.target.checked })} /><span>Show inactive</span>
-            </label>
-            <FilterClear onClear={() => setF({ table: "", lock: "", inactive: false })} />
-          </form>
-        </div>
-        <Ledger cols={17} scroll="workflow-table-scroll table-scroll analysis-results-scroll ledger-grid" label="Relationships" empty="No relationships yet. Run Relationships to find them."
-                head={<>
-                  <th><CheckAll keys={list.map(key)} picked={picked} onSet={setPicked} /></th>
-                  <th>From schema (A)</th><th>From table (A)</th><th>From column (A)</th><th>To schema (B)</th><th>To table (B)</th><th>To column (B)</th>
-                  <th>Relationship</th><th>Cardinality</th>
-                  {["A count", "B count", "A → B misses", "B → A misses", "A → B miss %", "B → A miss %"].map((h) => <th key={h} className="analysis-number">{h}</th>)}
-                  <th>Status</th><th>Lock</th>
-                </>}>
-          {list.map((r) => (
-            <tr key={key(r)}>
-              <td><Check on={picked.has(key(r))} onChange={() => setPicked(toggled(picked, key(r)))} /></td>
-              <td>{String(r.from_object_schema)}</td><td><strong>{brk(r.from_object_name)}</strong></td><td>{brk(r.from_attribute_name)}</td>
-              <td>{String(r.to_object_schema)}</td><td><strong>{brk(r.to_object_name)}</strong></td><td>{brk(r.to_attribute_name)}</td>
-              <td>{words(r.relationship_kind)}</td><td>{words(r.inferred_cardinality)}</td>
-              {A(count(r.validation_source_non_null_count))}{A(count(r.validation_target_non_null_count))}
-              {A(count(r.validation_source_missing_target_count))}{A(count(r.validation_unused_target_count))}
-              {A(share(r.validation_source_missing_target_count, r.validation_source_non_null_count))}
-              {A(share(r.validation_unused_target_count, r.validation_target_non_null_count))}
-              <td>{onOff(r.is_active)}</td><td>{lockWord(r.is_locked)}</td>
-            </tr>
-          ))}
-        </Ledger>
-      </section>
-    </div>
-  );
+  const sheet = (title: string, on: boolean): Sheet<Row> => ({
+    title, one: "relationship", many: "relationships", rows: links.filter((r) => (r.is_active !== false) === on), id: key, nameKey: "from_object_name", x: true,
+    find: (r) => `${r.from_object_name} ${r.from_attribute_name} ${r.to_object_name} ${r.to_attribute_name}`,
+    cols: [
+      { key: "from_object_schema", label: "From schema (A)", mono: true, dim: true },
+      { key: "from_object_name", label: "From table (A)", mono: true },
+      { key: "from_attribute_name", label: "From column (A)", mono: true },
+      { key: "to_object_schema", label: "To schema (B)", mono: true, dim: true },
+      { key: "to_object_name", label: "To table (B)", mono: true },
+      { key: "to_attribute_name", label: "To column (B)", mono: true },
+      { key: "relationship_kind", label: "Relationship", show: (r) => say(r.relationship_kind) },
+      { key: "inferred_cardinality", label: "Cardinality", show: (r) => say(r.inferred_cardinality) },
+      { key: "validation_source_non_null_count", label: "A count", num: true, show: (r) => count(r.validation_source_non_null_count) },
+      { key: "validation_target_non_null_count", label: "B count", num: true, show: (r) => count(r.validation_target_non_null_count) },
+      { key: "validation_source_missing_target_count", label: "A → B misses", num: true, show: (r) => misses(r.validation_source_missing_target_count) },
+      { key: "validation_unused_target_count", label: "B → A misses", num: true, show: (r) => misses(r.validation_unused_target_count) },
+      { key: "ab", label: "A → B miss %", num: true, show: (r) => miss(r.validation_source_missing_target_count, r.validation_source_non_null_count) },
+      { key: "ba", label: "B → A miss %", num: true, show: (r) => miss(r.validation_unused_target_count, r.validation_target_non_null_count) },
+      { key: "is_locked", label: "Lock", show: (r) => <LockWord on={r.is_locked} /> },
+    ],
+    filters: [
+      { key: "table", label: "Table", all: "All tables", options: scope.map((t) => [t.object_name, t.object_name]), test: (r, v) => r.from_object_name === v || r.to_object_name === v },
+      { key: "relationship_kind", label: "Relationship", all: "All kinds", options: [...new Set(links.map((r) => String(r.relationship_kind)))].map((k) => [k, say(k)]) },
+      { key: "is_locked", label: "Lock", all: "All lock states", options: [["true", "Locked"], ["false", "Open"]] },
+    ],
+    none: on ? "No relationships yet. Run Relationships to find them." : "No relationship was switched off.",
+    pick: recordActs(ctx, "analysis_result", (n) => pl(n, "relationship"), ["lock", "unlock", on ? "off" : "on"]),
+  });
+  return <ListPage title="Relationships" refresh={bar.refresh} actions={<>{bar.activity}{bar.run}</>} banner={bar.drafts} tabs={{ on: sheet("Active", true), off: sheet("Inactive", false) }} />;
 }

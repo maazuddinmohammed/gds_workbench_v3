@@ -79,7 +79,9 @@ every scope table is in an area.
 
 ### Also decided
 
-- The AI groups the tables. The person can change the groups.
+- The AI groups the tables. The person can change the groups: in the web app, New area and Edit area take the area's
+  name, status, definition and its tables (ticking a table adds it and keeps it in its other areas), and an
+  Unassigned table has Put in an area. Each is a draft.
 - A table can be in more than one area.
 - A table in no area is not modeled. SUBJECT-AREA-002 warns about it.
 - No area is a table's "home". See [silver-model.md](silver-model.md).

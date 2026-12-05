@@ -20,6 +20,16 @@ export const Nil = () => <span className="nil">—</span>;
 export const ZoneTag = ({ zone }: { zone: string }) => (
   <span className={`tag ${({ bronze: "brz", silver: "slv", gold: "gld" } as Record<string, string>)[zone] ?? ""}`}>{zone[0].toUpperCase() + zone.slice(1)}</span>
 );
+/** A row's lock in a table: the tag when locked, else a quiet Open. */
+export const LockWord = ({ on }: { on: unknown }) => (on ? <LockTag /> : <span className="dim">Open</span>);
+/** A record's tags: its status, and its lock when it has one. */
+export const Lead = ({ r }: { r: { is_active?: unknown; is_locked?: unknown } }) => <><ActTag on={r.is_active} />{r.is_locked ? <LockTag /> : null}</>;
+/** A yes or no flag; empty is Unknown. */
+export const yn = (v: unknown) => (v == null ? <span className="dim">Unknown</span> : v ? "Yes" : "No");
+export const zero = (n: number) => (n ? num(n) : <span className="dim">0</span>);
+export const pl = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+/** A code as words: relationship_kind "one_to_many" says "One to many". */
+export const say = (v: unknown) => String(v ?? "").replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 /** A long text in a table: one line, the rest on hover. */
 export const Clip = ({ text }: { text: string | null | undefined }) => (text ? <span className="clip" title={text}>{text}</span> : <Nil />);
 /** A record's facts, as the quick view and detail pages list them. */
@@ -28,6 +38,20 @@ export const Props = ({ pairs }: { pairs: [string, ReactNode, boolean?][] }) => 
     {pairs.map(([k, v, mono]) => <Fragment key={k}><dt>{k}</dt><dd className={mono ? "mono" : undefined}>{v === "" || v == null ? <span className="nil">None</span> : v}</dd></Fragment>)}
   </dl>
 );
+
+/* a record's own page: Back, what it is, its name with the page's buttons, its tags; then sections */
+export const Back = ({ to, label }: { to: string; label: string }) => <a className="backl" href={to}><Icon name="left" /><span>Back to {label}</span></a>;
+export const Head = ({ eyebrow, title, actions, tags }: { eyebrow: string; title: string; actions?: ReactNode; tags?: ReactNode }) => (
+  <>
+    <p className="qvp top">{eyebrow}</p>
+    <div className="phd"><h1>{title}</h1><div className="pha">{actions}</div></div>
+    {tags && <p className="dtags">{tags}</p>}
+  </>
+);
+export const Sec = ({ title, n }: { title: string; n?: ReactNode }) => <div className="sech"><h2>{title}{n !== undefined && <small>{n}</small>}</h2></div>;
+export const Empty = ({ text }: { text: string }) => <div className="empty"><b>{text}</b></div>;
+/** A definition, as the quick view and a record's page open. */
+export const QvText = ({ text }: { text: unknown }) => <p className="qvd">{text ? String(text) : <span className="nil">No definition yet.</span>}</p>;
 
 export function Sel({ label, value, options, onChange, big }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void; big?: boolean }) {
   return (
@@ -129,7 +153,7 @@ export function SelBar<R>({ acts, rows, onClear }: { acts: RowActs<R>; rows: R[]
 export function Table<R extends object>({ label, cols, rows, nameKey, small, fixed, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort, pick }: {
   label: string; cols: Col<R>[]; rows: R[]; nameKey?: string; small?: boolean; x?: boolean;
   fixed?: boolean; // columns keep their set widths and long text ends in …
-  link?: (r: R) => string; // the name goes to the record's page
+  link?: (r: R) => string | undefined; // the name goes to the record's page, when it has one
   id?: (r: R) => string; peek?: string | null; at?: number; onPeek?: (id: string, i: number) => void; // the name opens the quick view
   sort?: string | null; dir?: number; onSort?: (key: string) => void;
   pick?: { on: Set<string>; of: string[]; set: (on: Set<string>) => void }; // rows start with a checkbox; Select all picks every row in `of`
@@ -176,7 +200,7 @@ export function Table<R extends object>({ label, cols, rows, nameKey, small, fix
                 )}
                 {cols.map((c, j) => (j !== ni ? <td key={c.key} className={cls(c)}>{cell(c, r, i, rows)}</td> : (
                   <th key={c.key} scope="row" className={cls(c)}>
-                    {link ? <a className="rn" href={link(r)} title={fixed ? String(valueOf(r, c.key)) : undefined}>{cell(c, r, i, rows)}</a>
+                    {link ? (link(r) ? <a className="rn" href={link(r)} title={fixed ? String(valueOf(r, c.key)) : undefined}>{cell(c, r, i, rows)}</a> : cell(c, r, i, rows))
                       : peeks ? <button className="rn" type="button" data-peek={key} tabIndex={i === at ? 0 : -1} aria-expanded={!!open} aria-controls="qv">{cell(c, r, i, rows)}</button>
                       : cell(c, r, i, rows)}
                   </th>
@@ -198,11 +222,15 @@ export type Quick<R> = {
   open?: (r: R) => string | undefined; // Show details: the record's own page, if it has one
 };
 export type Filter<R> = { key: string; label: string; all: string; options: [string, string][]; test?: (r: R, v: string) => boolean };
+/** A short list in the quick view, under its title and count. */
+export function QvList<R extends object>({ title, n, cols, rows, empty = "Nothing yet." }: { title: string; n: ReactNode; cols: Col<R>[]; rows: R[]; empty?: string }) {
+  return <><h3>{title}<small>{n}</small></h3>{rows.length ? <Table label={title} small cols={cols} rows={rows} /> : <p className="quiet">{empty}</p>}</>;
+}
 export type Sheet<R extends object = any> = {
   title: string; one: string; many: string; none: string; rows: R[]; cols: Col<R>[]; nameKey?: string; x?: boolean;
   id: (r: R) => string; find: (r: R) => string; filters?: Filter<R>[];
   order?: (a: R, b: R) => number; // a set order: the columns do not sort
-  link?: (r: R) => string; quick?: Quick<R>; // a row goes to its page, or opens the quick view
+  link?: (r: R) => string | undefined; quick?: Quick<R>; // a row goes to its page, or opens the quick view
   pick?: RowActs<R>; // rows may be picked, for the selection bar's actions
 };
 

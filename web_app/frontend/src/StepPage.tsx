@@ -27,7 +27,7 @@ type Action = { workflow: string; label: string; short?: string; title?: string 
 export type Bar = { activity: ReactNode; refresh: ReactNode; run: ReactNode; drafts: ReactNode;
   runFor: (keys: string[]) => void; // opens the Run dialog with only these chosen (a row's "Run again")
 };
-export type ViewProps = { ctx: Ctx; detail?: string; picks: Set<string>; setPicks: (p: Set<string>) => void; version: number; layer: Layer; bar: Bar };
+export type ViewProps = { ctx: Ctx; detail?: string; version: number; layer: Layer; bar: Bar };
 
 type StepDef = {
   title: string; // its name in the sidebar, under its phase
@@ -106,7 +106,6 @@ export const STEPS: Record<string, StepDef> = {
 
 export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; detail?: string }) {
   const step = STEPS[stepKey];
-  const [picks, setPicks] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [starting, setStarting] = useState<Action | null>(null);
@@ -151,7 +150,7 @@ export function StepPage({ ctx, stepKey, detail }: { ctx: Ctx; stepKey: string; 
   };
   return (
     <>
-      <step.View ctx={ctx} detail={detail} picks={picks} setPicks={setPicks} version={version} layer={layer} bar={bar} />
+      <step.View ctx={ctx} detail={detail} version={version} layer={layer} bar={bar} />
       {starting && (
         <RunDialog ctx={ctx} workflow={starting.workflow} label={starting.label} about={step.about} noAI={step.noAI}
                    pick={step.pick} layer={layer} preset={preset}
