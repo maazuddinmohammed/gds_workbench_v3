@@ -219,6 +219,15 @@ def test_a_tenant_admin_lists_the_members_and_a_developer_is_refused(demo):
     assert refused.value.rule_id == "ACCESS-002"
 
 
+def test_each_member_says_who_added_them(demo):
+    demo.conn.execute("UPDATE security.tenant_principal_access SET granted_by_principal_id = %s WHERE principal_id = %s",
+                      (demo.cara, demo.ina))
+    members = list_members(demo.conn, demo.cara, demo.contoso)
+    assert [(m["principal_display_name"], m["granted_by_display_name"]) for m in members] == [
+        ("Asha", "Sam"), ("Ben", "Sam"), ("Cara", "Sam"), ("Ina", "Cara")]
+    assert all(m["granted_time"] is not None for m in members)
+
+
 
 # --- Tenant Access: saved at once by a Tenant Admin, without the tenant lock (Nov 29, Maaz) --------------------------
 

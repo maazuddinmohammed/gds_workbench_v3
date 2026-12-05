@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api, asChangeSet } from "./api";
 import type { Change, ChangeSet, Kind, Problem } from "./api";
+import { Dialog, DialogHead } from "./List";
 import { Badge, partName, when, whyNoChange } from "./ui";
 import type { BadgeKind } from "./ui";
 
@@ -25,9 +26,13 @@ export const Banner = ({ kind, children }: { kind: string; children: React.React
 /** The pop-up a draft opens in on a project or the Metadata page (Dec 4, Maaz), so the page stays where it is: Apply
  * or Reject it here, or Show details opens its review page. No counts here; the pop-up itself is the second ask. */
 export function DraftDialog({ ctx, changeSetId, kind, onClose }: { ctx: Ctx; changeSetId: number; kind: Kind; onClose: () => void }) {
+  const [title, setTitle] = useState("");
   const [problems, setProblems] = useState<Problem[]>([]);
   const path = `/api/change-sets/${kind}/${changeSetId}`;
   const noChange = whyNoChange(ctx);
+  useEffect(() => {
+    api<Record<string, unknown>>("GET", path).then((r) => setTitle(asChangeSet(kind, r).title)).catch(ctx.showError);
+  }, [path]);
 
   function decide(action: "apply" | "reject") {
     api<{ problems: Problem[] }>("POST", `${path}/${action}`)
@@ -39,28 +44,27 @@ export function DraftDialog({ ctx, changeSetId, kind, onClose }: { ctx: Ctx; cha
       })
       .catch(ctx.showError);
   }
-  const details = () => { onClose(); ctx.go(kind === "project" ? `#/change-set/${changeSetId}` : `#/change-set/metadata/${changeSetId}`); };
+  const details = kind === "project" ? `#/change-set/${changeSetId}` : `#/change-set/metadata/${changeSetId}`;
 
   return (
-    <div className="dialog-scrim" role="presentation" onClick={onClose}>
-      <section className="atlas-dialog atlas-draft-dialog" role="dialog" aria-modal="true" aria-label={`Change set ${changeSetId}`} onClick={(e) => e.stopPropagation()}>
-        <header>
-          <div><small>Draft · waiting for review</small><h2>Change set {changeSetId}</h2></div>
-          <button className="panel-close" type="button" aria-label="Close" onClick={onClose}>×</button>
-        </header>
+    <Dialog label={`Change set ${changeSetId}`} onClose={onClose}>
+      <div className="gds">
+        <DialogHead eyebrow="Draft · waiting for review" title={`Change set ${changeSetId}`} onClose={onClose} />
+        <p className="dlt">{title}</p>
         {problems.length ? (
-          <Banner kind="stop">
-            <strong>Not applied.</strong> {problems[0].rule_id}: {problems[0].message}
+          <p className="note stop">
+            <b>Not applied.</b> {problems[0].rule_id}: {problems[0].message}
             {problems.length > 1 && ` And ${problems.length - 1} more; Show details lists them.`}
-          </Banner>
-        ) : <p>Apply saves it to the {kind === "project" ? "project" : "catalog"} in one go, or nothing. Reject closes it without saving. Show details opens its review page.</p>}
-        <footer>
-          <button className="button button-secondary" type="button" onClick={details}>Show details</button>
-          <button className="button tenant-lock-destructive-button" type="button" disabled={!!noChange} title={noChange} onClick={() => decide("reject")}>Reject</button>
-          <button className="button button-primary" type="button" disabled={!!noChange || problems.length > 0} title={noChange} onClick={() => decide("apply")}>Apply</button>
-        </footer>
-      </section>
-    </div>
+          </p>
+        ) : <p className="dlp">Apply saves it to the {kind === "project" ? "project" : "catalog"} in one go, or nothing. Reject closes it without saving. Show details opens its review page.</p>}
+        <div className="dlgf">
+          <a className="btn2 ghost" href={details} onClick={onClose}>Show details</a>
+          <span className="grow" />
+          <button className="btn2" type="button" disabled={!!noChange} title={noChange} onClick={() => decide("reject")}>Reject</button>
+          <button className="btn" type="button" disabled={!!noChange || problems.length > 0} title={noChange || (problems.length ? "Fix the problem first." : undefined)} onClick={() => decide("apply")}>Apply</button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

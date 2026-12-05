@@ -919,4 +919,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   Google. Every checkbox is drawn by `app.css`: an empty box, brand-filled once ticked.
 - Left out of the prototype: its search (there is nothing to search across yet), Sign out (Databricks signs people
   in) and the Orchestrator page (not built). Locally, the people button beside the theme switch picks the demo person.
+- **The list page** (piece 2, `List.tsx`): one design for every list of records, the prototype's: the title, when it
+  was last read with Check now, and the page's actions; tabs; a filter row; 25 rows a page; a row that has more to
+  show opens the quick view at the side (Show details, Expand, Close), and the arrow keys move it from row to row.
+  Pop-ups are native dialogs (focus stays inside, Escape closes). Projects, Access, Create project and the draft
+  pop-up are the first on them; a page moved over draws its own page (`MOVED` in `App.tsx`), the rest keep v2's.
+  Projects leaves out the prototype's Owner and Updated columns: a project keeps no owner. Access's Added is when the
+  membership was granted and by whom (`list_members` adds `granted_time` and `granted_by_display_name`).
 

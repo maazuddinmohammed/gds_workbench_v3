@@ -1,0 +1,277 @@
+// The prototype's list page (its table.js), one design for every list of records in Atlas: a page header with the
+// title, when the list was last read and the page's actions; tabs; a filter row; dense rows, 25 a page, numbers on the
+// right. One cell names the row. A row with more to show ends in the quick view icon: click it, or press Enter, for
+// the quick view at the side, with Show details, Expand and Close. The table is one tab stop: the arrow keys move
+// between rows and the quick view follows; Escape closes it. Lower-priority columns drop out first as it narrows.
+// Also the small parts every page shares: tags, the pop-up (a native dialog) and a select.
+
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Icon } from "./icons";
+import { num } from "./ui";
+
+/* tags: a status in colour; a lock is a quiet outline, as it protects a row from Runs rather than warns */
+export const Tag = ({ cls, children }: { cls: string; children: ReactNode }) => <span className={`st ${cls}`}>{children}</span>;
+export const ActTag = ({ on }: { on: unknown }) => (on === false ? <Tag cls="off">Inactive</Tag> : <Tag cls="ok">Active</Tag>);
+export const LockTag = () => <Tag cls="lk"><Icon name="lock" />Locked</Tag>;
+export const Nil = () => <span className="nil">—</span>;
+/** A long text in a table: one line, the rest on hover. */
+export const Clip = ({ text }: { text: string | null | undefined }) => (text ? <span className="clip" title={text}>{text}</span> : <Nil />);
+/** A record's facts, as the quick view and detail pages list them. */
+export const Props = ({ pairs }: { pairs: [string, ReactNode, boolean?][] }) => (
+  <dl className="props">
+    {pairs.map(([k, v, mono]) => <Fragment key={k}><dt>{k}</dt><dd className={mono ? "mono" : undefined}>{v === "" || v == null ? <span className="nil">None</span> : v}</dd></Fragment>)}
+  </dl>
+);
+
+export function Sel({ label, value, options, onChange, big }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void; big?: boolean }) {
+  return (
+    <label className={`sel${big ? " big" : ""}`}>
+      <span className="vh">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
+      <Icon name="down" />
+    </label>
+  );
+}
+
+/** When the list was last read, and Check now. `data` is what was read: a new answer starts the clock again. */
+export function Refresher({ data, onClick }: { data: unknown; onClick: () => void }) {
+  const [since, setSince] = useState(Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => setSince(Date.now()), [data]);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
+  const min = Math.floor((Date.now() - since) / 60000);
+  return (
+    <>
+      <span className="lchk">{min ? `Checked ${min} min ago` : "Checked just now"}</span>
+      <button className="ib lref" type="button" aria-label="Check now" title="Check now" onClick={onClick}><Icon name="refresh" /></button>
+    </>
+  );
+}
+
+/** The prototype's pop-up: a native modal dialog, so focus stays inside, Escape closes it and focus goes back after.
+ * Focus starts on the field marked data-autofocus, if there is one. */
+export function Dialog({ label, cls = "", onClose, children }: { label: string; cls?: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus(); }, []);
+  return <dialog ref={ref} className={`dlg ${cls}`} aria-label={label} onClose={onClose}>{children}</dialog>;
+}
+export const DialogHead = ({ eyebrow, title, onClose }: { eyebrow: string; title: string; onClose: () => void }) => (
+  <div className="dlh">
+    <div><p className="eyebrow">{eyebrow}</p><h2>{title}</h2></div>
+    <button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+  </div>
+);
+
+/* the table: any list of records, any columns */
+export type Col<R> = { key: string; label: string; num?: boolean; mono?: boolean; dim?: boolean; wrap?: boolean; pri?: 2 | 3; show?: (r: R) => ReactNode };
+const cls = (c: Col<never>) => [c.num && "num", c.mono && "mono", c.dim && "dim", c.wrap && "wrap", c.pri && `p${c.pri}`].filter(Boolean).join(" ") || undefined;
+const valueOf = (r: object, key: string) => (r as Record<string, unknown>)[key];
+function cell<R extends object>(c: Col<R>, r: R): ReactNode {
+  if (c.show) return c.show(r);
+  const v = valueOf(r, c.key);
+  return typeof v === "number" ? num(v) : String(v ?? "");
+}
+
+export function Table<R extends object>({ label, cols, rows, nameKey, small, x, link, id, peek, at = 0, onPeek, sort, dir = 1, onSort }: {
+  label: string; cols: Col<R>[]; rows: R[]; nameKey?: string; small?: boolean; x?: boolean;
+  link?: (r: R) => string; // the name goes to the record's page
+  id?: (r: R) => string; peek?: string | null; at?: number; onPeek?: (id: string, i: number) => void; // the name opens the quick view
+  sort?: string | null; dir?: number; onSort?: (key: string) => void;
+}) {
+  const ni = Math.max(0, cols.findIndex((c) => c.key === nameKey)); // the cell that names the row: the first unless the list says which
+  const peeks = !link && id && onPeek;
+  return (
+    <div className={`tw${x ? " x" : ""}`}>
+      <table className={`tbl${small ? " sm" : ""}`} aria-label={label}>
+        <thead>
+          <tr>
+            {cols.map((c) => {
+              const on = sort === c.key;
+              return (
+                <th key={c.key} scope="col" className={cls(c)} aria-sort={on ? (dir > 0 ? "ascending" : "descending") : undefined}>
+                  {onSort ? <button type="button" data-sort={c.key} onClick={() => onSort(c.key)}>{c.label}<Icon name={on ? (dir > 0 ? "up" : "down") : "updown"} className="si" /></button> : c.label}
+                </th>
+              );
+            })}
+            {peeks && <th className="te"><span className="vh">Quick view</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const key = id ? id(r) : String(i);
+            const open = peeks && peek === key;
+            return (
+              <tr key={key} data-id={peeks ? key : undefined} className={open ? "on" : undefined}
+                  onClick={peeks ? (e) => { if (!(e.target as Element).closest("td button, td a, td input, td select, td label")) onPeek(key, i); } : undefined}>
+                {cols.map((c, j) => (j !== ni ? <td key={c.key} className={cls(c)}>{cell(c, r)}</td> : (
+                  <th key={c.key} scope="row" className={cls(c)}>
+                    {link ? <a className="rn" href={link(r)}>{cell(c, r)}</a>
+                      : peeks ? <button className="rn" type="button" data-peek={key} tabIndex={i === at ? 0 : -1} aria-expanded={!!open} aria-controls="qv">{cell(c, r)}</button>
+                      : cell(c, r)}
+                  </th>
+                )))}
+                {peeks && <td className="te"><Icon name="peek" /></td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* a list page: tabs of lists, each a Sheet */
+export type Quick<R> = {
+  where: (r: R) => string; name: (r: R) => ReactNode; mono?: boolean; sub?: (r: R) => ReactNode; body: (r: R) => ReactNode;
+  open?: (r: R) => string; // Show details: the record's own page
+  foot?: (r: R) => ReactNode;
+};
+export type Filter<R> = { key: string; label: string; all: string; options: [string, string][]; test?: (r: R, v: string) => boolean };
+export type Sheet<R extends object = any> = {
+  title: string; one: string; many: string; none: string; rows: R[]; cols: Col<R>[]; nameKey?: string; x?: boolean;
+  id: (r: R) => string; find: (r: R) => string; filters?: Filter<R>[];
+  link?: (r: R) => string; quick?: Quick<R>; // a row goes to its page, or opens the quick view
+};
+
+const PER_PAGE = 25;
+const START = { q: "", f: {} as Record<string, string>, sort: null as string | null, dir: 1, page: 0, peek: null as string | null, at: 0 };
+const narrow = () => matchMedia("(max-width: 760px)").matches; // on phones the quick view covers the screen, so focus goes into it
+
+export function ListPage({ title, refresh, actions, banner, tabs }: {
+  title: string; refresh?: ReactNode; actions?: ReactNode; banner?: ReactNode; tabs: Record<string, Sheet>;
+}) {
+  const keys = Object.keys(tabs);
+  const [tab, setTab] = useState(keys[0]);
+  const [s, setS] = useState(START);
+  const [wide, setWide] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const focusTo = useRef<string | null>(null); // a row's name, or the quick view's Close, to focus once drawn
+  const put = (o: Partial<typeof START>) => setS((now) => ({ ...now, ...o }));
+
+  const t = tabs[tab] ?? tabs[keys[0]];
+  const words = s.q.trim().toLowerCase();
+  const all = t.rows.filter((r) => (!words || t.find(r).toLowerCase().includes(words))
+    && (t.filters ?? []).every((x) => !s.f[x.key] || (x.test ? x.test(r, s.f[x.key]) : String(valueOf(r, x.key)) === s.f[x.key])));
+  const c = t.cols.find((x) => x.key === s.sort);
+  if (c) all.sort((a, b) => s.dir * (c.num ? Number(valueOf(a, c.key)) - Number(valueOf(b, c.key)) : String(valueOf(a, c.key) ?? "").localeCompare(String(valueOf(b, c.key) ?? ""))));
+  const pages = Math.ceil(all.length / PER_PAGE);
+  const rows = all.slice(s.page * PER_PAGE, (s.page + 1) * PER_PAGE);
+  const at = Math.max(0, Math.min(s.at, rows.length - 1));
+  const peeked = t.quick && s.peek !== null ? t.rows.find((r) => t.id(r) === s.peek) : undefined; // gone after a refresh: the quick view closes
+
+  useEffect(() => {
+    if (!focusTo.current) return;
+    root.current?.querySelector<HTMLElement>(focusTo.current)?.focus();
+    focusTo.current = null;
+  });
+  useEffect(() => { // Escape closes the quick view, unless a pop-up is open over it
+    if (!peeked) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      focusTo.current = `.rn[data-peek="${CSS.escape(s.peek!)}"]`;
+      put({ peek: null });
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
+
+  const pick = (k: string) => { setTab(k); setS(START); };
+  const peek = (id: string, i: number) => {
+    const open = s.peek !== id;
+    put({ peek: open ? id : null, at: i });
+    if (open && narrow()) focusTo.current = "#qv [data-close]";
+  };
+  function move(e: React.KeyboardEvent) { // the next or previous row; the quick view follows when it is open
+    const step = ({ ArrowDown: 1, ArrowUp: -1, j: 1, k: -1, Home: -rows.length, End: rows.length } as Record<string, number>)[e.key];
+    if (!step || !(e.target as Element).closest(".rn")) return;
+    e.preventDefault();
+    const i = Math.max(0, Math.min(rows.length - 1, at + step));
+    const id = t.id(rows[i]);
+    put({ at: i, peek: s.peek === null ? null : id });
+    focusTo.current = `.rn[data-peek="${CSS.escape(id)}"]`;
+  }
+  function tabKeys(e: React.KeyboardEvent) { // tabs: left and right arrows move between them
+    const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const k = keys[(keys.indexOf(tab) + d + keys.length) % keys.length];
+    pick(k);
+    focusTo.current = `#tab-${k}`;
+  }
+  const many = t.many;
+  const from = s.page * PER_PAGE + 1;
+  const one = keys.length === 1;
+  const w = wide ? "Reduce" : "Expand";
+  const q = t.quick;
+
+  return (
+    <div ref={root} className={`dp${peeked ? " open" : ""}${wide ? " wide" : ""}`}>
+      <div className="doc full">
+        <div className="phd"><h1>{title}</h1><div className="pha">{refresh}{actions}</div></div>
+        {banner}
+        {!one && (
+          <div className="utabs" role="tablist" aria-label={title} onKeyDown={tabKeys}>
+            {keys.map((k) => (
+              <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={k === tab} aria-controls="tp" tabIndex={k === tab ? 0 : -1} onClick={() => pick(k)}>
+                {tabs[k].title}<small>{tabs[k].rows.length}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        <div id="tp" role={one ? undefined : "tabpanel"} aria-labelledby={one ? undefined : `tab-${tab}`}>
+          <div className="tools">
+            <label className="find sm"><Icon name="search" />
+              <input value={s.q} placeholder={`Filter ${many}`} autoComplete="off" aria-label={`Filter ${many}`} onChange={(e) => put({ q: e.target.value, page: 0, at: 0 })} />
+            </label>
+            {(t.filters ?? []).map((x) => (
+              <Sel key={x.key} label={x.label} value={s.f[x.key] ?? ""} options={[["", x.all], ...x.options]} onChange={(v) => put({ f: { ...s.f, [x.key]: v }, page: 0, at: 0 })} />
+            ))}
+          </div>
+          <div onKeyDown={move}>
+            {!t.rows.length ? <div className="empty"><b>{t.none}</b></div>
+              : !all.length ? (
+                <div className="empty"><b>No {many} match.</b><span>Try other words{t.filters ? " or filters" : ""}.</span>
+                  <button className="btn2" type="button" onClick={() => put({ q: "", f: {}, page: 0, at: 0 })}>Clear filters</button></div>
+              ) : (
+                <>
+                  <Table label={t.title} cols={t.cols} rows={rows} nameKey={t.nameKey} x={t.x} link={t.link} id={t.id} peek={s.peek} at={at}
+                         onPeek={t.quick ? peek : undefined} sort={s.sort} dir={s.dir}
+                         onSort={(k) => { put({ sort: k, dir: s.sort === k ? -s.dir : 1, page: 0, at: 0 }); focusTo.current = `[data-sort="${k}"]`; }} />
+                  <div className="tfoot">
+                    <span>{pages > 1 ? `${from}–${from + rows.length - 1} of ${all.length} ${many}` : `${all.length} ${all.length === 1 ? t.one : many}`}</span>
+                    {pages > 1 && (
+                      <span className="pager">
+                        <button className="ib" type="button" aria-label="Previous page" disabled={!s.page} onClick={() => put({ page: s.page - 1, at: 0 })}><Icon name="left" /></button>
+                        <button className="ib" type="button" aria-label="Next page" disabled={s.page >= pages - 1} onClick={() => put({ page: s.page + 1, at: 0 })}><Icon name="right" /></button>
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+          </div>
+        </div>
+      </div>
+      <aside className="qv" id="qv" aria-labelledby="qv-h" hidden={!peeked}>
+        {peeked && q && (
+          <>
+            <div className="qvh">
+              <div className="qvt">
+                <span className="qvp">{q.where(peeked)}</span>
+                {q.open && <a className="btn2" href={q.open(peeked)}>Show details</a>}
+                <button className="ib qvw" type="button" aria-pressed={wide} aria-label={w} title={w} onClick={() => setWide(!wide)}><Icon name={wide ? "shrink" : "expand"} /></button>
+                <button className="ib" type="button" data-close aria-label="Close quick view" title="Close (Esc)"
+                        onClick={() => { focusTo.current = `.rn[data-peek="${CSS.escape(s.peek!)}"]`; put({ peek: null }); }}><Icon name="close" /></button>
+              </div>
+              <h2 id="qv-h" className={q.mono ? "mono" : undefined}>{q.name(peeked)}</h2>
+              {q.sub && <div className="qvs">{q.sub(peeked)}</div>}
+            </div>
+            <div className="qvb">{q.body(peeked)}</div>
+            {q.foot?.(peeked)}
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}

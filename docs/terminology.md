@@ -21,6 +21,9 @@ If a new term comes up, add it here.
 | Start page | The web app's first page: your tenants and data stores, one row per code, to open one. |
 | Sidebar | The web app's left column. In a tenant: Home, Review (the change sets), Catalog (the Metadata page), the projects and Settings (Prompts, Access). In a project: its path. Drag its edge to make it wider or narrower; it folds to icons. |
 | Path bar | The bar at the top of every page in a tenant: where you are, the tenant lock and a Run going. |
+| List page | A page that lists records the same way: tabs, a filter row, a table of 25 rows a page, and the quick view. Projects and Access so far; later Review, Catalog, Prompts and the steps. |
+| Quick view | The panel at the side of a list page with one record's facts. Show details opens the record's own page; Expand makes it wider. |
+| Tag | A small coloured label for a status, such as Active, Inactive, Locked or Draft. |
 | Theme | One set of the web app's colours: Navy (the default), Cobalt, KPMG Blue, Ice or Grey. Picked at the sidebar's foot and kept in the browser. |
 | Helper script | `atlas.py`, shipped with the plugin: pull, push and view (the Local Workbench). It only moves and shows files; no rules and no sign-in of its own. |
 | Upload link, download link | Short-lived signed links to Azure storage that the MCP server hands out, so files go between laptop and storage directly. Pull gives a download link, push an upload link. |

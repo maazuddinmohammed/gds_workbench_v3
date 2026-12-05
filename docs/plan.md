@@ -26,16 +26,18 @@ on Windows (#123), the database password paste and a profiling Run that hung ins
 
 The web app is moving to the prototype Maaz and Claude built together in December, one piece per pull request (Next,
 item 0). Piece 1 is in: the prototype's stylesheet and frame (the sidebar with the project's path and its dots, the
-path bar, the drag-and-fold sidebar), the start page, and five themes with a switch, Navy by default.
+path bar, the drag-and-fold sidebar), the start page, and five themes with a switch, Navy by default. Piece 2 adds
+the shared list page (tabs, filters, table, quick view), tags and pop-ups, with Projects, Access, Create project and
+the draft pop-up moved onto them.
 
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes
-   the app"), one pull request per piece: 1 the frame, start page and themes (done); 2 the shared table, quick view
-   and tags; 3 Home; 4 Review, the change set page and the draft pop-up; 5 Catalog with import and export; 6 the
-   project's Overview, Settings, Scope and Context; 7 Profiling, Enrichment, Relationships, Subject areas and the
-   Runs panel; 8 Silver and Gold; 9 Prompts and Access; 10 the cleanup (`v2.css`, `atlas.css`, `proto.tsx`, old
-   classes). Then Maaz picks one theme after a demo.
+   the app"), one pull request per piece: 1 the frame, start page and themes (done); 2 the shared list page, quick
+   view, tags and pop-ups, with Projects, Access and the draft pop-up (done); 3 Home; 4 Review and the change set
+   page; 5 Catalog with import and export; 6 the project's Overview, Settings, Scope and Context; 7 Profiling,
+   Enrichment, Relationships, Subject areas and the Runs panel; 8 Silver and Gold; 9 Prompts; 10 the cleanup
+   (`v2.css`, `atlas.css`, `proto.tsx`, old classes). Then Maaz picks one theme after a demo.
 1. Review the decisions marked "for Maaz to check" in `design.md`, and the GRDM results in the thread summary.
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
    lower `subject_area_target_column_count` for GRDM (Luna's 11 areas averaged about 270 columns, close to v2's 13
