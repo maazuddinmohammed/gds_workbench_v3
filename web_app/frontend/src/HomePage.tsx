@@ -1,4 +1,4 @@
-// Home, as the prototype draws it: the drafts waiting for review beside the tenant lock, then the tenant's systems:
+// Home, as the prototype draws it: the tenant lock, the drafts waiting for review beside it, then the tenant's systems:
 // those its connections reach, with or without tables (Dec 4, Maaz), with their Source tables and the Bronze tables
 // loaded from them. A data store's Home lists its connections. The lock's time counts down each minute; the page asks
 // the server again every 5 minutes, when you come back to the tab, and on Check now.
@@ -67,13 +67,13 @@ export function HomePage({ ctx, projects }: { ctx: Ctx; projects: Project[] }) {
     <div className="doc full home">
       <h1 className="vh">Home</h1>
       <div className="htop">
+        <LockPanel ctx={ctx} />
         <section aria-labelledby="h-review">
           <div className="sh"><h2 id="h-review">Review<span className={`st ${drafts.length ? "draft" : "off"}`}>{drafts.length} waiting</span></h2></div>
           {drafts.length
             ? <Table label="Drafts to review" cols={REVIEW_COLS} rows={drafts} id={(d) => d.href} link={(d) => d.href} fixed />
             : <p className="quiet">Nothing is waiting for review.</p>}
         </section>
-        <LockPanel ctx={ctx} />
       </div>
       {systems.length
         ? <div className="tbox"><Table label="Systems" cols={SYSTEM_COLS} rows={systems} link={(s) => `#/metadata/system/${encodeURIComponent(s.system_code)}`} /></div>
