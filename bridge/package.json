@@ -2,7 +2,7 @@
   "name": "atlas-bridge",
   "displayName": "Atlas Bridge",
   "description": "Pull an Atlas project or a tenant's metadata into your working folder, push your changes back as a change set with its problems, and look at them in the Local Workbench.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "gds-workbench",
   "icon": "atlas.png",
   "license": "UNLICENSED",
