@@ -226,8 +226,20 @@ flowchart LR
 
 Tables shows one box per table or entity; Columns lists the columns read and the attributes, with a line from each
 column to each attribute it feeds. Point at a box or a row to light everything it comes from and everything that reads
-it, all the way; click it to keep it lit. The page reads the same records as the model pages (`modelGraph.ts` works out
-the boxes and lines, `Diagram.tsx` draws them).
+it, all the way; click it to keep it lit and read it in words in the side panel, where a name picks it on the diagram.
+The page reads the same records as the model pages (`modelGraph.ts` works out the boxes and lines, `Diagram.tsx` draws
+them).
+
+**Links** draws the same Silver entities by load order instead, parents on the left:
+
+```mermaid
+flowchart RL
+  C["Child entity<br/>(load order 2)"] -->|"foreign key<br/>to its key"| P["Parent entity<br/>(load order 1)"]
+  C2["Child in this area"] --> O["Parent from another area<br/>(faded, keys only)"]
+```
+
+Pointing in Links lights one step each way. **Lineage** on a Silver entity's page opens the diagram on its first
+subject area, with Columns and the entity picked: `#/step/op-model/diagram|<area>|<schema.entity>`.
 
 ## Built (Nov 28)
 

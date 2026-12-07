@@ -1,7 +1,8 @@
 // The Silver model and Gold model pages and an entity's page, as the prototype draws them: the model three ways (by
 // subject area with each area's last build, as entities, as links), a quick view, the selection bar and More; then
 // one entity with its definition, attributes and their roles, its sources with their attribute sources, and its links.
-// The Silver model also opens its diagram (Diagram.tsx): #/step/op-model/diagram|<subject area>.
+// The Silver model also opens its diagram (Diagram.tsx): #/step/op-model/diagram|<subject area>; Lineage on a Silver
+// entity's page opens it on that entity.
 
 import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -72,7 +73,7 @@ export function modelView(m: M) {
     const L = LAYER[m];
     const why = whyNoChange(ctx);
     const e = detail ? entities.find((x) => name(x) === detail) : undefined;
-    const [page, area] = (detail ?? "").split("|");
+    const [page, area, focus] = (detail ?? "").split("|");
     const diagram = m === "operational" && page === "diagram";
     const lastBuild = (a: Row) => ctx.runs.find((r) => r.project_workflow === m && r.subject_area_name === a.subject_area_name);
     const order = (e: Row) => e[`${m}_entity_dependency_order`];
@@ -149,7 +150,7 @@ export function modelView(m: M) {
                       {bar.activity}<Menu label="More" items={[["Update load order", loadOrder, "Works out each entity’s load order from its links: parents load first.", why]]} />{bar.run}
                     </>} />
         </div>
-        {diagram && <SilverDiagram ctx={ctx} area={area} version={version} bar={bar} />}
+        {diagram && <SilverDiagram ctx={ctx} area={area} focus={focus} version={version} bar={bar} />}
         {e && <EntityPage ctx={ctx} entity={e} model={model} banner={bar.drafts} onEdit={() => setEditing(e)} />}
         {editing && <EntityDialog ctx={ctx} m={m} entity={editing} onClose={() => setEditing(null)} />}
       </>
@@ -181,6 +182,7 @@ function EntityPage({ ctx, entity: e, model, banner, onEdit }: { ctx: Ctx; entit
       <Head eyebrow={`${L.name} model · ${e[`${m}_entity_schema_name`]}`} title={String(e[`${m}_entity_name`])}
             tags={<><Lead r={e} /><Tag cls="off">{say(typeOf(m, e))}</Tag></>}
             actions={<>
+              {op && areasOf(e).length > 0 && <a className="btn2" href={diagramLink(areasOf(e)[0], name(e))}><Icon name="flow" /><span>Lineage</span></a>}
               <Menu label="More" items={[
                 e.is_locked ? ["Unlock", act("Unlock", { is_locked: false }), undefined, whyNoChange(ctx)] : ["Lock", act("Lock", { is_locked: true }), undefined, whyNoChange(ctx)],
                 e.is_active ? ["Deactivate", act("Deactivate", { is_active: false }), undefined, why] : ["Activate", act("Activate", { is_active: true }), undefined, why],
