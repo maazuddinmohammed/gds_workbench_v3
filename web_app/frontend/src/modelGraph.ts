@@ -90,8 +90,9 @@ export function areaBoxes(g: Graph, tables: string[]) {
 
 /** Lineage: tables, then Silver, then Gold, each lane ordered after the one it feeds, so lines cross little. With
  * columns, a line runs from each column to each attribute it feeds; else from each box to each box it feeds (a
- * joined source dashed). A line is drawn only when both its ends are. */
-export function lineage(g: Graph, ids: Set<string>, columns: boolean, out: (id: string) => string): { lanes: Lane[]; edges: Edge[] } {
+ * joined source dashed). A line is drawn only when both its ends are. A table lists the columns read by usedBy: the
+ * drawn Silver, unless given. */
+export function lineage(g: Graph, ids: Set<string>, columns: boolean, out: (id: string) => string, usedBy?: Node[]): { lanes: Lane[]; edges: Edge[] } {
   const of = (l: Layer) => [...ids].map((id) => g.get(id)).filter((n): n is Node => n?.layer === l);
   const silver = of("S").sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name));
   const at = new Map(silver.map((n, i) => [n.id, i]));
@@ -102,7 +103,7 @@ export function lineage(g: Graph, ids: Set<string>, columns: boolean, out: (id: 
   const edges: Edge[] = columns
     ? entities.flatMap((n) => n.items.flatMap((a) => a.from.filter((c) => ids.has(boxOf(c))).map((c) => ({ from: c, to: a.id }))))
     : entities.flatMap((n) => n.from.filter((f) => ids.has(f.id)).map((f) => ({ from: f.id, to: n.id, dash: !f.driving })));
-  const used = (t: Node) => [...new Set(silver.flatMap((n) => n.items.flatMap((a) => a.from.filter((c) => boxOf(c) === t.id))))]
+  const used = (t: Node) => [...new Set((usedBy ?? silver).flatMap((n) => n.items.flatMap((a) => a.from.filter((c) => boxOf(c) === t.id))))]
     .map((c) => ({ id: c, name: c.slice(t.id.length + 1), type: "", from: [] }));
   const tableBox = (t: Node): Box => { const rows = used(t); return { node: t, out: out(t.id), rows, hidden: Math.max(0, (t.table?.column_count ?? rows.length) - rows.length) }; };
   const entityBox = (n: Node): Box => ({ node: n, out: out(n.id), rows: n.items, hidden: 0 });
@@ -137,6 +138,19 @@ export function readersOf(g: Graph): Map<string, string[]> {
     n.items.forEach((a) => a.from.forEach((f) => add(f, a.id)));
   }
   return r;
+}
+
+/** Picked: the picks and, with their lineage, everything they come from and everything that reads them, all the way:
+ * up from the picks and down from the picks, so a picked table brings what it feeds, not that entity's other sources. */
+export function pickedBoxes(g: Graph, readers: Map<string, string[]>, picks: string[], withLineage: boolean): Set<string> {
+  if (!withLineage) return new Set(picks);
+  const walk = (next: (id: string) => string[]) => {
+    const seen = new Set(picks);
+    const todo = [...picks];
+    while (todo.length) for (const y of next(todo.pop()!)) if (!seen.has(y)) { seen.add(y); todo.push(y); }
+    return seen;
+  };
+  return new Set([...walk((id) => g.get(id)?.from.map((f) => f.id) ?? []), ...walk((id) => readers.get(id) ?? [])]);
 }
 
 /** What a box or row comes from and what reads it: every line followed back and forward, all the way when far (Lineage),

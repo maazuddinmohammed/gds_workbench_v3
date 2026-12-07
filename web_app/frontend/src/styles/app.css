@@ -852,6 +852,7 @@ fieldset.scard legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
 .dgc { position: relative; z-index: 1; border-radius: 10px; background: var(--page); box-shadow: inset 0 0 0 1px var(--ring2), 0 1px 2px rgb(var(--sh) / .05); transition: opacity .15s; }
 .dgc.out { background: transparent; box-shadow: inset 0 0 0 1px var(--ring2); }
 .dgc.out .dgh b { color: var(--ink2); }
+.dg.pkd .dgc:not(.out) { box-shadow: inset 3px 0 0 var(--main), inset 0 0 0 1px var(--ring2), 0 1px 2px rgb(var(--sh) / .05); } /* Picked, with their lineage: a bar marks each pick */
 .dgh { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border-radius: 10px; }
 .dgh b { font: 500 13px/20px var(--mono); overflow-wrap: anywhere; }
 .dgh span { color: var(--muted); font-size: 12px; line-height: 16px; }
@@ -878,6 +879,24 @@ fieldset.scard legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
 .dgi .lnk { margin-left: auto; }
 .dgp { border-radius: 4px; text-decoration: underline; text-decoration-color: var(--ring2); text-underline-offset: 3px; }
 .dgp:hover { text-decoration-color: currentColor; }
+.utabs [data-dga="picked"] { margin-left: auto; } /* Picked: apart from the subject areas */
+.dgpk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 16px; } /* the picks, then how to show them */
+.dgpk > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tchip .tag { height: 18px; margin-right: 4px; padding: 0 6px; font-size: 10.5px; }
+.tchip:has(.tag) { padding-left: 3px; }
+.dlg.dgpd { width: min(960px, calc(100vw - 32px)); }
+.dgpg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; } /* Pick tables: a list per layer, like the lanes */
+.dgpg .pks { margin-top: 0; }
+.dgpg header b { display: flex; align-items: center; gap: 8px; }
+.dgpl { height: 320px; overflow: auto; margin: 0; padding: 4px 12px; list-style: none; }
+.dgpl .chk { gap: 8px; font-size: 13px; }
+.dgpl code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); }
+.dgpl small { flex: none; }
+.dgpl:not(:has(li:not([hidden])))::after { content: "Nothing here matches."; display: block; padding: 8px 0; color: var(--muted); font-size: 13px; }
+.dgpg header .chk { height: auto; font-size: 12.5px; }
+.dgpd .sel.big select { min-width: 200px; }
+.dgd .quiet.sm .ic { width: 13px; height: 13px; vertical-align: -2px; } /* Focus's icon, in the hint */
+@media (max-width: 860px) { .dgpg { grid-template-columns: 1fr; } .dgpl { height: 180px; } }
 
 /* ---------- themes: KPMG's colours on the same tokens (html data-theme). Values checked for WCAG AA contrast ----------
    KPMG's palette (kpmg.com, 2022 refresh): KPMG Blue #00338D, Cobalt #1E49E2, Dark Blue #0C233C, Light Blue #ACEAFF, tint #CDDCFE.

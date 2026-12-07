@@ -997,7 +997,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   by load order, each foreign key to its parent, a parent from another area faded with its keys only; pointing there
   lights one step each way. Lineage on a Silver entity's page opens its first area with Columns, the entity picked
   and in view (`diagram|<area>|<schema.entity>`). A column's panel has no data type or definition: the diagram reads
-  no catalog columns.
+  no catalog columns. **Pick tables** lists every table in scope and every Silver and Gold entity in three lists,
+  narrowed by subject area (the open tab's to start with) and a search, with a box per list that picks all it shows;
+  the **Picked** tab (`diagram|picked`) draws the picks with their lineage (up from each pick and down from it, not
+  sideways, the rest faded and each pick marked) or only these. **Focus** in the side panel picks one box and opens
+  Picked. The picks last while the page is open, not across visits.
 - **Silver and Gold mapping** (piece 11): each layer's mapping list has a tab per source system, each mapping with its
   load order and attribute lines, a quick view, the selection bar and Add mapping. A mapping's page shows its entity
   transformation (source tables, transformation logic, filter criteria), the sample query with line numbers, and its

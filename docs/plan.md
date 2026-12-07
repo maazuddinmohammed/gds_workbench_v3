@@ -36,6 +36,11 @@ context groups and a group's page, and the prototype's edit pop-up. Piece 8 is t
 menu, Activity with each Run's overview, log, AI usage and draft, and a Run's page. Piece 9 is Profiling,
 Enrichment, Relationships and Subject areas: their lists, quick views, records' pages and edit pop-ups. Piece 10 is
 the Silver and Gold models: areas with their last build, entities, links, an entity's page and Edit definition.
+Pieces 11 to 14 (mapping, code and validation, Prompts, the cleanup) finished the move on Dec 5.
+
+Since Dec 7 the Silver model has a **diagram** (`design/workflows/silver-model.md`): one subject area per tab, Lineage
+(tables in scope, Silver, Gold) or Links (Silver by load order), by tables or columns, a side panel in words with
+each system's mapping line, and Pick tables to draw only chosen tables and entities from any layer.
 
 ## Next
 
@@ -46,8 +51,9 @@ the Silver and Gold models: areas with their last build, entities, links, an ent
    Context (done); 8 the Runs panel (done); 9 Profiling, Enrichment, Relationships and Subject areas (done); 10 the
    Silver and Gold models (done); 11 Silver and Gold mapping (done); 12 code and validation (done); 13 Prompts (done); 14 the cleanup (done). Then Maaz picks one theme after a demo.
    Dec 7: Home's tenant lock moved to the left (#172), and the browser tab and the Bridge got the navy Atlas icon
-   (Bridge 1.0.2). A Silver diagram (lineage and links by subject area, Pick tables, Focus) is drawn in a copy of the
-   prototype, the artifact "Atlas prototype · Silver diagram"; it waits for Maaz's choices before any code.
+   (Bridge 1.0.2, #173). The Silver diagram, drawn first in the artifact "Atlas prototype · Silver diagram", is in the
+   app (#174 to #176): Diagram on the Silver model, Lineage on a Silver entity's page. Still to do: Maaz tries it on
+   his data; a Gold diagram, and a Source to Bronze lane, wait for his call.
 1. Review the decisions marked "for Maaz to check" in `design.md`, and the GRDM results in the thread summary.
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
    lower `subject_area_target_column_count` for GRDM (Luna's 11 areas averaged about 270 columns, close to v2's 13

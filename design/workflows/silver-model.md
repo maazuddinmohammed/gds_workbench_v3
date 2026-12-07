@@ -241,6 +241,17 @@ flowchart RL
 Pointing in Links lights one step each way. **Lineage** on a Silver entity's page opens the diagram on its first
 subject area, with Columns and the entity picked: `#/step/op-model/diagram|<area>|<schema.entity>`.
 
+A crowded area (25 entities or more) can be cut down: **Pick tables** chooses tables and entities from any layer,
+narrowed by subject area and a search, and the **Picked** tab (`diagram|picked`) draws only those:
+
+```mermaid
+flowchart LR
+  P["Pick tables<br/>(three lists, an area, a search)"] --> K["Picked tab"]
+  F["Focus<br/>(side panel)"] --> K
+  K -->|"With their lineage"| A["the picks, what feeds them<br/>and what they feed, faded"]
+  K -->|"Only these"| O["the picks alone"]
+```
+
 ## Built (Nov 28)
 
 - `core/models.py` (its context is prepared there), with the starter prompt
