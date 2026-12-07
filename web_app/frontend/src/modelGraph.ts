@@ -9,9 +9,9 @@ import type { ScopeTable } from "./api.ts";
 
 type Row = Record<string, unknown>;
 export type Layer = "T" | "S" | "G";
-export type Item = { id: string; name: string; type: string; key?: "SK" | "NK"; parent?: string; from: string[] }; // from: the rows it comes from
+export type Item = { id: string; name: string; type: string; def?: string; nullable?: boolean; key?: "SK" | "NK"; parent?: string; from: string[] }; // from: the rows it comes from
 export type Node = {
-  id: string; layer: Layer; schema: string; name: string; kind: string; order: number | null; def: string;
+  id: string; layer: Layer; schema: string; name: string; kind: string; order: number | null; def: string; grain?: string; locked?: boolean;
   from: { id: string; driving: boolean; note: string }[]; // the boxes it is built from
   items: Item[]; // an entity's attributes; a table's columns are the ones the drawn Silver attributes read
   table?: ScopeTable; // a table in scope
@@ -23,7 +23,7 @@ export type Records = {
   gold: { entities: Row[]; attributes: Row[]; sources: Row[]; attrSources: Row[] };
 };
 export type Box = { node: Node; out: string; rows: Item[]; hidden: number }; // out: why it is faded, or ""; hidden: rows not listed
-export type Lane = { layer: Layer; boxes: Box[] };
+export type Lane = { layer?: Layer; order?: number | null; boxes: Box[] }; // Lineage: a lane per layer; Links: per load order
 export type Edge = { from: string; to: string; dash?: boolean };
 
 const on = (r: Row) => r.is_active !== false;
@@ -52,13 +52,15 @@ export function graphOf(r: Records): Graph {
       const id = own(e);
       g.set(id, {
         id, layer, schema: String(e[`${m}_entity_schema_name`]), name: String(e[`${m}_entity_name`]), def: String(e[`${m}_entity_definition`] ?? ""),
+        grain: String(e[`${m}_entity_grain`] ?? ""), locked: !!e.is_locked,
         kind: String(e[layer === "S" ? "operational_entity_type_code" : "dimensional_entity_type"] ?? ""),
         order: e[`${m}_entity_dependency_order`] == null ? null : Number(e[`${m}_entity_dependency_order`]),
         from: (sources.get(id) ?? []).map((x) => ({ id: fromId(x), driving: !!x.is_driving_source, note: String(x[`${m}_entity_source_note`] ?? "") })),
         items: (attrs.get(id) ?? []).sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`])).map((a) => {
           const name = String(a[`${m}_attribute_name`]);
           const link = links.get(`${id}|${name}`)?.[0];
-          return { id: `${id}|${name}`, name, type: String(a[`${m}_attribute_data_type`] ?? ""), key: a.is_surrogate_key ? "SK" : a.is_natural_key ? "NK" : undefined,
+          return { id: `${id}|${name}`, name, type: String(a[`${m}_attribute_data_type`] ?? ""), def: String(a[`${m}_attribute_definition`] ?? ""), nullable: !!a.is_nullable,
+            key: a.is_surrogate_key ? "SK" : a.is_natural_key ? "NK" : undefined,
             parent: link && `S|${link.parent_operational_entity_schema_name}.${link.parent_operational_entity_name}`,
             from: (cols.get(`${id}|${name}`) ?? []).map((x) => `${fromId(x)}|${x[fromCol]}`) };
         }),
@@ -105,6 +107,36 @@ export function lineage(g: Graph, ids: Set<string>, columns: boolean, out: (id: 
   const tableBox = (t: Node): Box => { const rows = used(t); return { node: t, out: out(t.id), rows, hidden: Math.max(0, (t.table?.column_count ?? rows.length) - rows.length) }; };
   const entityBox = (n: Node): Box => ({ node: n, out: out(n.id), rows: n.items, hidden: 0 });
   return { edges, lanes: [{ layer: "T", boxes: tables.map(tableBox) }, { layer: "S", boxes: silver.map(entityBox) }, { layer: "G", boxes: gold.map(entityBox) }] };
+}
+
+/** Links: the Silver entities by load order, parents first, each foreign key drawn to its parent's key. A parent not
+ * drawn here joins faded, with its keys only; away(id) says why. */
+export function links(g: Graph, ids: Set<string>, columns: boolean, away: (id: string) => string): { lanes: Lane[]; edges: Edge[] } {
+  const mine = [...ids].map((id) => g.get(id)).filter((n): n is Node => n?.layer === "S");
+  const fks = mine.flatMap((n) => n.items.filter((a) => a.parent && a.parent !== n.id && g.has(a.parent)).map((a) => [n, a, g.get(a.parent!)!] as const));
+  const parents = [...new Set(fks.map(([, , p]) => p))].filter((p) => !ids.has(p.id));
+  const keyOf = (p: Node) => (p.items.find((a) => a.key === "SK") ?? p.items.find((a) => a.key === "NK"))?.id ?? p.id;
+  const edges: Edge[] = columns ? fks.map(([, a, p]) => ({ from: a.id, to: keyOf(p) }))
+    : [...new Map(fks.map(([n, , p]) => [`${n.id}>${p.id}`, { from: n.id, to: p.id }])).values()];
+  const box = (n: Node): Box => {
+    const out = ids.has(n.id) ? "" : away(n.id);
+    const rows = out ? n.items.filter((a) => a.key) : n.items;
+    return { node: n, out, rows, hidden: n.items.length - rows.length };
+  };
+  const all = [...mine, ...parents].sort((a, b) => a.name.localeCompare(b.name));
+  const orders = [...new Set(all.map((n) => n.order))].sort((a, b) => (a ?? 1e9) - (b ?? 1e9));
+  return { edges, lanes: orders.map((o) => ({ order: o, boxes: all.filter((n) => n.order === o).map(box) })) };
+}
+
+/** Who reads each box and row: the entities and attributes built from it. */
+export function readersOf(g: Graph): Map<string, string[]> {
+  const r = new Map<string, string[]>();
+  const add = (from: string, to: string) => (r.get(from) ?? r.set(from, []).get(from)!).push(to);
+  for (const n of g.values()) {
+    n.from.forEach((f) => add(f.id, n.id));
+    n.items.forEach((a) => a.from.forEach((f) => add(f, a.id)));
+  }
+  return r;
 }
 
 /** What a box or row comes from and what reads it: every line followed back and forward, all the way when far (Lineage),

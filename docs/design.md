@@ -991,7 +991,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   box per table or entity, Columns a line from each column to each attribute it feeds. Pointing lights where a box or
   row comes from and what reads it; a click keeps it lit. All from the records the model pages already read, worked
   out in `modelGraph.ts`: no new API and no layout library. Built in three pull requests: this page, then the side
-  panel, Links and the entity page's Lineage, then Pick tables (an area may hold 25 or more entities).
+  panel, Links and the entity page's Lineage, then Pick tables (an area may hold 25 or more entities). A click opens
+  the side panel, which says the same in words (what it comes from, what reads it, its links, and for a Silver
+  attribute each system's mapping line); a name there picks it on the diagram. Links draws the area's Silver entities
+  by load order, each foreign key to its parent, a parent from another area faded with its keys only; pointing there
+  lights one step each way. Lineage on a Silver entity's page opens its first area with Columns, the entity picked
+  and in view (`diagram|<area>|<schema.entity>`). A column's panel has no data type or definition: the diagram reads
+  no catalog columns.
 - **Silver and Gold mapping** (piece 11): each layer's mapping list has a tab per source system, each mapping with its
   load order and attribute lines, a quick view, the selection bar and Add mapping. A mapping's page shows its entity
   transformation (source tables, transformation logic, filter criteria), the sample query with line numbers, and its

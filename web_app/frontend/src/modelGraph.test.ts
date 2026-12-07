@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ScopeTable } from "./api.ts";
-import { areaBoxes, graphOf, lineage, trace } from "./modelGraph.ts";
+import { areaBoxes, graphOf, lineage, links, readersOf, trace } from "./modelGraph.ts";
 
 type Row = Record<string, unknown>;
 const table = (schema: string, name: string, columns: number) => ({ object_schema: schema, object_name: name, column_count: columns, is_active: true }) as ScopeTable;
@@ -24,18 +24,20 @@ const gCol = (entity: string, attr: string, from: string, fromAttr: string) =>
   ({ dimensional_entity_schema_name: "gold", dimensional_entity_name: entity, dimensional_attribute_name: attr, operational_entity_schema_name: "silver",
      operational_entity_name: from, operational_attribute_name: fromAttr, is_active: true });
 
-// Customer is built from SAP's KNA1 (driving) and the CRM's Account (joined, another area); Country from T005, which
-// left scope; Product from MARA. DimCustomer reads Customer, DimProduct reads Product.
+// Customer is built from SAP's KNA1 (driving) and the CRM's Account (joined, another area), and links to Country;
+// Country is built from T005, which left scope; Product from MARA. DimCustomer reads Customer, DimProduct reads Product.
 const G = graphOf({
   scope: [table("sap", "KNA1", 10), table("crm", "Account", 8), table("sap", "MARA", 5)],
   silver: {
     entities: [silver("Customer", 2), silver("Country", 1), silver("Product", 1)],
     attributes: [sAttr("Customer", "CustomerID", 1, "sk"), sAttr("Customer", "CustomerNumber", 2, "nk"), sAttr("Customer", "Name", 3), sAttr("Customer", "AccountName", 4),
-      sAttr("Country", "CountryCode", 1, "nk"), sAttr("Product", "ProductNumber", 1, "nk")],
+      sAttr("Customer", "CountryID", 5), sAttr("Country", "CountryID", 0, "sk"), sAttr("Country", "CountryCode", 1, "nk"), sAttr("Country", "Name", 2),
+      sAttr("Product", "ProductNumber", 1, "nk")],
     sources: [sSource("Customer", "sap", "KNA1", true), sSource("Customer", "crm", "Account", false), sSource("Country", "sap", "T005", true), sSource("Product", "sap", "MARA", true)],
     attrSources: [sCol("Customer", "CustomerNumber", "sap", "KNA1", "KUNNR"), sCol("Customer", "Name", "sap", "KNA1", "NAME1"), sCol("Customer", "Name", "sap", "KNA1", "OLD", false),
       sCol("Customer", "AccountName", "crm", "Account", "Name"), sCol("Country", "CountryCode", "sap", "T005", "LAND1"), sCol("Product", "ProductNumber", "sap", "MARA", "MATNR")],
-    links: [] as Row[],
+    links: [{ operational_entity_schema_name: "silver", operational_entity_name: "Customer", operational_attribute_name: "CountryID",
+      parent_operational_entity_schema_name: "silver", parent_operational_entity_name: "Country", is_active: true }] as Row[],
   },
   gold: {
     entities: [gold("DimCustomer"), gold("DimProduct")],
@@ -89,4 +91,22 @@ test("pointing at a column lights what it feeds all the way to Gold, and nothing
   assert.deepEqual([...lit].sort(), ["G|gold.DimCustomer", "G|gold.DimCustomer|CustomerNumber", "S|silver.Customer", "S|silver.Customer|CustomerNumber", "T|sap.KNA1", "T|sap.KNA1|KUNNR"]);
   const near = trace(edges, rows, "G|gold.DimCustomer|Name", false); // one step back only
   assert.deepEqual([...near].sort(), ["G|gold.DimCustomer", "G|gold.DimCustomer|Name", "S|silver.Customer", "S|silver.Customer|Name"]);
+});
+
+test("links: parents first by load order, a parent from outside faded with its keys only, each key to the parent's surrogate key", () => {
+  const { ids } = areaBoxes(G, ["sap.KNA1"]);
+  const { lanes, edges } = links(G, ids, true, () => "another area");
+  assert.deepEqual(lanes.map((l) => [l.order, l.boxes.map((b) => [b.node.name, b.out, b.rows.map((r) => r.name), b.hidden])]), [
+    [1, [["Country", "another area", ["CountryID", "CountryCode"], 1]]],
+    [2, [["Customer", "", ["CustomerID", "CustomerNumber", "Name", "AccountName", "CountryID"], 0]]],
+  ]);
+  assert.deepEqual(edges, [{ from: "S|silver.Customer|CountryID", to: "S|silver.Country|CountryID" }]);
+  assert.deepEqual(links(G, ids, false, () => "").edges, [{ from: "S|silver.Customer", to: "S|silver.Country" }]);
+});
+
+test("readers: a column is read by the attribute built from it, an entity by the Gold entity built from it", () => {
+  const r = readersOf(G);
+  assert.deepEqual(r.get("T|sap.KNA1|KUNNR"), ["S|silver.Customer|CustomerNumber"]);
+  assert.deepEqual(r.get("S|silver.Customer"), ["G|gold.DimCustomer"]);
+  assert.equal(r.get("T|sap.KNA1|OLD"), undefined); // its attribute source is switched off
 });

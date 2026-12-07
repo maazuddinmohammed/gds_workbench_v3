@@ -839,6 +839,7 @@ fieldset.scard legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
 .dgw { overflow-x: auto; margin: 0 -8px 12px; padding: 4px 8px 8px; }
 .dg { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(208px, 1fr)); column-gap: 64px; align-items: start;
   min-width: calc(var(--n) * 208px + (var(--n) - 1) * 64px); } /* three lanes fit beside the side panel at 1440px; narrower, the canvas scrolls sideways */
+@media (min-width: 1200px) { .dp.dgd.open { grid-template-columns: minmax(0, 1fr) 360px; } } /* narrower, the panel slides over the diagram as it does over a table */
 .dgs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; } /* positioned, so it paints over the lanes and under the boxes */
 .dgs path { fill: none; stroke: var(--edge); stroke-width: 1.25; opacity: .6; transition: opacity .15s; }
 .dgs path.dash { stroke-dasharray: 4 4; }
@@ -869,6 +870,14 @@ fieldset.scard legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
 .dgc li button.on { background: var(--sel); }
 .dgc li button.sel { box-shadow: inset 2px 0 0 var(--ink); }
 .dgc:has(> .dgh.sel) { box-shadow: inset 0 0 0 1.5px var(--ink), 0 1px 2px rgb(var(--sh) / .05); }
+.dgi { margin: 0; padding: 0; list-style: none; } /* the side panel's lists: a name per row, then what it says */
+.dgi li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; box-shadow: inset 0 -1px 0 var(--ring); font-size: 13px; }
+.dgi code { font: 12.5px var(--mono); }
+.dgi i { color: var(--muted); font-style: normal; }
+.dgi p { flex-basis: 100%; margin: 0; color: var(--ink2); line-height: 20px; }
+.dgi .lnk { margin-left: auto; }
+.dgp { border-radius: 4px; text-decoration: underline; text-decoration-color: var(--ring2); text-underline-offset: 3px; }
+.dgp:hover { text-decoration-color: currentColor; }
 
 /* ---------- themes: KPMG's colours on the same tokens (html data-theme). Values checked for WCAG AA contrast ----------
    KPMG's palette (kpmg.com, 2022 refresh): KPMG Blue #00338D, Cobalt #1E49E2, Dark Blue #0C233C, Light Blue #ACEAFF, tint #CDDCFE.
