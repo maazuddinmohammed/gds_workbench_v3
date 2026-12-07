@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ScopeTable } from "./api.ts";
-import { areaBoxes, graphOf, lineage, links, readersOf, trace } from "./modelGraph.ts";
+import { areaBoxes, graphOf, lineage, links, pickedBoxes, readersOf, trace } from "./modelGraph.ts";
 
 type Row = Record<string, unknown>;
 const table = (schema: string, name: string, columns: number) => ({ object_schema: schema, object_name: name, column_count: columns, is_active: true }) as ScopeTable;
@@ -109,4 +109,19 @@ test("readers: a column is read by the attribute built from it, an entity by the
   assert.deepEqual(r.get("T|sap.KNA1|KUNNR"), ["S|silver.Customer|CustomerNumber"]);
   assert.deepEqual(r.get("S|silver.Customer"), ["G|gold.DimCustomer"]);
   assert.equal(r.get("T|sap.KNA1|OLD"), undefined); // its attribute source is switched off
+});
+
+test("picked with their lineage: up and down from the picks, not sideways; only these: the picks alone", () => {
+  const r = readersOf(G);
+  const sorted = (ids: Set<string>) => [...ids].sort();
+  assert.deepEqual(sorted(pickedBoxes(G, r, ["S|silver.Customer"], true)), ["G|gold.DimCustomer", "S|silver.Customer", "T|crm.Account", "T|sap.KNA1"]);
+  assert.deepEqual(sorted(pickedBoxes(G, r, ["T|sap.KNA1"], true)), ["G|gold.DimCustomer", "S|silver.Customer", "T|sap.KNA1"]); // not Account, Customer's other source
+  assert.deepEqual(sorted(pickedBoxes(G, r, ["T|sap.KNA1", "G|gold.DimProduct"], false)), ["G|gold.DimProduct", "T|sap.KNA1"]);
+});
+
+test("a picked table on its own lists the columns the model reads, when told whose", () => {
+  const ids = new Set(["T|sap.KNA1"]);
+  const rows = (usedBy?: Parameters<typeof lineage>[4]) => lineage(G, ids, true, () => "", usedBy).lanes[0].boxes[0].rows.map((x) => x.name);
+  assert.deepEqual(rows(), []); // no Silver drawn
+  assert.deepEqual(rows([...G.values()].filter((n) => n.layer === "S")), ["KUNNR", "NAME1"]);
 });

@@ -6,17 +6,19 @@
 // column to each attribute it feeds. Point at a box or a row to light where it comes from and what reads it; click it
 // to keep it lit and read the same in words at the side, with each system's mapping line. modelGraph.ts works out the
 // picture; this page lays it out and draws each line from where its two ends land. An entity's page opens it on that
-// entity, with its columns: #/step/op-model/diagram|<subject area>|<schema.entity>.
+// entity, with its columns: #/step/op-model/diagram|<subject area>|<schema.entity>. Picked (#/step/op-model/diagram|picked)
+// draws tables and entities chosen from any layer (Pick tables, or Focus on one box in the side panel), with what
+// feeds them and what they feed, faded, or only themselves; the picks last while the page is open.
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { Icon } from "./icons";
-import { Back, Empty, Lead, pl, Props, QvText, say, Tag, yn, ZoneTag } from "./List";
+import { Back, Dialog, DialogHead, Empty, Lead, pl, Props, QvText, say, Tag, yn, ZoneTag } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
 import type { Row } from "./Records";
 import type { Bar } from "./StepPage";
-import { areaBoxes, boxOf, graphOf, lineage, links, readersOf, trace } from "./modelGraph";
+import { areaBoxes, boxOf, graphOf, lineage, links, pickedBoxes, readersOf, trace } from "./modelGraph";
 import type { Box, Edge, Graph, Item, Layer, Node } from "./modelGraph";
 
 const HEAD: Record<Layer, ReactNode> = { T: "Tables in scope", S: <><span className="tag slv">Silver</span>Entities</>, G: <><span className="tag gld">Gold</span>Entities</> };
@@ -51,9 +53,96 @@ function drawLines(canvas: HTMLElement, edges: Edge[]) {
   });
 }
 
+/** A picked table or entity, with its layer and a button to drop it. */
+const Chip = ({ n, onRemove }: { n: Node; onRemove: () => void }) => (
+  <span className="tchip">
+    {n.layer !== "T" ? <span className={`tag ${n.layer === "S" ? "slv" : "gld"}`}>{LAYER_NAME[n.layer]}</span> : n.table && <ZoneTag zone={n.table.zone_code} />}
+    {n.name}
+    <button type="button" aria-label={`Remove ${n.name}`} onClick={onRemove}><Icon name="close" /></button>
+  </span>
+);
+
+/** Pick tables: every table in scope and every entity in three lists, like the lanes. The subject area (the open tab's,
+ * to start with) and the search narrow all three; each list's box picks what it shows. */
+function PickDialog({ graph, areas, inArea, start, picks, onShow, onClose }: {
+  graph: Graph; areas: string[]; inArea: (area: string) => Set<string>; start: string; picks: string[]; onShow: (picks: string[]) => void; onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(picks);
+  const [area, setArea] = useState(start);
+  const [q, setQ] = useState("");
+  const within = useMemo(() => (area ? inArea(area) : null), [area]);
+  const on = new Set(draft);
+  const meta = (n: Node) => (n.table ? `${n.table.source_system_code} · ${say(n.table.zone_code)}` : say(n.kind));
+  const flip = (ids: string[], add: boolean) => setDraft((d) => (add ? [...new Set([...d, ...ids])] : d.filter((x) => !ids.includes(x))));
+  const list = (l: Layer) => {
+    const rows = [...graph.values()].filter((n) => n.layer === l && (l !== "T" || n.table) && (!within || within.has(n.id))
+      && `${n.name} ${meta(n)}`.toLowerCase().includes(q.trim().toLowerCase())).sort((x, y) => x.name.localeCompare(y.name));
+    const picked = rows.filter((n) => on.has(n.id)).length;
+    return (
+      <section key={l} className="pks">
+        <header>
+          <label className="chk">
+            <input type="checkbox" className="cbx" aria-label="Pick all shown" checked={!!picked && picked === rows.length} disabled={!rows.length}
+                   ref={(el) => { if (el) el.indeterminate = !!picked && picked < rows.length; }} onChange={(e) => flip(rows.map((n) => n.id), e.target.checked)} />
+            <b>{HEAD[l]}</b>
+          </label>
+          <span>{rows.length}</span>
+        </header>
+        <ul className="dgpl">
+          {rows.map((n) => (
+            <li key={n.id}>
+              <label className="chk"><input type="checkbox" className="cbx" checked={on.has(n.id)} onChange={(e) => flip([n.id], e.target.checked)} /><code>{n.name}</code><small>{meta(n)}</small></label>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  };
+  const chosen = draft.flatMap((id) => graph.get(id) ?? []);
+  return (
+    <Dialog label="Pick tables" cls="wide dgpd" onClose={onClose}>
+      <div className="gds">
+        <DialogHead eyebrow="Silver diagram" title="Pick tables" onClose={onClose} />
+        <p className="dlp">Pick from any layer. The diagram draws what you pick, with what feeds it and what it feeds, or only what you pick.</p>
+        <div className="atf">
+          <label className="fld"><span>Subject area</span>
+            <span className="sel big">
+              <select value={area} onChange={(e) => setArea(e.target.value)}>
+                <option value="">All subject areas</option>
+                {areas.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              <Icon name="down" />
+            </span>
+          </label>
+          <label className="fld grow"><span>Search</span>
+            <input type="search" data-autofocus value={q} placeholder="Table, entity or system" autoComplete="off" onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+        <div className="dgpg">{(["T", "S", "G"] as Layer[]).map(list)}</div>
+        <div className="tray">
+          {chosen.length ? (
+            <>
+              <b>Picked</b>
+              {chosen.map((n) => <Chip key={n.id} n={n} onRemove={() => flip([n.id], false)} />)}
+              <button className="btn2 ghost sm" type="button" onClick={() => setDraft([])}>Clear</button>
+            </>
+          ) : <span className="dim">Nothing picked yet. Your picks stay while you search.</span>}
+        </div>
+        <div className="dlgf">
+          <button className="btn2" type="button" onClick={onClose}>Cancel</button>
+          <button className="btn" type="button" disabled={!chosen.length} title={chosen.length ? undefined : "Pick a table or entity first."} onClick={() => onShow(draft)}>
+            {chosen.length ? `Show ${pl(chosen.length, "pick")}` : "Show"}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 /** The side panel: what is picked, in words. A name that is also on the diagram picks it there. */
-function Panel({ ctx, graph, readers, id, out, drawn, maps, lines, pick }: {
-  ctx: Ctx; graph: Graph; readers: Map<string, string[]>; id: string; out: string; drawn: Set<string>; maps: Row[]; lines: Row[]; pick: (id: string | null) => void;
+function Panel({ ctx, graph, readers, id, out, drawn, maps, lines, pick, focus }: {
+  ctx: Ctx; graph: Graph; readers: Map<string, string[]>; id: string; out: string; drawn: Set<string>; maps: Row[]; lines: Row[];
+  pick: (id: string | null) => void; focus: (box: string) => void;
 }) {
   const n = graph.get(boxOf(id))!;
   const part = id.slice(n.id.length + 1); // a column's or attribute's name, or "" for a box
@@ -140,6 +229,7 @@ function Panel({ ctx, graph, readers, id, out, drawn, maps, lines, pick }: {
         <div className="qvt">
           <span className="qvp">{where}</span>
           {open && <a className="btn2" href={open}>Show details</a>}
+          <button className="ib" type="button" aria-label="Focus" title="Focus: draw only this and its lineage" onClick={() => focus(n.id)}><Icon name="filter" /></button>
           <button className="ib" type="button" aria-label="Close" title="Close (Esc)" onClick={() => pick(null)}><Icon name="close" /></button>
         </div>
         <h2 id="dgq-h" className="mono">{label(id)}</h2>
@@ -167,10 +257,14 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
   const lines = useRecords(ctx, "operational_attribute_mapping", version).filter((l) => l.is_active);
   const [view, setView] = useState<"lineage" | "links">("lineage");
   const [detail, setDetail] = useState<"tables" | "columns">(focus ? "columns" : "tables");
+  const [picks, setPicks] = useState<string[]>([]);
+  const [show, setShow] = useState<"all" | "only">("all"); // Picked: with their lineage, or only these
+  const [picking, setPicking] = useState(false);
   const [sel, setSel] = useState<string | null>(focus ? `S|${focus}` : null);
   const [point, setPoint] = useState<string | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const reveal = useRef(!!focus); // opened from an entity: kept in view while the records arrive, until a click
+  const reveal = useRef(!!focus); // opened from an entity, or Focus: kept in view while the records arrive, until a click
+  const keep = useRef(focus ? `S|${focus}` : null); // what stays picked when the tab changes
   const cols = detail === "columns";
   const far = view === "lineage";
 
@@ -180,30 +274,42 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
   }), [scope, sEntities, sAttributes, sSources, sAttrSources, sLinks, gEntities, gAttributes, gSources, gAttrSources]);
   const tablesOf = (name: unknown) => members.filter((t) => t.is_active !== false && t.subject_area_name === name).map(tableKey);
   const silverIn = (ids: Set<string>) => [...ids].filter((id) => id[0] === "S").length;
-  const a = areas.find((x) => x.subject_area_name === area) ?? areas[0];
+  const onPicked = area === "picked";
+  const a = onPicked ? undefined : areas.find((x) => x.subject_area_name === area) ?? areas[0];
   const name = a ? String(a.subject_area_name) : "";
+  const tab = onPicked ? "picked" : name;
+  const tabIds = [...areas.map((x) => String(x.subject_area_name)), "picked"];
   const readers = useMemo(() => readersOf(graph), [graph]);
   const areaOf = (id: string) => areas.find((x) => { const t = new Set(tablesOf(x.subject_area_name).map((k) => `T|${k}`)); return graph.get(id)!.from.some((f) => t.has(f.id)); });
   const picture = useMemo(() => {
+    if (onPicked) { // a faded box is not picked: it feeds a pick or reads one
+      const ids = pickedBoxes(graph, readers, picks, show === "all");
+      const p = far ? lineage(graph, ids, cols, (id) => (picks.includes(id) ? "" : "not picked"), [...graph.values()].filter((x) => x.layer === "S"))
+        : links(graph, ids, cols, () => "not picked");
+      const lanes = p.lanes.filter((l) => l.boxes.length);
+      return lanes.length ? { ...p, lanes } : null;
+    }
     const { ids, out } = areaBoxes(graph, tablesOf(name));
     if (!silverIn(ids)) return null;
     return far ? lineage(graph, ids, cols, out) : links(graph, ids, cols, (id) => `${areaOf(id)?.subject_area_name ?? "no"} area`);
-  }, [graph, members, name, cols, far]);
+  }, [graph, members, name, cols, far, onPicked, picks, show]);
   const edges = picture?.edges ?? [];
   const boxes = useMemo(() => new Map(picture?.lanes.flatMap((l) => l.boxes.map((b) => [b.node.id, b] as [string, Box])) ?? []), [picture]);
   const rows = useMemo(() => new Map([...boxes].map(([id, b]) => [id, cols ? b.rows.map((r) => r.id) : []])), [boxes, cols]);
   const nodes = new Set([...rows.keys(), ...[...rows.values()].flat()]);
-  const picked = sel && (nodes.has(sel) ? sel : nodes.has(boxOf(sel)) ? boxOf(sel) : null); // Columns to Tables keeps the box
+  const picked = sel && (nodes.has(sel) ? sel : nodes.has(boxOf(sel)) ? boxOf(sel) : null); // the box or row clicked; Columns to Tables keeps the box
   const at = picked ?? (point && nodes.has(point) ? point : null);
   const lit = at ? trace(edges, rows, at, far) : null;
-  const moved = useRef(false); // an arrow key moved to another area: its tab takes the focus once drawn
+  const moved = useRef(false); // an arrow key moved to another tab: it takes the focus once drawn
 
   useEffect(() => {
-    setSel(focus ? `S|${focus}` : null);
-    reveal.current = !!focus;
+    if (!tab) return; // the subject areas are still loading
+    setSel(keep.current);
+    reveal.current = !!keep.current;
+    keep.current = null;
     if (moved.current) document.querySelector<HTMLElement>(".dgd .utabs [aria-selected=true]")?.focus();
     moved.current = false;
-  }, [name, focus]);
+  }, [tab]);
   useEffect(() => { // Escape lets go, unless a pop-up is open
     if (!picked) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) setSel(null); };
@@ -223,11 +329,23 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
   const n = (el: EventTarget) => (el as Element).closest?.<HTMLElement>(".dg [data-n]")?.dataset.n ?? null;
   const tabs = (e: React.KeyboardEvent) => { // left and right arrows move between the areas
     const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
-    if (!d || !areas.length) return;
-    const i = (areas.indexOf(a) + d + areas.length) % areas.length;
+    if (!d) return;
     moved.current = true;
-    ctx.go(diagramLink(String(areas[i].subject_area_name)));
+    ctx.go(diagramLink(tabIds[(tabIds.indexOf(tab) + d + tabIds.length) % tabIds.length]));
   };
+  const focusOn = (box: string) => { // Focus: the box alone, with its lineage
+    setPicks([box]);
+    setShow("all");
+    setSel(box);
+    keep.current = box;
+    reveal.current = true;
+    ctx.go(diagramLink("picked"));
+  };
+  const inArea = (x: string) => new Set([...areaBoxes(graph, tablesOf(x)).ids, ...tablesOf(x).map((t) => `T|${t}`)]); // what Pick tables lists for an area
+  const says = !onPicked ? String(a?.subject_area_definition ?? "")
+    : !far ? `The Silver entities ${show === "only" ? "you picked" : "in your picks’ lineage"}, by load order. A parent from outside is faded.`
+    : show === "only" ? "Only what you picked, and the lines between them." : "What you picked, with what feeds it and what it feeds, faded.";
+  const pickButton = <button className="btn2" type="button" onClick={() => setPicking(true)}><Icon name="filter" /><span>Pick tables</span></button>;
   const on = (id: string) => (lit?.has(id) ? " on" : "");
   const row = (r: Item, entity: boolean) => {
     const dim = entity && !r.from.length && r.key !== "SK"; // an attribute with no source column
@@ -263,6 +381,7 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
         <div className="phd">
           <h1>Silver diagram</h1>
           <div className="pha">
+            {pickButton}
             <Seg label="View" value={view} options={[["lineage", "Lineage"], ["links", "Links"]]} onChange={setView} />
             <Seg label="Detail" value={detail} options={[["tables", "Tables"], ["columns", "Columns"]]} onChange={setDetail} />
           </div>
@@ -277,15 +396,31 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
                   {String(x.subject_area_name)}<small>{silverIn(areaBoxes(graph, tablesOf(x.subject_area_name)).ids)}</small>
                 </button>
               ))}
+              <button type="button" role="tab" data-dga="picked" aria-selected={onPicked} tabIndex={onPicked ? 0 : -1} onClick={() => ctx.go(diagramLink("picked"))}>
+                <Icon name="filter" />Picked<small>{picks.length}</small>
+              </button>
             </div>
-            <p className="dgkey">
-              <span>{String(a.subject_area_definition ?? "")}</span>
+            {onPicked && picks.length > 0 && (
+              <div className="dgpk">
+                <span>
+                  {picks.flatMap((id) => graph.get(id) ?? []).map((x) => <Chip key={x.id} n={x} onRemove={() => setPicks(picks.filter((y) => y !== x.id))} />)}
+                  <button className="btn2 ghost sm" type="button" onClick={() => setPicks([])}>Clear</button>
+                </span>
+                <Seg label="Show" value={show} options={[["all", "With their lineage"], ["only", "Only these"]]} onChange={setShow} />
+              </div>
+            )}
+            {onPicked && !picks.length ? (
+              <div className="empty"><b>Nothing picked yet.</b><span>Pick tables and entities from any layer, and the diagram draws just those.</span>{pickButton}</div>
+            ) : <p className="dgkey">
+              <span>{says}</span>
               {picture && <span className="dglg">{!far ? <><i />Foreign key to its parent</> : cols ? <><i />Column to the attribute it feeds</> : <><i />Driving source<i className="dash" />Joined source</>}</span>}
-            </p>
-            {!picture ? <Empty text="No Silver entity is built from this area yet. Run the Silver model for it, or review its draft." /> : (
+            </p>}
+            {onPicked && !picks.length ? null : !picture ? (
+              <Empty text={onPicked ? "Links join Silver entities, and none is here to draw." : "No Silver entity is built from this area yet. Run the Silver model for it, or review its draft."} />
+            ) : (
               <>
                 <div className="dgw">
-                  <div ref={canvas} className={`dg ${view}${cols ? " cols" : ""}${lit ? " lit" : ""}`} style={{ "--n": picture.lanes.length } as React.CSSProperties}
+                  <div ref={canvas} className={`dg ${view}${cols ? " cols" : ""}${onPicked && show === "all" && far ? " pkd" : ""}${lit ? " lit" : ""}`} style={{ "--n": picture.lanes.length } as React.CSSProperties}
                        onMouseOver={(e) => setPoint(n(e.target))} onMouseLeave={() => setPoint(null)}
                        onFocus={(e) => setPoint(n(e.target))} onBlur={() => setPoint(null)}
                        onClick={(e) => { const id = n(e.target); setSel(id && id !== picked ? id : null); reveal.current = false; }}>
@@ -301,15 +436,17 @@ export function SilverDiagram({ ctx, area, focus, version, bar }: { ctx: Ctx; ar
                     ))}
                   </div>
                 </div>
-                <p className="quiet sm">Point at a box{cols ? " or a row" : ""} to see where it comes from and what reads it. Click it to keep it lit and read it at the side.</p>
+                <p className="quiet sm">Point at a box{cols ? " or a row" : ""} to see where it comes from and what reads it. Click it to keep it lit and read it at the side, where <Icon name="filter" /> Focus draws it on its own with its lineage.</p>
               </>
             )}
           </>
         )}
       </div>
       <aside className="qv" aria-labelledby="dgq-h" hidden={!picked}>{/* not #qv: the Silver model's list keeps its own behind this page */}
-        {picked && <Panel ctx={ctx} graph={graph} readers={readers} id={picked} out={boxes.get(boxOf(picked))?.out ?? ""} drawn={nodes} maps={maps} lines={lines} pick={setSel} />}
+        {picked && <Panel ctx={ctx} graph={graph} readers={readers} id={picked} out={boxes.get(boxOf(picked))?.out ?? ""} drawn={nodes} maps={maps} lines={lines} pick={setSel} focus={focusOn} />}
       </aside>
+      {picking && <PickDialog graph={graph} areas={tabIds.slice(0, -1)} inArea={inArea} start={onPicked ? "" : name} picks={picks}
+                              onShow={(p) => { setPicks(p); setPicking(false); ctx.go(diagramLink("picked")); }} onClose={() => setPicking(false)} />}
     </div>
   );
 }
