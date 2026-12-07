@@ -1,12 +1,14 @@
 // The Silver model and Gold model pages and an entity's page, as the prototype draws them: the model three ways (by
 // subject area with each area's last build, as entities, as links), a quick view, the selection bar and More; then
 // one entity with its definition, attributes and their roles, its sources with their attribute sources, and its links.
+// The Silver model also opens its diagram (Diagram.tsx): #/step/op-model/diagram|<subject area>.
 
 import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { RunSummary } from "./api";
+import { diagramLink, SilverDiagram } from "./Diagram";
 import { EditDialog, lockedWhy, makeDraft, recordActs } from "./Edit";
 import { Icon } from "./icons";
 import { ActTag, Back, Empty, Head, Lead, ListPage, LockWord, Menu, Nil, pl, Props, QvList, QvText, say, Sec, SelBar, Table, Tag } from "./List";
@@ -70,6 +72,8 @@ export function modelView(m: M) {
     const L = LAYER[m];
     const why = whyNoChange(ctx);
     const e = detail ? entities.find((x) => name(x) === detail) : undefined;
+    const [page, area] = (detail ?? "").split("|");
+    const diagram = m === "operational" && page === "diagram";
     const lastBuild = (a: Row) => ctx.runs.find((r) => r.project_workflow === m && r.subject_area_name === a.subject_area_name);
     const order = (e: Row) => e[`${m}_entity_dependency_order`];
     function loadOrder() {
@@ -138,10 +142,14 @@ export function modelView(m: M) {
     };
     return (
       <>
-        <div hidden={!!e}>
+        <div hidden={!!e || diagram}>
           <ListPage title={`${L.name} model`} refresh={bar.refresh} banner={bar.drafts} tabs={{ areas: areaSheet, entities: entitySheet, links: linkSheet }}
-                    actions={<>{bar.activity}<Menu label="More" items={[["Update load order", loadOrder, "Works out each entity’s load order from its links: parents load first.", why]]} />{bar.run}</>} />
+                    actions={<>
+                      {m === "operational" && <a className="btn2" href={diagramLink()}><Icon name="flow" /><span>Diagram</span></a>}
+                      {bar.activity}<Menu label="More" items={[["Update load order", loadOrder, "Works out each entity’s load order from its links: parents load first.", why]]} />{bar.run}
+                    </>} />
         </div>
+        {diagram && <SilverDiagram ctx={ctx} area={area} version={version} bar={bar} />}
         {e && <EntityPage ctx={ctx} entity={e} model={model} banner={bar.drafts} onEdit={() => setEditing(e)} />}
         {editing && <EntityDialog ctx={ctx} m={m} entity={editing} onClose={() => setEditing(null)} />}
       </>

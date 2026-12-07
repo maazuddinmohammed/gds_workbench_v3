@@ -342,6 +342,7 @@ export function crumbsOf(ctx: Ctx, page: string, args: string[]): [string, strin
   const [what, b, c] = decodeURIComponent(args[1] ?? "").split("|");
   const short = what.split(".").at(-1)!;
   const item = page === "context" ? detail(args[0]) : page !== "step" ? ""
+    : args[0] === "op-model" && what === "diagram" ? "Diagram"
     : args[0].endsWith("-code") ? b ?? what : args[0].endsWith("-validation") && c ? c : b ? `${short} · ${b}` : table ? short : what;
   if (page === "run") return [tenant, project, [`Run ${args[0]}`]];
   if (page === "overview") return [tenant, project, ["Overview"]];

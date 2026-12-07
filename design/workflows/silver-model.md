@@ -215,6 +215,20 @@ OPERATIONAL-008 and 009 *(Warnings)*, PROJECT-001 and CHANGE-SET-012 (the type c
 - **Running an area again is free.**
 - The tables have the same shape as v2, plus `is_merged` on the entity and without `is_audit_column` (Nov 28, Maaz).
 
+## The diagram (Dec 7)
+
+The Silver model's **Diagram** draws one subject area at a time, left to right:
+
+```mermaid
+flowchart LR
+  T["Tables in scope<br/>(another area's faded)"] -->|"driving: solid<br/>joined: dashed"| S["Silver entities<br/>by load order"] --> G["Gold entities<br/>that read them"]
+```
+
+Tables shows one box per table or entity; Columns lists the columns read and the attributes, with a line from each
+column to each attribute it feeds. Point at a box or a row to light everything it comes from and everything that reads
+it, all the way; click it to keep it lit. The page reads the same records as the model pages (`modelGraph.ts` works out
+the boxes and lines, `Diagram.tsx` draws them).
+
 ## Built (Nov 28)
 
 - `core/models.py` (its context is prepared there), with the starter prompt

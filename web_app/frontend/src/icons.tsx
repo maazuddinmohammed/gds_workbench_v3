@@ -32,7 +32,7 @@ const PATHS = {
   spark: '<path d="M12 3.5l1.7 5.1 5.3 1.9-5.3 1.9L12 17.5l-1.7-5.1L5 10.5l5.3-1.9z"/><path d="M18.5 15.5l.7 1.9 1.8.6-1.8.7-.7 1.8-.6-1.8-1.9-.7 1.9-.6z"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
   inbox: '<path d="M3.5 13.5h4.8l1.4 2.5h4.6l1.4-2.5h4.8"/><path d="M6 5h12l2.5 8.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18v-4.5z"/>',
-  flow: '<rect x="3" y="4" width="6.5" height="5" rx="1.5"/><rect x="14.5" y="4" width="6.5" height="5" rx="1.5"/><rect x="8.75" y="15" width="6.5" height="5" rx="1.5"/><path d="M6.25 9v1.5a2 2 0 0 0 2 2h7.5a2 2 0 0 0 2-2V9M12 12.5V15"/>',
+  flow: '<rect x="3.5" y="4" width="6" height="5" rx="1.5"/><rect x="3.5" y="15" width="6" height="5" rx="1.5"/><rect x="14.5" y="9.5" width="6" height="5" rx="1.5"/><path d="M9.5 6.5h1a2 2 0 0 1 2 2v1.5a2 2 0 0 0 2 2M9.5 17.5h1a2 2 0 0 0 2-2V14a2 2 0 0 1 2-2"/>', // the diagram: two boxes feed a third
   server: '<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01"/>',
   book: '<path d="M5 5.5A2 2 0 0 1 7 3.5h11.5v14H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 1h11.5v-3"/>',
   refresh: '<path d="M19.5 11a7.5 7.5 0 0 0-13.9-3.5M4.5 13a7.5 7.5 0 0 0 13.9 3.5"/><path d="M5 3.5v4.5h4.5M19 20.5V16h-4.5"/>',
