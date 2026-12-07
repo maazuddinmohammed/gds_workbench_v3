@@ -912,6 +912,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Themes**: Navy (the default), Cobalt, KPMG Blue, Ice and Grey, each one block of the same colour tokens in
   `app.css`, checked for WCAG AA contrast. The switch is at the sidebar's foot and kept in the browser. Maaz picks one
   after a demo; then the other blocks and the switch go.
+- **The Atlas icon** on the browser tab and on the Bridge in VS Code is the mark as Navy's sidebar draws it: white,
+  the A in Dark Blue (Dec 7, Maaz). The Bridge's `atlas.png` is that mark at 512px; Bridge version 1.0.2.
 - **The start page**: Tenants and Data stores, one row per code with your role and the number of projects (a data
   store: its connections). Type anywhere to search; the arrows pick a row and Enter opens it. Data stores are listed
   again (Nov 21 left them off). `access.my_tenants` adds `project_count` and `connection_codes` for it.

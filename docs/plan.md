@@ -45,6 +45,9 @@ the Silver and Gold models: areas with their last build, entities, links, an ent
    page (done); 5 Catalog with import and export (done); 6 the project's Overview and Settings (done); 7 Scope and
    Context (done); 8 the Runs panel (done); 9 Profiling, Enrichment, Relationships and Subject areas (done); 10 the
    Silver and Gold models (done); 11 Silver and Gold mapping (done); 12 code and validation (done); 13 Prompts (done); 14 the cleanup (done). Then Maaz picks one theme after a demo.
+   Dec 7: Home's tenant lock moved to the left (#172), and the browser tab and the Bridge got the navy Atlas icon
+   (Bridge 1.0.2). A Silver diagram (lineage and links by subject area, Pick tables, Focus) is drawn in a copy of the
+   prototype, the artifact "Atlas prototype · Silver diagram"; it waits for Maaz's choices before any code.
 1. Review the decisions marked "for Maaz to check" in `design.md`, and the GRDM results in the thread summary.
 2. Rate limits: Sol's biggest subject area hit OpenAI's 1M tokens per minute twice (Runs stop, as designed). Either
    lower `subject_area_target_column_count` for GRDM (Luna's 11 areas averaged about 270 columns, close to v2's 13
