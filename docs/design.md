@@ -985,6 +985,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   definition, which now also takes the load order; its attributes can be picked to lock or unlock them; each source
   opens to its column sources. The plan's piece 10, Silver and Gold, is split in three: the models, the mappings,
   then code and validation.
+- **The Silver diagram** (Dec 7, Maaz, from the prototype "Atlas prototype · Silver diagram"): Diagram on the Silver
+  model opens `#/step/op-model/diagram|<subject area>`, one tab per area. Lineage draws the tables in scope that feed
+  the area's Silver entities, then the Gold entities that read them; a table of another area is faded. Tables shows a
+  box per table or entity, Columns a line from each column to each attribute it feeds. Pointing lights where a box or
+  row comes from and what reads it; a click keeps it lit. All from the records the model pages already read, worked
+  out in `modelGraph.ts`: no new API and no layout library. Built in three pull requests: this page, then the side
+  panel, Links and the entity page's Lineage, then Pick tables (an area may hold 25 or more entities).
 - **Silver and Gold mapping** (piece 11): each layer's mapping list has a tab per source system, each mapping with its
   load order and attribute lines, a quick view, the selection bar and Add mapping. A mapping's page shows its entity
   transformation (source tables, transformation logic, filter criteria), the sample query with line numbers, and its
