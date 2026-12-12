@@ -68,6 +68,21 @@ def test_system_filter(cat):
     assert cat.erp_source not in ids(list_tables(cat.conn, cat.eve, cat.erp, system_code="GDS_US"))
 
 
+def test_tenant_filter_keeps_the_tables_one_tenant_owns(cat):
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, source_tenant_id=cat.demo.shared)) == [cat.shared_bronze]
+    assert ids(list_tables(cat.conn, cat.eve, cat.erp, source_tenant_id=cat.erp)) == [
+        cat.erp_source, cat.erp_bronze, cat.erp_silver, cat.erp_gold]
+
+
+def test_systems_are_those_the_zone_and_tenant_filters_tables_come_from(cat):
+    """Shared's calendar sits on the lake with no lineage, so its system is GDS_US, though Shared has no connection.
+    A system or a search does not narrow the systems, so the System box keeps every one to pick."""
+    assert list_tables(cat.conn, cat.eve, cat.erp).systems == ["ERP_DB", "GDS_US"]
+    assert list_tables(cat.conn, cat.eve, cat.erp, zones=["source"]).systems == ["ERP_DB"]
+    assert list_tables(cat.conn, cat.eve, cat.erp, source_tenant_id=cat.demo.shared).systems == ["GDS_US"]
+    assert list_tables(cat.conn, cat.eve, cat.erp, system_code="erp_db", search="vbak").systems == ["ERP_DB", "GDS_US"]
+
+
 def test_a_bronze_copy_comes_from_its_sources_system_once_the_lineage_says_so(cat):
     assert by_id(list_tables(cat.conn, cat.eve, cat.erp))[cat.erp_bronze].source_system_code == "GDS_US"
     cat.conn.execute("INSERT INTO core.ingestion_object_mapping (source_object_id, target_object_id) VALUES (%s, %s)",

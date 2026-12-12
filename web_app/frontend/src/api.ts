@@ -114,7 +114,7 @@ export type CatalogTable = {
   is_active: boolean;
   can_scope: boolean;
 };
-export type TablePage = { tables: CatalogTable[]; page: number; total: number; page_size: number };
+export type TablePage = { tables: CatalogTable[]; page: number; total: number; systems: string[]; page_size: number };
 export type ScopeTable = {
   tenant_code: string;
   system_code: string;

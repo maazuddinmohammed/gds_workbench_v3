@@ -50,6 +50,9 @@ writes one source system's mappings to Excel, one sheet per mapping in v2's layo
 a draft that only updates saved mappings, checked by IMPORT-004 to 006. A locked mapping keeps its lines
 (CHANGE-SET-005). Tried locally: export, an unchanged and an edited import, a refused name and a sheet not OK.
 
+Since Dec 12 Scope's **Add tables** pop-up has a working Tenant filter (the project's tenant or one global tenant), and
+its System list is the systems those tables come from, global tenants' included. Tried locally on both zones.
+
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes

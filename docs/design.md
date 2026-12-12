@@ -720,10 +720,13 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   checks (`ROW_COUNTS` in `core/projects.py`).
 - **Scope** is the prototype's: In scope and Inactive tabs, pick rows to lock, unlock, deactivate or activate them,
   and Add Tables (Source or Bronze, the prototype's Tenant and System pickers, a search on schema, table or system,
-  50 a page, picks kept across pages). The Tenant picker only shows where the zone's tables sit (the tenant for
-  Source, the data lake for Bronze); the System picker lists the tenant's own systems (`GET
-  /api/tenants/{t}/systems`, from its connections), for both zones. Each makes a draft that opens in the draft pop-up; the old list of changes not saved yet
-  (with Undo) is gone. The quick view came with piece 7.
+  50 a page, picks kept across pages). The Tenant picker narrows the list to the tables one tenant owns: the
+  project's tenant or one global tenant, all of them to start (Dec 12, Maaz; it was a greyed-out box that filtered
+  nothing). The System picker lists the systems the tables of that zone and tenant come from (`systems` in the table
+  list), so a global tenant's systems are there too, on Source and Bronze; a Bronze copy's is the system it was
+  ingested from. Each row says its tenant, and the pop-up is wide enough that nothing is cut off. Each makes a draft
+  that opens in the draft pop-up; the old list of changes not saved yet (with Undo) is gone. The quick view came with
+  piece 7.
 - **Each step page is the prototype's own page** (Nov 29, Maaz: "exactly the same"), with its columns, filters,
   quick view, bulk bar and hand edits; every hand edit and bulk action makes a draft from the saved records. The
   shared pieces are in `proto.tsx`. Enrichment first: for it, the scope list also gives each table's batch column and
@@ -781,7 +784,7 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   version), the tenant lock with its actions, and the tenant's systems (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.
 - **A tenant's systems come from its connections** (Dec 4, Maaz): the systems its active connections reach, with or
-  without tables, never the systems its tables sit on. Home and the Add Tables System picker list them. The data
+  without tables, never the systems its tables sit on. Home lists them (Add Tables did until Dec 12). The data
   lake's connection belongs to the data lake tenant, so an ordinary tenant does not list it; tables count only the
   tenant's own, so the data lake tenant does not count other tenants' copies.
 - **Context** (Nov 29): the app uses the prototype's word for what was called Notes: context, context group, context

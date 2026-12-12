@@ -77,27 +77,29 @@ export function ScopePage({ ctx }: { ctx: Ctx }) {
 }
 
 // Add tables: pick Source or Bronze tables of this tenant (and of global tenants) from the catalog, 50 a page.
-// Picks stay while the zone, search or page changes.
+// Tenant narrows them to this tenant or one global tenant; System lists the systems those tables come from (a Bronze
+// copy's is the system it was ingested from). Picks stay while the filters or the page change.
 function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable[]; onClose: () => void; onAdd: (picks: CatalogTable[]) => void }) {
   const [zone, setZone] = useState<"source" | "bronze">("source");
   const [search, setSearch] = useState("");
+  const [owner, setOwner] = useState("");
   const [system, setSystem] = useState("");
-  const [systems, setSystems] = useState<{ system_code: string }[]>([]);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<TablePage | null>(null);
   const [picks, setPicks] = useState<Map<number, CatalogTable>>(new Map());
   const inScope = new Set(scope.filter((t) => t.is_active).map(rowKey));
   const why = whyNoChange(ctx);
 
-  // The tenant's own systems, from its connections. Both zones pick from them: a Bronze copy sits on the data lake
-  // but is found by the system it was ingested from.
-  useEffect(() => { api<typeof systems>("GET", `/api/tenants/${ctx.tenant.tenant_id}/systems`).then(setSystems).catch(ctx.showError); }, []);
-  useEffect(() => setPage(1), [zone, search, system]);
+  const owners = [ctx.tenant, ...ctx.tenants.filter((t) => t.tenant_visibility === "global" && t.tenant_id !== ctx.tenant.tenant_id)];
+  // the picked system stays listed when the zone or tenant has none of its tables, so the box still shows it
+  const systems = [...new Set([...(result?.systems ?? []), ...(system ? [system] : [])])];
+
+  useEffect(() => setPage(1), [zone, search, system, owner]);
   useEffect(() => {
-    const query = new URLSearchParams({ zones: zone, page: String(page), search, ...(system ? { system_code: system } : {}) });
+    const query = new URLSearchParams({ zones: zone, page: String(page), search, ...(system ? { system_code: system } : {}),
+      ...(owner ? { source_tenant_id: owner } : {}) });
     api<TablePage>("GET", `/api/tenants/${ctx.tenant.tenant_id}/tables?${query}`).then(setResult).catch(ctx.showError);
-  }, [zone, search, system, page]);
-  const lake = ctx.tenant.data_lake_connection?.tenant_code;
+  }, [zone, search, system, owner, page]);
 
   const pick = (t: CatalogTable) =>
     setPicks((now) => { const next = new Map(now); if (next.has(t.object_id)) next.delete(t.object_id); else next.set(t.object_id, t); return next; });
@@ -110,7 +112,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
   const q = search.trim();
 
   return (
-    <Dialog label="Add tables" cls="wide" onClose={onClose}>
+    <Dialog label="Add tables" cls="wide atd" onClose={onClose}>
       <div className="gds">
         <DialogHead eyebrow="Scope · pick from the catalog" title="Add tables" onClose={onClose} />
         <div className="atf">
@@ -124,9 +126,11 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
           </fieldset>
           <label className="fld"><span>Tenant</span>
             <span className="sel big">
-              <select disabled value={zone === "source" ? ctx.tenant.tenant_code : lake ?? ""}>
-                <option value={ctx.tenant.tenant_code}>{ctx.tenant.tenant_code}</option>
-                {lake && <option value={lake}>{lake}</option>}
+              <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+                <option value="">All tenants</option>
+                {owners.map((t) => (
+                  <option key={t.tenant_id} value={t.tenant_id}>{t.tenant_visibility === "global" ? `${t.tenant_code} (global)` : t.tenant_code}</option>
+                ))}
               </select>
               <Icon name="down" />
             </span>
@@ -135,7 +139,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
             <span className="sel big">
               <select value={system} onChange={(e) => setSystem(e.target.value)}>
                 <option value="">All systems</option>
-                {systems.map((s) => <option key={s.system_code} value={s.system_code}>{s.system_code}</option>)}
+                {systems.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
               <Icon name="down" />
             </span>
@@ -167,7 +171,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
                              return next;
                            })} />
                   </th>
-                  <th>System</th><th>Connection</th><th>Schema</th><th>Table</th><th className="p2">Owner</th>
+                  <th>System</th><th>Connection</th><th>Schema</th><th>Table</th><th className="p2">Tenant</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,7 +187,7 @@ function AddTables({ ctx, scope, onClose, onAdd }: { ctx: Ctx; scope: ScopeTable
                       <td className="mono">{t.connection_code}</td>
                       <td className="mono">{t.object_schema}</td>
                       <th scope="row" className="mono">{t.object_name}{already && <> <Tag cls="ok">In scope</Tag></>}</th>
-                      <td className="p2">{t.source_tenant_name}</td>
+                      <td className="p2">{t.source_tenant_code}</td>
                     </tr>
                   );
                 })}

@@ -60,6 +60,7 @@ class TablePage:
     tables: list[CatalogTable]
     page: int
     total: int
+    systems: list[str]  # the systems the zone and tenant filters' tables come from, for Add tables' System box
     page_size: int = PAGE_SIZE
 
 
@@ -75,7 +76,7 @@ def is_scope_tenant(source_tenant_id, source_tenant_visibility, project_tenant_i
 
 def list_tables(
     conn, principal_id, tenant_id, zones=None, scope_only=False, include_switched_off=False, page=1, search=None,
-    system_code=None, via_mcp=False,
+    system_code=None, source_tenant_id=None, via_mcp=False,
 ):
     """The tables of `tenant_id` and of every active global tenant, one page of 50 at a time.
 
@@ -84,8 +85,10 @@ def list_tables(
     - `scope_only`: only the tables this tenant's projects may put in scope;
     - `include_switched_off`: also the tables that are switched off, or whose connection is;
     - `search`: only tables whose schema, name or system holds this text, case ignored;
-    - `system_code`: only the tables on this system.
-    `page` starts at 1. A page past the end is empty.
+    - `system_code`: only the tables on this system;
+    - `source_tenant_id`: only the tables this tenant owns: `tenant_id` itself or one of the global tenants.
+    `page` starts at 1. A page past the end is empty. `systems` lists the systems of every table the other filters
+    let through, whatever system or search is asked for, so a global tenant's systems are there to pick too.
     """
     require(conn, principal_id, tenant_id, READ, via_mcp=via_mcp)
     if isinstance(page, bool) or not isinstance(page, int) or page < 1:
@@ -101,6 +104,7 @@ def list_tables(
             "scope_zones": list(SCOPE_ZONES) if scope_only else None,
             "search": (search or "").strip() or None,
             "system_code": system_code or None,
+            "source_tenant_id": source_tenant_id,
             "zone_order": list(ZONE_ORDER),
             "limit": PAGE_SIZE,
             "offset": (page - 1) * PAGE_SIZE,
@@ -117,6 +121,7 @@ def list_tables(
             + SOURCE_SYSTEM
             + """
                 WHERE (st.tenant_id = %(tenant_id)s OR (st.tenant_visibility = 'global' AND st.is_active))
+                  AND (%(source_tenant_id)s::bigint IS NULL OR st.tenant_id = %(source_tenant_id)s)
                   AND (%(zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(zones)s::text[]))
                   AND (%(scope_zones)s::text[] IS NULL OR lower(btrim(z.zone_code)) = ANY(%(scope_zones)s::text[]))
                   AND (%(include_switched_off)s OR (o.is_active AND c.is_active))
@@ -129,6 +134,11 @@ def list_tables(
 
         cur.execute("SELECT count(*) AS total" + matching, params)
         total = cur.fetchone()["total"]
+        cur.execute(
+            "SELECT DISTINCT coalesce(src_sys.system_code, s.system_code) AS system_code" + matching + " ORDER BY 1",
+            {**params, "system_code": None, "search": None},
+        )
+        systems = [row["system_code"] for row in cur.fetchall()]
         cur.execute(
             """SELECT o.object_id, o.object_schema, o.object_name, lower(btrim(z.zone_code)) AS zone_code,
                       ot.object_type_code, st.tenant_id AS source_tenant_id, st.tenant_code AS source_tenant_code,
@@ -145,7 +155,7 @@ def list_tables(
         )
         rows = cur.fetchall()
 
-    return TablePage(tables=[_to_table(row, tenant_id) for row in rows], page=page, total=total)
+    return TablePage(tables=[_to_table(row, tenant_id) for row in rows], page=page, total=total, systems=systems)
 
 
 def _to_table(row, tenant_id):

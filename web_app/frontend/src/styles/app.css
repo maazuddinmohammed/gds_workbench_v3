@@ -723,6 +723,7 @@ code.blk { display: block; padding: 8px 10px; border-radius: 8px; background: va
 .pks .pager { display: flex; align-items: center; gap: 4px; color: var(--ink2); }
 .pkt { max-height: 296px; overflow: auto; }
 .pkt .tbl thead th { position: sticky; top: 0; z-index: 2; background: var(--page); }
+.dlg.atd { width: min(800px, calc(100vw - 32px)); } /* Add tables: wide enough for its six columns */
 .atf { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-top: 16px; }
 .atf .fld { margin-top: 0; }
 .atf .fld.grow { flex: 1 1 200px; }

@@ -22,6 +22,7 @@ import { STEPS, StepPage } from "./StepPage";
 export type Ctx = {
   user: User;
   tenant: Tenant;
+  tenants: Tenant[]; // every tenant you can read: your memberships and every global tenant
   project: ProjectDetail | null;
   projectId: number | null;
   inProject: boolean;
@@ -123,6 +124,7 @@ export function App() {
   const ctx: Ctx = {
     user,
     tenant,
+    tenants,
     project,
     projectId,
     inProject,
