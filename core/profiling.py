@@ -99,14 +99,23 @@ def profile_records(table, columns, rows_by_chunk, samples):
 
 def start_run(conn, principal_id, project_id, request, via_mcp=False):
     """Check and save a profiling Run (RUN-003, RUN-005): `request` has `tables` (optional), `batch_ids` and
-    `environment_code` (dev if left out). Returns the Run's id; `execute` does the work."""
+    `environment_code` (the project's default environment if left out, then dev). Returns the Run's id; `execute` does
+    the work."""
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("SELECT tenant_id FROM project.project WHERE project_id = %s AND is_active", (project_id,))
+        cur.execute(
+            """SELECT p.tenant_id, e.environment_code
+                 FROM project.project AS p
+                 LEFT JOIN project.project_config AS c USING (project_id)
+                 LEFT JOIN reference.environment AS e ON e.environment_id = c.default_environment_id
+                WHERE p.project_id = %s AND p.is_active""",
+            (project_id,),
+        )
         project = cur.fetchone()
         if project is None:
             raise NotFound("ACCESS-001", "Project not found.")
         require(conn, principal_id, project["tenant_id"], CHANGE, project_id=project_id, via_mcp=via_mcp)
-        request = {"environment_code": "dev", "batch_ids": []} | (request or {})
+        request = {"batch_ids": []} | (request or {})
+        request["environment_code"] = request.get("environment_code") or project["environment_code"] or "dev"
         with conn.transaction():
             run_003(cur, project["tenant_id"])
             tables = picked_tables(cur, project_id, request)

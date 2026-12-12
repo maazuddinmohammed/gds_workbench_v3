@@ -589,12 +589,13 @@ def profiling_answer(conn, user, run_id):
 
 
 @server.tool()
-def start_profiling_run(tenant_code: str, project_name: str, ctx: Context, environment_code: str = "dev",
+def start_profiling_run(tenant_code: str, project_name: str, ctx: Context, environment_code: str | None = None,
                         batch_ids: list[str] | None = None, tables: list[dict] | None = None) -> dict:
     """Used for: getting the column counts and sample values of the tables in scope, which every later step builds
     on. Leave `tables` out to profile every active table in scope; give each table by object_schema and object_name
-    otherwise. A table with a batch column is measured only on `batch_ids` (at most 2000 of them). The server writes the
-    queries; the Run applies its own change set. Needs the tenant lock. Follow it with get_profiling_run."""
+    otherwise. A table with a batch column is measured only on `batch_ids` (at most 2000 of them). Leave
+    `environment_code` out for the project's default environment (dev if it has none). The server writes the queries;
+    the Run applies its own change set. Needs the tenant lock. Follow it with get_profiling_run."""
 
     def work(conn, user):
         tenant_id = access.find_tenant(conn, user.principal_id, tenant_code, via_mcp=True)

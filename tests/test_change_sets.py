@@ -617,6 +617,7 @@ def test_the_default_environment_is_named_by_its_code_and_null_means_dev(p):
     assert apply(p, settings_draft(p, environment_code=" PROD ")) == []
     [config] = read_records(p.conn, p.ben, p.project, "project_config")
     assert config["environment_code"] == "prod"
+    assert get_project_detail(p.conn, p.ben, p.project)["project_config"]["environment_code"] == "prod"  # the Run dialog's start
     assert check(p, settings_draft(p, environment_code="qa")) == [("CHANGE-SET-003", 0)]
     assert apply(p, settings_draft(p, environment_code=None)) == []
     assert p.conn.execute("SELECT default_environment_id FROM project.project_config WHERE project_id = %s",

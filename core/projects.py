@@ -135,7 +135,8 @@ ROW_COUNTS = {
 
 
 def get_project_detail(conn, principal_id, project_id, via_mcp=False):
-    """One project: its version, whether it is locked, its settings and how many active rows each part has.
+    """One project: its version, whether it is locked, its settings (with the default environment's code) and how many
+    active rows each part has.
 
     Left out: the default AI settings, which only Runs in the web app use.
     """
@@ -153,8 +154,10 @@ def get_project_detail(conn, principal_id, project_id, via_mcp=False):
         cur.execute(
             """SELECT operational_schemas, dimensional_schemas, operational_entity_scd_type, dimensional_entity_scd_type,
                       operational_naming_instructions, dimensional_naming_instructions, operational_audit_columns,
-                      dimensional_audit_columns, is_sample_storage_allowed, sample_size, subject_area_target_column_count
-                 FROM project.project_config WHERE project_id = %s""",
+                      dimensional_audit_columns, is_sample_storage_allowed, sample_size, subject_area_target_column_count,
+                      environment_code
+                 FROM project.project_config LEFT JOIN reference.environment ON environment_id = default_environment_id
+                WHERE project_id = %s""",
             (project_id,),
         )
         project["project_config"] = cur.fetchone()

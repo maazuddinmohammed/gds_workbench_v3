@@ -66,6 +66,27 @@ def test_a_batched_table_needs_batch_ids(demo_data):
     assert blocks.scope_tables(cur, d.sales)[0]["batch_attribute_name"] == "batch_id"
 
 
+def test_a_run_uses_the_project_s_default_environment_unless_it_names_one(demo_data):
+    d = demo_data
+    take_lock(d.conn, d.ben, d.acme)
+    d.conn.execute("""INSERT INTO project.project_input_scope (project_id, object_id)
+                      SELECT %s, object_id FROM core.object WHERE object_name = 'KNA1'""", (d.sales,))
+    d.conn.execute("INSERT INTO reference.environment (environment_code, environment_name) VALUES ('prod', 'Prod')")
+    d.conn.execute("""UPDATE project.project_config SET default_environment_id = environment_id
+                        FROM reference.environment WHERE environment_code = 'prod' AND project_id = %s""", (d.sales,))
+
+    def environment(request):
+        run_id = profiling.start_run(d.conn, d.ben, d.sales, request)
+        d.conn.execute("""UPDATE application.run SET run_status = 'failed', completed_time = CURRENT_TIMESTAMP,
+                                                   failure_message = 'Ended by the test.' WHERE run_id = %s""", (run_id,))
+        return d.conn.execute("SELECT run_request_document ->> 'environment_code' FROM application.run WHERE run_id = %s",
+                              (run_id,)).fetchone()[0]
+
+    assert environment({}) == "prod"
+    assert environment({"environment_code": None}) == "prod"  # the MCP tool's environment left out
+    assert environment({"environment_code": "dev"}) == "dev"
+
+
 def profiling_run_with_a_key_vault_token(d):
     """A profiling Run of KNA1 in ACME, whose data lake holds the token itself in a value marked Key Vault."""
     take_lock(d.conn, d.ben, d.acme)

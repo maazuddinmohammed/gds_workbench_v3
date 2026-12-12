@@ -37,6 +37,7 @@ type RunDialogProps = {
 export function RunDialog({ ctx, workflow, label, about, pick, layer, preset, noAI, waitingDraft, onStarted, onClose }: RunDialogProps) {
   const [models, setModels] = useState<Model[]>([]);
   const [envs, setEnvs] = useState(["dev"]);
+  const [env, setEnv] = useState(String(ctx.project?.project_config?.environment_code ?? "dev")); // the project's default
   const [modelId, setModelId] = useState<number | "">("");
   const [request, setRequest] = useState<Record<string, unknown> | null>(null);
   const why = whyNoChange(ctx) || (request ? "" : "Choose what this Run works on.");
@@ -72,8 +73,8 @@ export function RunDialog({ ctx, workflow, label, about, pick, layer, preset, no
               <small>One list for the whole Run, up to 2,000 values. A table with a batch column is measured only on these batches. A table without one is measured whole.</small>
             </label>
             <label className="fld"><span>Environment</span>
-              <span className="sel big"><select name="environment">{envs.map((e) => <option key={e}>{e}</option>)}</select><Icon name="down" /></span>
-              <small>It picks the Databricks connection of the tenant’s data lake.</small>
+              <span className="sel big"><select name="environment" value={env} onChange={(e) => setEnv(e.target.value)}>{envs.map((e) => <option key={e}>{e}</option>)}</select><Icon name="down" /></span>
+              <small>It picks the Databricks connection of the tenant’s data lake. It starts on the project’s default.</small>
             </label>
           </div>
         ) : (
