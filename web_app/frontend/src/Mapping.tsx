@@ -45,9 +45,10 @@ export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) 
   const order = (x: Row) => entityOf(x)?.[`${m}_entity_dependency_order`] as number | null | undefined;
   const position = (a: Row) => Number(attributes.find((t) => ent(m, t) === ent(m, a) && t[`${m}_attribute_name`] === a[`${m}_attribute_name`])?.[`${m}_attribute_ordinal_position`]);
   const linesOf = (x: Row) => lines.filter((l) => l.is_active && mapKey(m, l) === mapKey(m, x)).sort((a, b) => position(a) - position(b));
-  // The attributes a mapping fills: every active one but the key Python makes.
-  const targetsOf = (key: string) => attributes.filter((a) => ent(m, a) === key && a.is_active && !a.is_surrogate_key)
+  // An entity's active attributes in order; the ones a mapping fills are all but the key Python makes.
+  const attributesOf = (key: string) => attributes.filter((a) => ent(m, a) === key && a.is_active)
     .sort((a, b) => Number(a[`${m}_attribute_ordinal_position`]) - Number(b[`${m}_attribute_ordinal_position`]));
+  const targetsOf = (key: string) => attributesOf(key).filter((a) => !a.is_surrogate_key);
   // A Silver mapping comes from a system of the entity's source tables; a Gold one from a system its Silver sources load from.
   const systemOfTable = new Map(scope.map((t) => [tableKey(t), t.source_system_code]));
   const silverName = (r: Row) => `${r.operational_entity_schema_name}.${r.operational_entity_name}`;
@@ -79,7 +80,7 @@ export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) 
     page = <MappingEdit ctx={ctx} m={m} mapping={x} lines={lines.filter((l) => mapKey(m, l) === key)} targets={targetsOf(ent(m, x))} silver={silver} scope={scope} />;
   } else if (x) {
     const file = files.find((f) => ent(m, f) === ent(m, x));
-    page = <MappingPage ctx={ctx} m={m} mapping={x} order={order(x)} lines={linesOf(x)} targets={targetsOf(ent(m, x))} banner={bar.drafts}
+    page = <MappingPage ctx={ctx} m={m} mapping={x} order={order(x)} lines={linesOf(x)} targets={targetsOf(ent(m, x))} all={attributesOf(ent(m, x))} banner={bar.drafts}
                         attrSources={attrSources.filter((a) => ent(m, a) === ent(m, x))}
                         code={file && `#/step/${stepOf(m, "code")}/${encodeURIComponent(`${ent(m, file)}|${file[`${m}_file_name`]}`)}`} />;
   }
@@ -138,7 +139,7 @@ export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) 
 
 type PageProps = { ctx: Ctx; m: M; mapping: Row; lines: Row[]; targets: Row[] };
 
-function MappingPage({ ctx, m, mapping: x, order, lines, targets, attrSources, code, banner }: PageProps & { order?: number | null; attrSources: Row[]; code?: string; banner: ReactNode }) {
+function MappingPage({ ctx, m, mapping: x, order, lines, targets, all, attrSources, code, banner }: PageProps & { order?: number | null; all: Row[]; attrSources: Row[]; code?: string; banner: ReactNode }) {
   const N = NAME[m];
   const tables = tablesOf(m, x);
   const attr = (a: Row) => String(a[`${m}_attribute_name`]);
@@ -186,20 +187,22 @@ function MappingPage({ ctx, m, mapping: x, order, lines, targets, attrSources, c
       </div>
       <h3>Sample query</h3>
       {query ? <SqlBlock sql={String(query)} label="Sample query" /> : <p className="quiet">None</p>}
-      <Sec title="Attribute transformations" n={`${lines.length} of ${targets.length} attributes`} />
-      <Table label="Attribute transformations" x rows={targets} cols={[
+      <Sec title="Attribute transformations" n={`${lines.length} of ${targets.length} with a line`} />
+      <Table label="Attribute transformations" x rows={all} cols={[
         { key: `${m}_attribute_name`, label: "Target attribute", mono: true },
         { key: `${m}_attribute_data_type`, label: "Data type", mono: true, dim: true, pri: 2 },
-        { key: "line", label: "Transformation logic", wrap: true, show: (a) => (byAttr.has(attr(a)) ? String(byAttr.get(attr(a))![`${m}_attribute_mapping_transformation`])
+        { key: "line", label: "Transformation logic", wrap: true, show: (a) => (a.is_surrogate_key ? <span className="dim">Filled by Python</span>
+          : byAttr.has(attr(a)) ? String(byAttr.get(attr(a))![`${m}_attribute_mapping_transformation`])
           : <span className="dim">Not mapped: this system has no source for it.</span>) },
         { key: "src", label: "Source attributes", show: (a) => {
           const src = sourcesOf(a);
           return src.length ? src.map((s, i) => <Fragment key={`${s.alias}.${s.column}`}>{i > 0 && " "}<code className="sv" title={`${s.table}.${s.column}`}>{s.alias}.{s.column}</code></Fragment>)
             : <span className="dim">None</span>;
         } },
-        { key: "e", label: <span className="vh">Actions</span>, cls: "acts", show: () => (why ? <span className="dim" title={why}>Edit</span> : <a className="btn2 ghost sm" href={edit}>Edit</a>) },
+        { key: "e", label: <span className="vh">Actions</span>, cls: "acts", show: (a) => (a.is_surrogate_key ? null
+          : why ? <span className="dim" title={why}>Edit</span> : <a className="btn2 ghost sm" href={edit}>Edit</a>) },
       ]} />
-      <p className="quiet sm">Audit columns and the {N} key are filled by Python, so they have no line.</p>
+      <p className="quiet sm">Python fills the {N} key and the audit columns, so they have no line.</p>
     </div>
   );
 }

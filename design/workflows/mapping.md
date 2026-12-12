@@ -188,6 +188,8 @@ key has a line.
 - The web app (Dec 5, the prototype's pages): a list per layer with a tab per source system; a mapping's page; its
   edit page, where the person changes the tables, the entity part and the lines (a line left empty is switched off)
   and saves a draft; and Add mapping, which picks an entity and system with no mapping yet and opens that page.
+  Since Dec 11 a mapping's page lists the surrogate key too, its line "Filled by Python", so every attribute shows
+  (Maaz); each mapping page has Export ([mapping-workbook.md](../shared/mapping-workbook.md)).
 
 ## Decided when we build it
 
