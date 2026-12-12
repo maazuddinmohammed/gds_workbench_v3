@@ -181,6 +181,7 @@ def test_import_004_a_sheet_without_what_the_import_reads_is_not_ok(s, exported)
                   ["SourceTables", "sap|KNA1|k|base|table: the role must be source, lookup or added."],
                   ["SourceTables", "sap|KNA1|k|source|view: the kind must be table, silver or gold."]]}]
     assert account["problems"][0]["items"] == [["FilterCriteria", "The label is missing."]]
+    assert len(account["problems"]) == 1  # a sheet missing a label is checked no further
     with pytest.raises(ValueError, match="Every sheet must be OK"):
         draft(s.conn, s.ben, s.sales, "Silver", name, data)
 
@@ -202,6 +203,9 @@ def test_import_006_an_import_only_updates_saved_mappings_and_their_attributes(s
     assert sales_org["problems"][0]["items"] == [
         ["TargetTableName", "silver_sales.Plant has no SAP_ERP mapping. Add it on the page first, then export it."]]
     assert account["problems"][0]["items"] == [["CustomerNo", "Not an attribute of silver_sales.Account."]]
+    [sales_org] = check(s.conn, s.ben, s.sales, "Silver", name, edited(data, {
+        ("SalesOrganization", "B8"): "sap|KNA1|k|base|table", ("SalesOrganization", "B6"): "Plant"}))["sheets"][:1]
+    assert [p["rule_id"] for p in sales_org["problems"]] == ["IMPORT-004", "IMPORT-006"]  # every problem at once
     sales_org, account = check(s.conn, s.ben, s.sales, "Silver", name, edited(data, {
         ("SalesOrganization", "B3"): "SALESFORCE_CRM", ("Account", "B4"): "Gold"}))["sheets"]
     assert sales_org["problems"][0]["items"] == [["SystemCode", "SALESFORCE_CRM: the file is for SAP_ERP."]]

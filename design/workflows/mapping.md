@@ -189,7 +189,7 @@ key has a line.
   edit page, where the person changes the tables, the entity part and the lines (a line left empty is switched off)
   and saves a draft; and Add mapping, which picks an entity and system with no mapping yet and opens that page.
   Since Dec 11 a mapping's page lists the surrogate key too, its line "Filled by Python", so every attribute shows
-  (Maaz); each mapping page has Export ([mapping-workbook.md](../shared/mapping-workbook.md)).
+  (Maaz); each mapping page has Export and Import ([mapping-workbook.md](../shared/mapping-workbook.md)).
 
 ## Decided when we build it
 

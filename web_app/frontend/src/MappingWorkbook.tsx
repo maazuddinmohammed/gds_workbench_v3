@@ -1,11 +1,12 @@
 // The mapping workbook on the Silver and Gold mapping pages (design/shared/mapping-workbook.md): the Export button and
-// its pop-up. The workbook is one source system's mappings of one layer, one sheet per mapping; core/mapping_workbook.py
-// writes it.
+// its pop-up, and the Import button and its side panel. The workbook is one source system's mappings of one layer, one
+// sheet per mapping; core/mapping_workbook.py writes it, checks an uploaded one and moves it to a draft.
 
 import { useState } from "react";
 import type { Ctx } from "./App";
 import { download } from "./api";
 import { Icon } from "./icons";
+import { ImportPanel } from "./Import";
 import { Dialog, DialogHead } from "./List";
 
 type Layer = "Silver" | "Gold";
@@ -49,6 +50,23 @@ export function ExportButton({ ctx, layer, systems }: { ctx: Ctx; layer: Layer; 
     <>
       <button className="btn2" type="button" disabled={!!off} title={off} onClick={() => setOpen(true)}><Icon name="download" /><span>Export</span></button>
       {open && <ExportDialog ctx={ctx} layer={layer} systems={systems} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The Import button: a Viewer cannot open it. The file updates the saved mappings of this layer only. */
+export function ImportButton({ ctx, layer }: { ctx: Ctx; layer: Layer }) {
+  const [open, setOpen] = useState(false);
+  const off = ctx.canChange ? undefined : "ACCESS-002: a Viewer can read, not change.";
+  const spec = {
+    title: `Import ${layer} mappings`, what: "mapping workbook", url: `/api/projects/${ctx.projectId}/mapping-workbook`, query: `&layer=${layer}`, kind: "project" as const,
+    hint: `An .xlsx as Export writes it, named ${ctx.project?.project_name}_${layer}_Mapping_<SystemCode>.xlsx. It updates the saved mappings only. Nothing is saved until you move it to a draft.`,
+    note: "Problems such as a locked mapping or a table not in scope show in the draft review with their rule IDs.",
+  };
+  return (
+    <>
+      <button className="btn2" type="button" disabled={!!off} title={off} onClick={() => setOpen(true)}><Icon name="upload" /><span>Import</span></button>
+      {open && <ImportPanel ctx={ctx} spec={spec} onClose={() => setOpen(false)} />}
     </>
   );
 }

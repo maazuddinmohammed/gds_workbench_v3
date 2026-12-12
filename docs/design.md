@@ -918,7 +918,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - The import's draft holds a record for every sheet and row, so an unchanged file gives only unchanged records. A
   blank line is a record that switches the line off, which leaves an attribute with no line as it is. IMPORT-005
   matches the name exactly against the export's name for each system mapped here, so a browser's " (1)" is refused.
-  The check screen's problem shape and its count words are shared with the GDS import (`core/workbook.py`).
+  The check screen's problem shape and its count words are shared with the GDS import (`core/workbook.py`), and so
+  is the page's side panel (`Import.tsx`). A sheet missing a label or heading is checked no further; otherwise
+  IMPORT-004 and 006 both show, so every problem shows at once.
 - Built in six steps, one change each (`design/shared/mapping-workbook.md`).
 
 ## The prototype built together becomes the app (Dec 5, Maaz)

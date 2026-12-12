@@ -45,8 +45,10 @@ each system's mapping line, and Pick tables to draw only chosen tables and entit
 Since Dec 11 a project's Settings have a **default environment** (`docs/design.md`, "Default environment"):
 profiling and the plugin's SQL use the tenant's data lake in it unless a Run or query names another; empty means dev.
 
-Since Dec 11 the mapping pages are getting a **mapping workbook** (`design/shared/mapping-workbook.md`): one source
-system's mappings to and from Excel, one sheet per mapping in v2's layout, the import only updating (Next, item 16).
+Since Dec 12 the Silver and Gold mapping pages have a **mapping workbook** (`design/shared/mapping-workbook.md`): Export
+writes one source system's mappings to Excel, one sheet per mapping in v2's layout, and Import reads the file back into
+a draft that only updates saved mappings, checked by IMPORT-004 to 006. A locked mapping keeps its lines
+(CHANGE-SET-005). Tried locally: export, an unchanged and an edited import, a refused name and a sheet not OK.
 
 ## Next
 
@@ -114,7 +116,7 @@ system's mappings to and from Excel, one sheet per mapping in v2's layout, the i
    change at a time: the export in `core/` (`core/mapping_workbook.py`, done), the export on the page (done), the mapping's
    page showing the surrogate key's row (done), the `file_import` draft source with CHANGE-SET-005's wider wording (done), the
    import in `core/` (IMPORT-004 to 006, approved Dec 11, and the draft, done), a locked mapping's lines blocked by
-   CHANGE-SET-005 (Dec 12, Maaz, done), the import on the page.
+   CHANGE-SET-005 (Dec 12, Maaz, done), the import on the page (done).
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

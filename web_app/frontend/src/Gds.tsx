@@ -2,13 +2,14 @@
 // the page header, the Export pop-up and the Import side panel. The workbook is one sheet per GDS table, named as the
 // GDS loader expects; core/gds.py writes it, checks an uploaded one and moves it to a catalog draft.
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Ctx } from "./App";
 import { api, download } from "./api";
 import { Icon } from "./icons";
-import { Dialog, DialogHead, Menu, Table, Tag } from "./List";
+import { ImportPanel } from "./Import";
+import type { ImportSpec } from "./Import";
+import { Dialog, DialogHead, Menu } from "./List";
 import type { Row } from "./Records";
-import { num, whyNoChange } from "./ui";
 
 const GROUPS: Record<string, [string, string]> = {
   reference: ["Reference", "Matched by name"], foundational: ["Foundational", "Export only"],
@@ -103,130 +104,17 @@ export function ExportMenu({ ctx }: { ctx: Ctx }) {
   );
 }
 
-type Check = {
-  sheets: { sheet: string; rows: number; problems: { rule_id: string; message: string; count: number; head: string[]; items: string[][] }[] }[];
-  skipped: { sheet: string; why: string }[];
-};
 const TABLES = "Tables and columns";
 const GOES_TO: Record<string, string> = {
   ObjectSource: TABLES, ObjectBronze: TABLES, ObjectSilver: TABLES, ObjectGold: TABLES, CopyGroup: "Copy groups",
   Copy: "Copies and their table lineage", MemberGroup: "Member groups", Member: "Members", ProcessGroup: "Process groups",
   Process: "Processes",
 };
-const STEPS = ["Choose workbook", "Check", "Move to draft"];
-
-/** The check of an uploaded workbook: each sheet it imports, OK or not OK with its problems folded, and the sheets it skips. */
-function CheckView({ ctx, file, found, onAgain, onDraft }: { ctx: Ctx; file: File; found: Check; onAgain: () => void; onDraft: (id: number) => void }) {
-  const [open, setOpen] = useState(new Set<string>());
-  const bad = found.sheets.filter((s) => s.problems.length);
-  const count = (s: Check["sheets"][number]) => s.problems.reduce((n, p) => n + p.count, 0);
-  const why = bad.length ? "Every sheet must be OK first." : whyNoChange(ctx);
-  const toggle = (sheet: string) => setOpen((o) => new Set(o.has(sheet) ? [...o].filter((s) => s !== sheet) : [...o, sheet]));
-  const toDraft = () =>
-    api<{ change_set_id: number }>("POST", `/api/tenants/${ctx.tenant.tenant_id}/gds-workbook/draft?file_name=${encodeURIComponent(file.name)}`, file)
-      .then((r) => onDraft(r.change_set_id))
-      .catch(ctx.showError);
-  return (
-    <>
-      <div className="qvb">
-        <div className="imf">
-          <Icon name="file" />
-          <div><b>{file.name}</b><span>{found.sheets.length + found.skipped.length} sheets · {found.sheets.length} to import · {found.skipped.length} skipped</span></div>
-          <button className="btn2" type="button" onClick={onAgain}>Choose another file</button>
-        </div>
-        {bad.length
-          ? <div className="note stop"><b>{bad.length} of {found.sheets.length} sheets are not OK</b>, with {bad.reduce((n, s) => n + count(s), 0)} problems. Open a sheet’s problems to see them. Fix them in the workbook and upload it again. Nothing is saved.</div>
-          : <div className="note"><b>Every sheet is OK.</b> Move it to a draft to see what would change. Nothing is saved yet.</div>}
-        <div className="tw x">
-          <table className="tbl chkt" aria-label="Sheets to import">
-            <thead><tr><th scope="col">Sheet</th><th scope="col" className="p2">Goes to</th><th scope="col" className="num">Rows</th><th scope="col">Check</th></tr></thead>
-            <tbody>
-              {found.sheets.map((s) => {
-                const n = count(s);
-                const o = open.has(s.sheet);
-                return (
-                  <Fragment key={s.sheet}>
-                    <tr className={n ? "bad" : undefined}>
-                      <th scope="row">{s.sheet}</th><td className="p2">{GOES_TO[s.sheet]}</td><td className="num">{num(s.rows)}</td>
-                      <td>{n ? <>
-                        <Tag cls="rejected">Not OK</Tag>
-                        <button className="lnk" type="button" aria-expanded={o} onClick={() => toggle(s.sheet)}>{n} problem{n === 1 ? "" : "s"}<Icon name={o ? "up" : "down"} className="cv" /></button>
-                      </> : <Tag cls="applied">OK</Tag>}</td>
-                    </tr>
-                    {o && (
-                      <tr className="why"><td colSpan={4}>
-                        {s.problems.map((p) => (
-                          <Fragment key={p.rule_id}>
-                            <p><code>{p.rule_id}</code><span>{p.message}</span></p>
-                            <Table label={p.rule_id} cols={p.head.map((h, i) => ({ key: String(i), label: h }))} rows={p.items} small />
-                          </Fragment>
-                        ))}
-                      </td></tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {found.skipped.length > 0 && (
-          <details className="skip">
-            <summary>{found.skipped.length} sheets skipped</summary>
-            <ul>{found.skipped.map((s) => <li key={s.sheet}><b>{s.sheet}</b><span>{s.why}</span></li>)}</ul>
-          </details>
-        )}
-      </div>
-      <div className="qvf">
-        <p>{!bad.length && why ? why : "Row problems, such as an unknown zone, show in the draft review with their rule IDs."}</p>
-        <button className="btn" type="button" disabled={!!why} title={why || undefined} onClick={toDraft}>Move to draft</button>
-      </div>
-    </>
-  );
-}
-
-/** Import: a side panel. Choose a workbook, see its check, move it to a draft, which opens in the draft pop-up. */
-function ImportPanel({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [found, setFound] = useState<Check | null>(null);
-  const [wide, setWide] = useState(false);
-  const choose = (f: File | undefined) => {
-    if (!f) return;
-    setFile(f);
-    api<Check>("POST", `/api/tenants/${ctx.tenant.tenant_id}/gds-workbook/check`, f).then(setFound).catch(ctx.showError);
-  };
-  const step = file && found ? 1 : 0;
-  const w = wide ? "Reduce" : "Expand";
-  return (
-    <Dialog label="Import from GDS" cls={`side${wide ? " wide" : ""}`} onClose={onClose}>
-      <div className="imp">
-        <div className="qvh">
-          <div className="qvt">
-            <span className="qvp">Import · GDS workbook</span>
-            <button className="ib qvw" type="button" aria-pressed={wide} aria-label={w} title={w} onClick={() => setWide(!wide)}><Icon name={wide ? "shrink" : "expand"} /></button>
-            <button className="ib" type="button" aria-label="Close import" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
-          </div>
-          <h2>Import from GDS</h2>
-          <ol className="steps">
-            {STEPS.map((s, i) => <li key={s} className={i < step ? "done" : i === step ? "on" : undefined}><b>{i < step ? <Icon name="check" /> : i + 1}</b><span>{s}</span></li>)}
-          </ol>
-        </div>
-        {file && found ? (
-          <CheckView ctx={ctx} file={file} found={found} onAgain={() => { setFile(null); setFound(null); }}
-                     onDraft={(id) => { onClose(); ctx.openDraft(id, "metadata"); }} />
-        ) : (
-          <div className="qvb">
-            <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]); }}>
-              <input type="file" accept=".xlsx" onChange={(e) => choose(e.target.files?.[0])} />
-              <b>Drop a GDS workbook here</b>
-              <span>An .xlsx as the GDS loader reads it. Each sheet is found by its name. Nothing is saved until you move it to a draft.</span>
-              <span className="btn">Choose file</span>
-            </label>
-          </div>
-        )}
-      </div>
-    </Dialog>
-  );
-}
+const GDS_IMPORT = (ctx: Ctx): ImportSpec => ({
+  title: "Import from GDS", what: "GDS workbook", url: `/api/tenants/${ctx.tenant.tenant_id}/gds-workbook`, kind: "metadata", goesTo: GOES_TO,
+  hint: "An .xlsx as the GDS loader reads it. Each sheet is found by its name. Nothing is saved until you move it to a draft.",
+  note: "Row problems, such as an unknown zone, show in the draft review with their rule IDs.",
+});
 
 /** The Import menu on Catalog's header: the formats the catalog can be read from. A Viewer cannot open it. */
 export function ImportMenu({ ctx }: { ctx: Ctx }) {
@@ -234,7 +122,7 @@ export function ImportMenu({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <Menu label="Import" icon="upload" off={ctx.canChange ? undefined : "ACCESS-002: a Viewer can read, not change."} items={[["GDS workbook (.xlsx)", () => setOpen(true)]]} />
-      {open && <ImportPanel ctx={ctx} onClose={() => setOpen(false)} />}
+      {open && <ImportPanel ctx={ctx} spec={GDS_IMPORT(ctx)} onClose={() => setOpen(false)} />}
     </>
   );
 }

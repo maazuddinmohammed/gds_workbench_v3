@@ -54,4 +54,6 @@ flowchart TD
   Reject or Show details).
   `POST .../gds-workbook/check` and `POST .../gds-workbook/draft?file_name=` take the file as the request's body.
 - **Code:** `core/workbook.py` writes and reads .xlsx; `core/gds.py` holds the sheets, the export, the import check
-  and the draft; the page's part is `web_app/frontend/src/Gds.tsx`.
+  and the draft; the page's part is `web_app/frontend/src/Gds.tsx`. Since Dec 12 the Import side panel is
+  `web_app/frontend/src/Import.tsx`, shared with the mapping workbook's import; a file refused before its check says
+  why in the panel, not in a message the panel covers.

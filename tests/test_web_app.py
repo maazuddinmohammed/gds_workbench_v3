@@ -42,8 +42,9 @@ def web(demo_data):
                                                                         operational_entity_name)
                                VALUES (%s, 'silver_sales', 'SalesOrder') RETURNING operational_entity_id""",
                             (d.sales,)).fetchone()[0]
-    d.conn.execute("""INSERT INTO workflow.operational_object_mapping (operational_entity_id, system_id)
-                      SELECT %s, system_id FROM core.system WHERE system_code = 'SAP_ERP'""", (entity,))  # to export
+    d.conn.execute("""INSERT INTO workflow.operational_object_mapping (operational_entity_id, system_id,
+                                                                       operational_object_mapping_tables)
+                      SELECT %s, system_id, '[]' FROM core.system WHERE system_code = 'SAP_ERP'""", (entity,))  # to export
     d.conn.execute("UPDATE application.run SET run_status = 'failed', completed_time = now(), "
                    "failure_message = 'Test.' WHERE run_id = %s", (d.run,))
 
@@ -112,6 +113,8 @@ ROUTES = [
     ("PUT", "/api/tenants/{tenant_id}/prompts/{prompt_id}/default", {"is_default": True}, "manage"),
     ("POST", "/api/projects/{project_id}/load-order/{model}", None, "change"),
     ("POST", "/api/projects/{project_id}/mapping-workbook/export", {"layer": "Silver", "system_code": "SAP_ERP"}, "read"),
+    ("POST", "/api/projects/{project_id}/mapping-workbook/check", WORKBOOK, "read"),
+    ("POST", "/api/projects/{project_id}/mapping-workbook/draft", WORKBOOK, "change"),
 ]
 
 
@@ -123,7 +126,9 @@ def routes(d):
                            part="project_input_scope", run_id=d.run, model="operational",
                            prompt_id=d.prompt, group="reference", sheet="Zones")
         query = {"/changes": "?part=project_input_scope", "/columns": "?object_schema=sap&object_name=VBAK",
-                 "/draft": "?file_name=Acme.xlsx"}
+                 "/gds-workbook/draft": "?file_name=Acme.xlsx",
+                 "/mapping-workbook/check": "?layer=Silver&file_name=Sales_Silver_Mapping_SAP_ERP.xlsx"}
+        query["/mapping-workbook/draft"] = query["/mapping-workbook/check"]
         query["/metadata-columns"] = query["/columns"]
         filled.append((method, path + next((q for end, q in query.items() if path.endswith(end)), ""), body, kind))
     return filled
@@ -198,6 +203,22 @@ def test_a_mapping_export_comes_as_a_file_named_for_its_project_layer_and_system
     assert load_workbook(BytesIO(answer.content)).sheetnames == ["SalesOrder"]
     answer = web.call("asha@demo.local", "POST", path, json={"layer": "Gold", "system_code": "SAP_ERP"})
     assert (answer.status_code, answer.json()["message"]) == (422, "SAP_ERP has no active Gold mapping to export.")
+
+
+def test_a_mapping_export_imported_through_http_is_a_draft_that_changes_nothing(web):
+    export = web.call("ben@demo.local", "POST", f"/api/projects/{web.sales}/mapping-workbook/export",
+                      json={"layer": "Silver", "system_code": "SAP_ERP"})
+    path = f"/api/projects/{web.sales}/mapping-workbook"
+    params = {"layer": "Silver", "file_name": "Sales_Silver_Mapping_SAP_ERP.xlsx"}
+    found = web.call("ben@demo.local", "POST", f"{path}/check", params=params, content=export.content).json()
+    assert found == {"sheets": [{"sheet": "SalesOrder", "rows": 0, "problems": []}]}
+    answer = web.call("ben@demo.local", "POST", f"{path}/draft", params=params, content=export.content)
+    assert answer.status_code == 201
+    counts = change_sets.get_change_set(web.conn, web.ben, answer.json()["change_set_id"])["counts"]
+    assert counts == {"operational_object_mapping": {"added": 0, "changed": 0, "switched_off": 0, "unchanged": 1}}
+    copy = params | {"file_name": "Sales_Silver_Mapping_SAP_ERP (1).xlsx"}
+    answer = web.call("ben@demo.local", "POST", f"{path}/check", params=copy, content=export.content)
+    assert (answer.status_code, answer.json()["rule_id"]) == (403, "IMPORT-005")
 
 
 def test_the_demo_catalog_exported_and_imported_through_http_is_a_draft_that_changes_nothing(web):

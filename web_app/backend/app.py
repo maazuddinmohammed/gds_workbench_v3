@@ -380,6 +380,20 @@ def mapping_export(project_id: int, body: MappingExport, user=Depends(signed_in)
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+@app.post("/api/projects/{project_id}/mapping-workbook/check")
+def mapping_check(project_id: int, layer: Literal["Silver", "Gold"], file_name: str, user=Depends(signed_in),
+                  data: bytes = Depends(upload), conn=Depends(database)):
+    """What importing the workbook on the layer's mapping page would do, sheet by sheet. Nothing is saved."""
+    return mapping_workbook.check(conn, user.principal_id, project_id, layer, file_name, data)
+
+
+@app.post("/api/projects/{project_id}/mapping-workbook/draft", status_code=201)
+def mapping_draft(project_id: int, layer: Literal["Silver", "Gold"], file_name: str, user=Depends(signed_in),
+                  data: bytes = Depends(upload), conn=Depends(database)):
+    """The workbook, checked again, as a new project draft from a file import."""
+    return {"change_set_id": mapping_workbook.draft(conn, user.principal_id, project_id, layer, file_name, data)}
+
+
 @app.post("/api/projects/{project_id}/load-order/{model}", status_code=201)
 def work_out_load_order(project_id: int, model: str, user=Depends(signed_in), conn=Depends(database)):
     """A draft with the model's load order, parents first, worked out from the links (no AI)."""

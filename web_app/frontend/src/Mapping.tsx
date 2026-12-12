@@ -10,7 +10,7 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import { recordActs } from "./Edit";
 import { Icon } from "./icons";
-import { ExportButton } from "./MappingWorkbook";
+import { ExportButton, ImportButton } from "./MappingWorkbook";
 import { ActTag, Back, Dialog, DialogHead, Head, Lead, ListPage, LockWord, Nil, pl, Props, QvList, QvText, say, Sec, SqlBlock, Table } from "./List";
 import type { Sheet } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
@@ -129,7 +129,7 @@ export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) 
       <div hidden={!!page}>
         <ListPage title={`${N} mapping`} refresh={bar.refresh} banner={bar.drafts}
                   tabs={Object.fromEntries([["all", sheet("All systems")], ...systems.map((s) => [s, sheet(s, s)])])}
-                  actions={<>{bar.activity}<ExportButton ctx={ctx} layer={N} systems={exportable} /><button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setAdding(true)}><Icon name="plus" /><span>Add mapping</span></button>{bar.run}</>} />
+                  actions={<>{bar.activity}<ExportButton ctx={ctx} layer={N} systems={exportable} /><ImportButton ctx={ctx} layer={N} /><button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setAdding(true)}><Icon name="plus" /><span>Add mapping</span></button>{bar.run}</>} />
       </div>
       {page}
       {adding && <AddMapping m={m} entities={entities.filter((e) => e.is_active)} mappings={mappings} systemsFor={systemsFor} targetsOf={targetsOf} onClose={() => setAdding(false)} />}

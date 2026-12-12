@@ -4,8 +4,9 @@ line. The import reads the same file back into a draft that only updates saved m
 """
 
 from core import change_sets, workbook
+from core.access import CHANGE, READ, require
 from core.models import GOLD, SILVER, low
-from core.problems import Refused
+from core.problems import NotFound, Refused
 
 LAYERS = {"Silver": SILVER, "Gold": GOLD}
 FIELDS = ("ProjectName", "TenantName", "SystemCode", "TargetLayer", "TargetSchema", "TargetTableName", "DependencyOrder",
@@ -93,7 +94,7 @@ def check(conn, principal_id, project_id, layer, file_name, data):
     """What importing the workbook on the `layer` mapping page would do, saving nothing: each sheet with its rows and
     problems (IMPORT-004 and 006). A file not named for this project and layer is refused (IMPORT-005). Anyone who
     can read the project may check."""
-    sheets, _, _ = _check(conn, principal_id, project_id, layer, file_name, data)
+    sheets, _, _ = _check(conn, principal_id, project_id, layer, file_name, data, READ)
     return {"sheets": sheets}
 
 
@@ -102,7 +103,7 @@ def draft(conn, principal_id, project_id, layer, file_name, data):
     be OK first (`check`). Each sheet gives its mapping's table list, filter, sample query and transformation, and
     each row its attribute's line; a blank cell empties a field or switches the line off. The key's row is skipped,
     since Python fills the key."""
-    sheets, book, attributes = _check(conn, principal_id, project_id, layer, file_name, data)
+    sheets, book, attributes = _check(conn, principal_id, project_id, layer, file_name, data, CHANGE)
     if any(sheet["problems"] for sheet in sheets):
         raise ValueError("Every sheet must be OK before the workbook moves to a draft. Check it again.")
     m = LAYERS[layer].m
@@ -126,22 +127,28 @@ def draft(conn, principal_id, project_id, layer, file_name, data):
                                   source="file_import")
 
 
-def _check(conn, principal_id, project_id, layer, file_name, data):
-    """([each sheet with its rows and problems], the workbook, the layer's active attributes by entity and name)."""
+def _check(conn, principal_id, project_id, layer, file_name, data, permission):
+    """([each sheet with its rows and problems], the workbook, the layer's active attributes by entity and name).
+    Needs `permission` (READ to check, CHANGE to make the draft) before anything is read."""
+    project = conn.execute("SELECT tenant_id, project_name FROM project.project WHERE project_id = %s AND is_active",
+                           (project_id,)).fetchone()
+    if project is None:
+        raise NotFound("ACCESS-001", "Project not found.")
+    require(conn, principal_id, project[0], permission, project_id=project_id)
     model = LAYERS[layer]
     m = model.m
     saved = {part: change_sets.read_records(conn, principal_id, project_id, f"{m}_{part}")
              for part in ("attribute", "object_mapping")}
-    project_name = conn.execute("SELECT project_name FROM project.project WHERE project_id = %s",
-                                (project_id,)).fetchone()[0]
-    system = import_005(file_name, project_name, layer, {x["system_code"] for x in saved["object_mapping"]})
+    system = import_005(file_name, project[1], layer, {x["system_code"] for x in saved["object_mapping"]})
     mapped = {model.key(x) + low(x["system_code"]) for x in saved["object_mapping"]}
     attributes = {model.key(a) + low(a[f"{m}_attribute_name"]): a for a in saved["attribute"] if a["is_active"]}
     book = workbook.read_documents(data)
     sheets = []
     for name, (fields, headings, rows) in book.items():
-        problem = import_004(fields, headings) or import_006(fields, rows, system, layer, mapped, attributes)
-        sheets.append({"sheet": name, "rows": len(rows), "problems": [problem] if problem else []})
+        problems = [import_004(fields, headings)]
+        if set(READ_FIELDS) <= set(fields) and set(READ_COLUMNS) <= set(headings):  # else checked no further
+            problems.append(import_006(fields, rows, system, layer, mapped, attributes))
+        sheets.append({"sheet": name, "rows": len(rows), "problems": [p for p in problems if p]})
     return sheets, book, attributes
 
 
@@ -158,7 +165,8 @@ def _lines(cell):
 
 def import_004(fields, headings):
     """IMPORT-004: a mapping sheet has what the import reads: its labels and grid headings, TargetLayer Silver or
-    Gold, and each SourceTables line in five parts with a role and kind the import knows."""
+    Gold, and each SourceTables line in five parts with a role and kind the import knows. A sheet missing a label or
+    heading is checked no further."""
     found = [[label, "The label is missing."] for label in READ_FIELDS if label not in fields]
     found += [[heading, "The heading is missing."] for heading in READ_COLUMNS if heading not in headings]
     if not found:
@@ -197,7 +205,7 @@ def import_006(fields, rows, system, layer, mapped, attributes):
     found = []
     if fields["SystemCode"] != system:
         found.append(["SystemCode", f"{fields['SystemCode'] or '(blank)'}: the file is for {system}."])
-    if fields["TargetLayer"] != layer:
+    if fields["TargetLayer"] in LAYERS and fields["TargetLayer"] != layer:  # another value is IMPORT-004's
         found.append(["TargetLayer", f"{fields['TargetLayer']}: this is the {layer} mapping page."])
     if not found and entity + low(system) not in mapped:
         found.append(["TargetTableName", f"{name} has no {system} mapping. Add it on the page first, then export it."])

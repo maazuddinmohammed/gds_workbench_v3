@@ -55,12 +55,17 @@ flowchart TD
   the whole file before its sheets are checked; the name must be the export's, for a system mapped here. Each
   problem lists the cells and why ([mapping-import.md](../../docs/rules/mapping-import.md)).
 - **Built in six steps,** one change each: the export in `core/` (done), the export on the page (done), the mapping's page
-  showing the surrogate key's row (done), the `file_import` source (done), the import in `core/` (done), the import on the page.
+  showing the surrogate key's row (done), the `file_import` source (done), the import in `core/` (done), the import on the page (done).
 
 ## Code
 
 - `core/mapping_workbook.py` writes the workbook (`export`) and reads it back (`check`, then `draft`, which makes the
   `file_import` draft); `core/workbook.py` writes and reads its sheets (`write_documents`, `read_documents`). A blank
   SourceTables gives an empty table list, as the edit page saves one.
-- `POST /api/projects/{id}/mapping-workbook/export` sends the file, for the layer and system in the body. The page's
-  part is `web_app/frontend/src/MappingWorkbook.tsx`: the Export button and its pop-up.
+- `POST /api/projects/{id}/mapping-workbook/export` sends the file, for the layer and system in the body.
+  `POST .../mapping-workbook/check` and `POST .../mapping-workbook/draft`, each with `?layer=&file_name=`, take the
+  file as the request's body.
+- The page's part is `web_app/frontend/src/MappingWorkbook.tsx`: the Export button and its pop-up, and the Import
+  button (Developer and above), which opens the import side panel shared with the GDS import
+  (`web_app/frontend/src/Import.tsx`). A file refused before its check, such as a wrong name (IMPORT-005), says why in
+  the panel.
