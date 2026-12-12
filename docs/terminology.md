@@ -72,6 +72,7 @@ If a new term comes up, add it here.
 | Source tenant | The tenant a table belongs to: whose data it is (`core.object.source_tenant_id`). Decides who sees it, scope and locks. A Bronze copy of ERP's table is ERP's even though it sits in the lake. |
 | Data lake tenant | A tenant with `is_data_lake`. All its connections are lake instances, such as GDS US or GDS Canada. The start page calls it a **data store**. |
 | Data lake connection | The lake instance a tenant's Bronze, Silver and Gold tables land in (`core.tenant.data_lake_connection_id`). |
+| Default environment | A project setting: the environment (dev, test, prod) whose data lake connection values profiling and SQL use, unless a Run or query names another. Empty: dev. |
 | Ingestion lineage | Which Bronze table and column came from which Source table and column. |
 | Pipeline tables | Ingestion and processing setup: copy groups, members, processes, notebooks and their reference lists. |
 | Copy group | A system's tables that load together (`core.copy_group`). Most systems have one. A load names the tenant, its systems and copy groups (all by default), copies each copy group's tables, then runs its process groups. |
@@ -104,7 +105,7 @@ If a new term comes up, add it here.
 | Ledger status | What a Run did to an entity or attribute in its ledger: `unchanged`, `changed`, `new` or `switched_off`. Only in the ledger, never in the database. |
 | Block | How a table with its columns, or an entity with its attributes, goes into a prompt: one JSON line, then one row per column. |
 | Sample values | A few real values per column (default 5), shown to the AI. Stored only if the project allows it. |
-| Project settings | Per project, in `project.project_config`: schemas, SCD type per model, naming instructions and audit columns per model, sample settings (may samples be stored, sample size), and default AI settings. |
+| Project settings | Per project, in `project.project_config`: schemas, SCD type per model, naming instructions and audit columns per model, sample settings (may samples be stored, sample size), the default environment, and default AI settings. |
 | Project schema | A database schema a project's operational or dimensional entities live in. A project can have several (lists on `project.project_config`). |
 | Profiling | Measuring columns with queries (counts, nulls, distinct values). No AI. |
 | Enrichment | AI-written descriptions, keys and PII flags for tables and columns, owned by the project. |

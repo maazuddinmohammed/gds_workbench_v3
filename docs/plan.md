@@ -42,6 +42,9 @@ Since Dec 7 the Silver model has a **diagram** (`design/workflows/silver-model.m
 (tables in scope, Silver, Gold) or Links (Silver by load order), by tables or columns, a side panel in words with
 each system's mapping line, and Pick tables to draw only chosen tables and entities from any layer.
 
+Since Dec 11 a project's Settings have a **default environment** (`docs/design.md`, "Default environment"):
+profiling and the plugin's SQL use the tenant's data lake in it unless a Run or query names another; empty means dev.
+
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes

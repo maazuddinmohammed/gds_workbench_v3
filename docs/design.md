@@ -111,8 +111,8 @@ tool's own description say the same. What was decided:
   table's columns, enrichment and profile. `see_project_scope` (step 4b) goes away once `create_snapshot` exists.
 - **Tenant lock tools as in v2**: check, acquire (acquiring again renews), release (your own) and override (someone
   else's).
-- **Profiling**: one list of batch IDs per Run for the tables that name a batch column, `environment_code` (`dev` if
-  left out), and the Run applies its own change set at the end. No masking check; that is ingestion's job.
+- **Profiling**: one list of batch IDs per Run for the tables that name a batch column, `environment_code` (the
+  project's default environment if left out, then `dev`), and the Run applies its own change set at the end. No masking check; that is ingestion's job.
   Any error fails the Run with its reason, as AI Runs do (Nov 30, first deployment: an error it did not expect left a
   Run "running" after its first log line). A Key Vault value whose app setting is missing names the parameter, never
   its value, which may be the secret itself.
@@ -121,6 +121,13 @@ tool's own description say the same. What was decided:
   returned as they are, and its own per-person switch (ACCESS-010, Approved). Its answer is one line of compact JSON,
   the column names once and each row a list (Dec 11, Maaz): the MCP library pretty-printed a dict with one value per
   line, about 60% bigger, and a text table would blur null and empty text.
+- **Default environment** (Dec 11, Maaz): a project setting names the environment profiling and SQL use on the
+  tenant's data lake (`project_config.default_environment_id`, named in a record by `environment_code`; empty: `dev`).
+  A profiling Run that names none uses it, and the Run dialog starts on it. `execute_databricks_sql` stays a tenant
+  tool with no project, so the plugin passes the project's default, from `settings.jsonl` or `get_project_detail`.
+  It sits on the project, not the tenant, because a project already has a settings page and a save path. GDS export
+  keeps its own pick. The column is in the `CREATE TABLE`, not an `ALTER`, because the next deployment is a fresh
+  install.
 - **No hidden checks from v2.** When v2 is read for how something worked, its ideas are taken, not its unasked guards.
 - **New columns, each added with the step that uses it**: `upload_number` on both change set tables (step 4c) and
   `security.tenant_principal_access.sql_access_enabled` (with the SQL tool).
@@ -767,7 +774,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   another project of the tenant has is refused by the database (`ux_project_tenant_name`). The page also edits the
   audit columns (add, change, move up, remove, or back to the core/ defaults) and the default AI settings: the model,
   named in the record by `agent_provider_code` and `agent_model_name` (both null: the app's defaults), its reasoning
-  effort (only the efforts the model allows) and the maximum turns.
+  effort (only the efforts the model allows) and the maximum turns. Its Data lake card picks the default environment
+  (Dec 11, Maaz), named in the record by `environment_code` (null: dev).
 - **Home** is the prototype's first page: four tiles (projects, drafts waiting, the Run going, the metadata
   version), the tenant lock with its actions, and the tenant's systems (`catalog.list_systems`,
   `GET /api/tenants/{t}/systems`). The sidebar counts the drafts waiting.

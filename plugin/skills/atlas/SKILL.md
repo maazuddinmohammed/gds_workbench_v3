@@ -90,8 +90,9 @@ End it with one line for people who know what they want: they can say it all at 
 - **Their data**: a query (`execute_databricks_sql`) needs SQL access (`sql_access_enabled` in `list_tenants`); a
   profiling Run does not. Before the first query or profiling Run of a chat, ask once how much to use them:
   **Never**, **Essential** (only to settle what blocks a decision) or **Proactive** (also checks that make the work
-  better), and the environment (`dev` unless they say). Without SQL access, work from the profile, and say a Tenant
-  Admin can turn it on.
+  better), and say which environment you will use: the project's default (`environment_code` in `settings.jsonl`;
+  `dev` if empty, or with no project), unless they name another. Pass it to every query and profiling Run. Without
+  SQL access, work from the profile, and say a Tenant Admin can turn it on.
 
 ## The working loop
 

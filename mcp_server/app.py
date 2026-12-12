@@ -626,7 +626,8 @@ def get_profiling_run(run_id: int, ctx: Context) -> dict:
 def execute_databricks_sql(tenant_code: str, sql: str, ctx: Context, environment_code: str = "dev") -> str:
     """Used for: looking at real data when the profile is not enough, for example to check a join or try a mapping's
     query. One statement that only reads: a query (use CTEs in place of temporary views), SHOW or DESCRIBE, with every
-    table written as catalog.schema.table. Runs on the tenant's data lake for `environment_code`. Returns at most 50
+    table written as catalog.schema.table. Runs on the tenant's data lake for `environment_code`; for a project's work,
+    pass the project's default environment (`environment_code` in its settings). Returns at most 50
     rows, every value as text or null; rows_truncated says there were more. Needs SQL access in the tenant."""
 
     def work(conn, user):

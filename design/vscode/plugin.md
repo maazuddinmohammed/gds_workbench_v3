@@ -66,9 +66,10 @@ flowchart LR
 - **SQL access and the SQL policy are two things.** SQL access, switched on per person by a Tenant Admin, says whether
   the person's SQL may run at all (ACCESS-010); `list_tenants` shows it. The SQL policy says how much the AI uses it in
   this chat: **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a decision) or **Proactive**
-  (also checks that make the work better), plus the environment (`dev` unless they say). Since Dec 2 it is asked
-  before the first query or profiling Run of a chat, not at the start, and only when SQL access is on; without it,
-  the AI says a Tenant Admin can turn it on and works from the profile.
+  (also checks that make the work better). The environment is the project's default (`environment_code` in
+  `settings.jsonl`, `dev` if empty) unless they name another (Dec 11, Maaz). Since Dec 2 it is asked before the first
+  query or profiling Run of a chat, not at the start, and only when SQL access is on; without it, the AI says a Tenant
+  Admin can turn it on and works from the profile.
 - The answers hold for one chat and are not saved anywhere (v2 kept them in `.atlas/session.json`): a new chat asks
   again.
 

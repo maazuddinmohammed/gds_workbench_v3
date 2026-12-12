@@ -43,7 +43,8 @@ own change set, because the next step builds on what you applied. Two more thing
 
 - **SQL on your data**: when you have SQL access in the tenant (a Tenant Admin turns it on), it asks once, before its
   first query, how much to use it: **Never** (no SQL, no profiling), **Essential** (only to settle what blocks a
-  decision) or **Proactive** (also checks that make the work better), and the environment, `dev` unless you say.
+  decision) or **Proactive** (also checks that make the work better). It uses the project's default environment
+  from its settings (`dev` if none) unless you name another.
 - **Sub-agents**: never, unless you ask for them. They cost much more.
 
 To skip the questions, say it all at once:
