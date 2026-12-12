@@ -912,6 +912,9 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - A locked mapping or line cannot change through an import: its draft has its own source, `file_import`, which
   CHANGE-SET-005 covers with Runs and VS Code pushes. Rules IMPORT-004 to 006 check the file (approved Dec 11,
   `docs/rules/mapping-import.md`).
+- CHANGE-SET-005 also stops a changed, switched-off or new line under a locked mapping, from a Run, a push or an
+  import (Dec 12, Maaz). The check reads which rows each record sits under through `Part.under`; only the mapping's
+  lines name one so far. A model Run's tools already refuse a write under a locked entity (RUN-007).
 - The import's draft holds a record for every sheet and row, so an unchanged file gives only unchanged records. A
   blank line is a record that switches the line off, which leaves an attribute with no line as it is. IMPORT-005
   matches the name exactly against the export's name for each system mapped here, so a browser's " (1)" is refused.

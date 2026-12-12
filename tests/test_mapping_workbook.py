@@ -210,3 +210,18 @@ def test_import_006_an_import_only_updates_saved_mappings_and_their_attributes(s
         "message": "1 cell the import cannot update. An import changes saved mappings only; it never adds a mapping or "
                    "an attribute."}
     assert account["problems"][0]["items"] == [["TargetLayer", "Gold: this is the Silver mapping page."]]
+
+
+def test_change_set_005_an_import_cannot_change_or_add_a_line_of_a_locked_mapping(s, exported):
+    name, data = exported
+    sap = {"system_code": "SAP_ERP", "is_locked": True}
+    assert apply(s, {"operational_object_mapping": [SALES_ORG | sap, ACCOUNT | sap]}) == []
+    change_set_id = draft(s.conn, s.ben, s.sales, "Silver", name, edited(data, {
+        ("Account", "G15"): "TRIM(k.KUNNR)", ("SalesOrganization", "G15"): "k.VKORG, as is."}))
+    under = "is under a locked operational_object_mapping. Unlock it by hand in the web app first, or take this change out."
+    assert [str(p) for p in change_sets.validate(s.conn, s.ben, change_set_id) if p.rule_id == "CHANGE-SET-005"] == [
+        f"CHANGE-SET-005: operational_attribute_mapping silver_sales / SalesOrganization / SAP_ERP / SalesOrganizationCode {under}",
+        f"CHANGE-SET-005: operational_attribute_mapping silver_sales / Account / SAP_ERP / CustomerNumber {under}"]
+    line = ACCOUNT | {"system_code": "SAP_ERP", "operational_attribute_name": "CustomerNumber",
+                      "operational_attribute_mapping_transformation": "TRIM(k.KUNNR)"}
+    assert apply(s, {"operational_attribute_mapping": [line]}) == []  # a hand edit in the web app can

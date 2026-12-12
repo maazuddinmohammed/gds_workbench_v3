@@ -344,12 +344,15 @@ def _work_out(cur, draft):
             else:
                 checked.append((index, record))
         writes = []
-        for (index, record), (ids, row_id) in zip(checked, _look_up(cur, part, [r for _, r in checked], {k.owner: owner_id})):
+        looked = _look_up(cur, part, [r for _, r in checked], {k.owner: owner_id})
+        above = _locked_above(cur, k, part, looked)
+        for (index, record), (ids, row_id) in zip(checked, looked):
             if ids is None:
                 found.append(change_set_003(part, record, index, k.word))
                 continue
             change, current = _compare(part, record, saved.get(row_id))
-            locked = change_set_005(draft["source"], part, record, saved.get(row_id), change, index)
+            under_locked = part.under is not None and ids[k.parts[part.under].id_column] in above
+            locked = change_set_005(draft["source"], part, record, saved.get(row_id), change, index, under_locked)
             if locked:
                 found.append(locked)
             writes.append((index, record, ids, row_id, change, current))
@@ -389,6 +392,16 @@ def _look_up(cur, part, records, owner):
                       for column, (fields, _) in columns.items())
         found.append((None, None) if unknown else (ids, row_id))
     return found
+
+
+def _locked_above(cur, k, part, looked):
+    """The ids of the locked rows that the part's records sit under (`Part.under`), such as a line's mapping."""
+    if part.under is None:
+        return set()
+    parent = k.parts[part.under]
+    cur.execute(f"SELECT {parent.id_column} AS id FROM {parent.table} WHERE {parent.id_column} = ANY(%s) AND is_locked",
+                ([ids[parent.id_column] for ids, _ in looked if ids is not None],))
+    return {row["id"] for row in cur.fetchall()}
 
 
 def _save_all(cur, part, writes):
@@ -502,10 +515,15 @@ def change_set_003(part, record, index, word="project"):
                    index, part.name)
 
 
-def change_set_005(source, part, record, saved, change, index):
-    """CHANGE-SET-005: a Run, a VS Code push or a file import cannot change a locked row. A hand edit in the web app
-    can."""
-    if source not in LOCK_RESPECTING_SOURCES or saved is None or not saved.get("is_locked") or change == "unchanged":
+def change_set_005(source, part, record, saved, change, index, under_locked=False):
+    """CHANGE-SET-005: a Run, a VS Code push or a file import cannot change a locked row, or change or add a row under
+    one (`under_locked`), such as a line of a locked mapping. A hand edit in the web app can."""
+    if source not in LOCK_RESPECTING_SOURCES or change == "unchanged":
+        return None
+    if under_locked:
+        return Problem("CHANGE-SET-005", f"{_name(part, record)} is under a locked {part.under}. Unlock it by hand in "
+                                         "the web app first, or take this change out.", index, part.name)
+    if saved is None or not saved.get("is_locked"):
         return None
     return Problem("CHANGE-SET-005", f"{_name(part, record)} is locked. Unlock it by hand in the web app first, or "
                                      "take this change out.", index, part.name)

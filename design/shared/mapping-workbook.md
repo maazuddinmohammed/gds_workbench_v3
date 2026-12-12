@@ -46,7 +46,9 @@ flowchart TD
   line. A blank cell empties a field or switches a line off. The other cells are not read. Mappings and lines not on
   the file stay as they are, and an unchanged file makes a draft with no changes.
 - **Locks:** a locked mapping or line cannot change, as on the edit page. The import's draft has its own source,
-  `file_import`, which CHANGE-SET-005 covers with Runs and VS Code pushes.
+  `file_import`, which CHANGE-SET-005 covers with Runs and VS Code pushes. A locked mapping's lines cannot be changed,
+  switched off or added either (Dec 12, Maaz): the line part names its mapping as the row it sits under
+  (`Part.under`).
 - **The check** (approved Dec 11): IMPORT-004 (a mapping sheet has what the import reads), IMPORT-005 (the file is
   named for this project and layer), IMPORT-006 (an import only updates: the sheet's mapping is saved and each
   TargetColumn is an attribute of its entity). The other layer's sheets are refused by IMPORT-006. IMPORT-005 refuses

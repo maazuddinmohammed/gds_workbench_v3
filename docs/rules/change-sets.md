@@ -68,12 +68,12 @@ it. Drafts made before the lock stay, but cannot be applied until the project is
 **Example.** Retail is locked. Ben presses Run and is refused. A draft he made yesterday cannot be applied either.
 
 ### CHANGE-SET-005 · A Run, a VS Code push or a file import cannot change a locked row, or add a row under it
-*Blocks Apply · Approved (wording Nov 21, Maaz: nothing is deleted, so "switch off" replaces "delete"; Nov 28: rows under a locked row too; Dec 11: a file import too)*
+*Blocks Apply · Approved (wording Nov 21, Maaz: nothing is deleted, so "switch off" replaces "delete"; Nov 28: rows under a locked row too; Dec 11: a file import too; Dec 12: a locked mapping's lines)*
 
 **What it means.** Rows such as a scope table, an entity or a mapping can be locked one by one. A draft made by
 a Run, a VS Code push or a file import (such as a mapping workbook) cannot change a locked row, switch it off, or
-add a row under it, such as an attribute under a locked entity. A hand edit in the web app can, which is how a row
-is unlocked.
+add a row under it, such as an attribute under a locked entity. A locked mapping keeps its lines too: none can be
+changed, switched off or added (Dec 12, Maaz). A hand edit in the web app can, which is how a row is unlocked.
 
 **Why.** A person locks a row to keep it exactly as it is, while Runs, pushes and imports keep working on the rest.
 
@@ -82,7 +82,8 @@ or unlock the row by hand first.
 
 **Example.** Entity Customer is locked. A Silver model Run's draft that leaves Customer alone and adds entity
 Order is fine. A VS Code push that renames Customer or switches it off is stopped, and so is one that adds an
-attribute to Customer.
+attribute to Customer. Customer's SAP_ERP mapping is locked: a mapping workbook that changes one of its lines is
+stopped, and one that leaves its lines as they are is fine.
 
 ### CHANGE-SET-007 · A metadata draft applies only on the metadata version it was built on
 *Blocks Apply · Approved*

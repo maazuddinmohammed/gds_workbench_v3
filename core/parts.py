@@ -32,6 +32,7 @@ class Part:
     read: str
     refs: dict = None  # column -> (record fields, SQL expression)
     one_row: bool = False
+    under: str = None  # the part whose locked row locks the rows under it too, as a mapping its lines (CHANGE-SET-005)
 
     @property
     def key_fields(self):  # each once, though several key columns may be worked out from the same fields
@@ -383,6 +384,7 @@ def _model_parts(model):
             f"{m}_attribute_mapping", f"workflow.{m}_attribute_mapping", f"{m}_attribute_mapping_id",
             key={**mapping_key, f"{m}_attribute_id": ((f"{m}_attribute_name",), attribute(m))},
             values=(f"{m}_attribute_mapping_transformation",) + LOCK,
+            under=f"{m}_object_mapping",
             read=f"""SELECT l.{m}_attribute_mapping_id AS id, {ent_names}, sy.system_code, a.{m}_attribute_name,
                             l.{m}_attribute_mapping_transformation, l.is_locked, l.is_active
                        FROM workflow.{m}_attribute_mapping AS l
