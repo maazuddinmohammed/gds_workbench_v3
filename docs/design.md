@@ -752,7 +752,8 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - **Also decided Nov 29 (Maaz):** adding and removing people stays in the separate user load, not in the app; so
   does creating lanes and tenants. Deleting and cleaning up in the catalog and in projects comes with extracts in the
   V2 release, not now; until then rows are switched off. A new project gets no starter Context. v2's Optimize Run is
-  left out of v1. Excel import and export stay parked (apart from the catalog's GDS export and import, decided Dec 1). A driving source is usually one per source system, but more
+  left out of v1. Excel import and export stay parked (apart from the catalog's GDS export and import, decided Dec 1, and the mapping
+  workbook, decided Dec 11). A driving source is usually one per source system, but more
   are allowed (for a union, say), so no rule checks it.
 - **Decided Nov 29 (Maaz), built one by one:** Tenant Access is edited in the app, as the prototype draws it: a
   member's role, MCP access, the catalog lock and the project locks (`MANAGE_TENANT`, no tenant lock, ACCESS-002;
@@ -898,6 +899,19 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - The import takes the Tables and Operational sheets only. Reference stays export only (Dec 1, Maaz): a metadata
   draft keeps each part in its own column, so importing the 12 lists would add 12 columns, and these lists are shared
   by every tenant.
+
+## Mapping workbook (Dec 11, Maaz)
+
+- Each mapping page exports one source system's mappings as an Excel file, one sheet per mapping, in v2's layout, and
+  imports the same file back into a draft. v2 had only the export. The flow and what is decided:
+  `design/shared/mapping-workbook.md`; every field: the Claude doc "Mapping export and import: field by field".
+- The import is a merge on the natural keys that only updates: it never adds a mapping or an attribute. A mapping
+  starts on the page, even empty, and is exported before it is filled in Excel.
+- SourceColumns is left out: the line names its columns by alias, and the code reads only the line. The model's list
+  of attribute sources stays the model's, changed in the model.
+- A locked mapping or line cannot change through an import: its draft has its own source, `file_import`, which
+  CHANGE-SET-005 covers with Runs and VS Code pushes. Rules IMPORT-004 to 006 check the file (approved Dec 11).
+- Built in six steps, one change each (`design/shared/mapping-workbook.md`).
 
 ## The prototype built together becomes the app (Dec 5, Maaz)
 

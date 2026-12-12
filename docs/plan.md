@@ -45,6 +45,9 @@ each system's mapping line, and Pick tables to draw only chosen tables and entit
 Since Dec 11 a project's Settings have a **default environment** (`docs/design.md`, "Default environment"):
 profiling and the plugin's SQL use the tenant's data lake in it unless a Run or query names another; empty means dev.
 
+Since Dec 11 the mapping pages are getting a **mapping workbook** (`design/shared/mapping-workbook.md`): one source
+system's mappings to and from Excel, one sheet per mapping in v2's layout, the import only updating (Next, item 16).
+
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes
@@ -107,6 +110,10 @@ profiling and the plugin's SQL use the tenant's data lake in it unless a Run or 
    (Dec 2, Maaz) the process types `SQL` and `Notebook` are seeded, and every process group runs after a copy group.
 15. A draft opens in a pop-up with Apply, Reject and Show details, instead of moving to the review page (Dec 4, Maaz;
    `docs/design.md`, Web app). Tried locally on Scope, the Overview banner and a GDS import (done).
+16. The mapping workbook on the Silver and Gold mapping pages (Dec 11, Maaz; `design/shared/mapping-workbook.md`), one
+   change at a time: the export in `core/` (`core/mapping_workbook.py`, done), the export on the page, the mapping's
+   page showing the surrogate key's row, the `file_import` draft source with CHANGE-SET-005's wider wording, the
+   import in `core/` (IMPORT-004 to 006, approved Dec 11, and the draft), the import on the page.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

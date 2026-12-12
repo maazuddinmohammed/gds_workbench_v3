@@ -178,7 +178,8 @@ key has a line.
     or both, whatever makes it clear to the person writing the code.
 - **Silver mapping and Gold mapping are stored apart,** with the same two parts.
 - **The mapping document is printed from these rows.**
-- **Excel export and import** for the mapping sheets, built as its own module.
+- **Excel export and import** of the mappings, one workbook per layer and source system, in v2's layout (Dec 11):
+  [mapping-workbook.md](../shared/mapping-workbook.md).
 
 ## Built (Nov 28)
 
@@ -191,5 +192,4 @@ key has a line.
 ## Decided when we build it
 
 - The prompt text.
-- The Excel layout.
 - How the join is written (LEFT JOIN, trim both sides). This is a house standard, kept as Notes.
