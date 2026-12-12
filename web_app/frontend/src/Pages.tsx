@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Ctx } from "./App";
 import { api } from "./api";
 import type { Project, RunSummary } from "./api";
-import { fullOf, PATH, stateOf, workflowsOf } from "./Frame";
+import { fullOf, PATH, ROWS, stateOf, workflowsOf } from "./Frame";
 import type { StepState } from "./Frame";
 import { RunDetail } from "./RunPanel";
 import { Icon } from "./icons";
@@ -13,7 +13,8 @@ import type { Col, Sheet } from "./List";
 import { Banners, num, useDrafts, when, whyNoChange } from "./ui";
 
 // The project's Overview, as the prototype's: its schemas, status and version, then each step on the path with how much
-// it covers, how its newest Run ended, and Review draft when that Run's draft waits.
+// it covers, how its newest Run ended (with no Run, Completed once it has rows), and Review draft when that Run's draft
+// waits.
 const STATE_TAG: Record<StepState, [string, string]> = {
   complete: ["ok", "Completed"], waiting: ["draft", "Draft waiting"], running: ["run", "Running"], failed: ["bad", "Failed"], stopped: ["bad", "Stopped"], none: ["off", "Not run"],
 };
@@ -37,9 +38,9 @@ export function OverviewPage({ ctx }: { ctx: Ctx }) {
       [`step/${l}-code`]: pl(n[`${m}_code`], "SQL file"), [`step/${l}-validation`]: pl(n[`${m}_validation_check`], "check"),
     });
   const rows: Step[] = PATH.flatMap((ph) => ph.steps).map((key) => {
-    if (key === "scope" || key === "context") return { key, step: fullOf(key), cov: cov[key], tag: n[key === "scope" ? "project_input_scope" : "context_record"] ? ["ok", "Ready"] : ["off", "Not started"] };
+    if (key === "scope" || key === "context") return { key, step: fullOf(key), cov: cov[key], tag: n[ROWS[key]] ? ["ok", "Ready"] : ["off", "Not started"] };
     const run = ctx.runs.find((r) => workflowsOf(key).includes(r.project_workflow));
-    return { key, step: fullOf(key), cov: cov[key], tag: STATE_TAG[stateOf(run)], run };
+    return { key, step: fullOf(key), cov: cov[key], tag: STATE_TAG[stateOf(run, n[ROWS[key]])], run };
   });
   const cols: Col<Step>[] = [
     { key: "step", label: "Step" }, { key: "cov", label: "Coverage" },

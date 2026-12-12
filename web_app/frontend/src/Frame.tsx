@@ -1,8 +1,8 @@
 // The frame of every page inside a tenant, as the prototype draws it (Dec 5, Maaz: the prototype becomes the app): the
 // sidebar on the frame (the tenant's pages and projects, or inside a project its path of steps, each with a dot for how
-// its newest Run ended), and on the panel the path bar (where you are, the tenant lock, a Run going). The sidebar can be
-// dragged wider or narrower and folds to icons; the theme switch sits at its foot. Also the tenant lock with its
-// actions (Home shows it) and the start page, where you choose a tenant.
+// its newest Run ended, or with no Run whether it has saved rows), and on the panel the path bar (where you are, the
+// tenant lock, a Run going). The sidebar can be dragged wider or narrower and folds to icons; the theme switch sits at
+// its foot. Also the tenant lock with its actions (Home shows it) and the start page, where you choose a tenant.
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,7 +19,8 @@ const ROLE_NAME: Record<Role, string> = { viewer: "Viewer", developer: "Develope
 const roleName = (user: User, tenant: Tenant) => (user.is_super_admin ? "Super Admin" : ROLE_NAME[tenant.role]);
 const initials = (name: string) => name.split(" ").map((w) => w[0]).filter((c) => /[A-Za-z]/.test(c)).slice(0, 2).join("");
 
-// A step's state, from its newest Run.
+// A step's state, from its newest Run. A step with no Run (Scope, Context, or work pushed from VS Code) is complete once
+// it has rows.
 export type StepState = "complete" | "waiting" | "running" | "failed" | "stopped" | "none";
 export const STATE_WORD: Record<StepState, string> = {
   complete: "Completed", waiting: "Draft waiting", running: "Running", failed: "Failed", stopped: "Stopped", none: "Not run",
@@ -27,8 +28,8 @@ export const STATE_WORD: Record<StepState, string> = {
 
 export const workflowsOf = (key: string) => (STEPS[key.replace("step/", "")]?.actions ?? []).map((a) => a.workflow);
 
-export function stateOf(run: RunSummary | undefined): StepState {
-  if (!run) return "none";
+export function stateOf(run: RunSummary | undefined, rows = 0): StepState {
+  if (!run) return rows ? "complete" : "none";
   if (run.run_status === "running") return "running";
   if (run.project_change_set_status === "draft") return "waiting";
   return run.run_status === "completed" ? "complete" : run.run_status;
@@ -41,9 +42,18 @@ export const PATH = [
   { key: "silver", name: "Silver", steps: ["model", "mapping", "code", "validation"].map((k) => `step/op-${k}`) },
   { key: "gold", name: "Gold", steps: ["model", "mapping", "code", "validation"].map((k) => `step/dim-${k}`) },
 ];
+// The rows that show a step has saved work: the project's row count each step's state reads when it has no Run.
+export const ROWS: Record<string, string> = {
+  scope: "project_input_scope", context: "context_record", "step/profiling": "attribute_profile",
+  "step/enrichment": "object_enrichment", "step/relationships": "analysis_result", "step/subject-areas": "subject_area",
+  "step/op-model": "operational_entity", "step/op-mapping": "operational_object_mapping",
+  "step/op-code": "operational_code", "step/op-validation": "operational_validation_check",
+  "step/dim-model": "dimensional_entity", "step/dim-mapping": "dimensional_object_mapping",
+  "step/dim-code": "dimensional_code", "step/dim-validation": "dimensional_validation_check",
+};
 const titleOf = (key: string) => STEPS[key.replace("step/", "")]?.title ?? key[0].toUpperCase() + key.slice(1);
 export const fullOf = (key: string) => STEPS[key.replace("step/", "")]?.full ?? titleOf(key);
-// Each dot: green done, amber a draft waiting, red failed, violet running, a grey ring not run yet.
+// Each dot: green done, amber a draft waiting, red failed, violet running, a grey ring not run yet and no rows.
 type Dot = "done" | "waiting" | "failed" | "run" | "todo" | "part";
 const DOT: Record<StepState, Dot> = { complete: "done", waiting: "waiting", failed: "failed", stopped: "failed", running: "run", none: "todo" };
 const SAYS: Record<Dot, string> = { done: "done", failed: "failed", waiting: "draft waiting", run: "running", todo: "not run yet", part: "partly done" };
@@ -215,9 +225,8 @@ function TenantNav({ ctx, page, projects }: { ctx: Ctx; page: string; projects: 
 function ProjectNav({ ctx, current, runs }: { ctx: Ctx; current: string; runs: RunSummary[] }) {
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const p = ctx.project;
-  const dotOf = (key: string): Dot => (key === "scope" || key === "context")
-    ? (p?.row_counts[key === "scope" ? "project_input_scope" : "context_record"] ? "done" : "todo")
-    : DOT[stateOf(runs.find((r) => workflowsOf(key).includes(r.project_workflow)))];
+  const dotOf = (key: string): Dot =>
+    DOT[stateOf(runs.find((r) => workflowsOf(key).includes(r.project_workflow)), p?.row_counts[ROWS[key]])];
   const phases = PATH.map((ph) => ({ ...ph, dots: ph.steps.map(dotOf) })).map((ph) => ({ ...ph, dot: phaseDot(ph.dots) }));
   const here = phases.find((ph) => ph.steps.includes(current));
   const focus = here ?? phases.find((ph) => ph.dot !== "done");

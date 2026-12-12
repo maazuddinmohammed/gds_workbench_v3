@@ -53,6 +53,9 @@ a draft that only updates saved mappings, checked by IMPORT-004 to 006. A locked
 Since Dec 12 Scope's **Add tables** pop-up has a working Tenant filter (the project's tenant or one global tenant), and
 its System list is the systems those tables come from, global tenants' included. Tried locally on both zones.
 
+Since Dec 12 a step with no Run, such as work pushed from VS Code, shows a green dot and Completed on the Overview once
+it has rows, as Scope and Context did (`docs/design.md`, "The frame").
+
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes

@@ -937,10 +937,11 @@ The AI steps, from enrichment to validation, were designed together. The flows a
   the sidebar has Home, Review (the change sets, with the drafts waiting), Catalog (the Metadata page), the projects
   with New project, and Settings (Prompts; Access for a Tenant Admin). A data store has Home, Catalog and Access. In a
   project it shows the path in four phases, Prepare, Understand, Silver and Gold, a dot per step from its newest Run
-  (green done, amber a draft waiting, red failed or stopped, violet running, a grey ring not run yet; Scope and
-  Context are green once they have rows). The phase you are in, or else the first with work left, starts open. The
-  path bar on the panel says where you are, the tenant lock (its actions stay on Home) and a Run going. The top bar,
-  the project header and the ribbon of steps are gone.
+  (green done, amber a draft waiting, red failed or stopped, violet running, a grey ring not run yet). A step with no
+  Run, such as Scope, Context or work pushed from VS Code, is green once it has rows (Dec 12, Maaz: for VS Code, green
+  when complete is enough), and the Overview says Completed for it (Ready for Scope and Context). The phase you are
+  in, or else the first with work left, starts open. The path bar on the panel says where you are, the tenant lock
+  (its actions stay on Home) and a Run going. The top bar, the project header and the ribbon of steps are gone.
 - **Silver and Gold have their own steps** (`#/step/op-mapping`, `#/step/dim-mapping`, ...), so Mapping, Code and
   Validation lost their Silver and Gold switch. `#/project/{id}` opens a project, so a project in the sidebar is a link.
 - **The sidebar's width**: drag its edge between 200 and 360px; below 140px it folds to icons, each with its name as
