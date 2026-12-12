@@ -67,6 +67,7 @@ If a new term comes up, add it here.
 | Catalog | All registered metadata: systems, connections, tables, columns, lineage, pipelines. |
 | System | Where data comes from, for example SAP or Workday. |
 | Connection | How to reach one Databricks workspace and catalog. Stores the secret's name, never the secret. |
+| Foreign catalog | A Databricks catalog that shows another system's tables (Lakehouse Federation), named on that system's connection (`has_foreign_catalog`, `foreign_catalog`). A table and its columns may have other names there (`fc_object_schema`, `fc_object_name`, `fc_attribute_name`). Profiling reads a table through it. |
 | Zone | **Source** (original system), **Bronze** (ingested), **Silver** (modeled), **Gold** (dimensional). |
 | Table / Column | A registered physical table and its columns (tables `core.object` / `core.attribute`, as in v2). |
 | Source tenant | The tenant a table belongs to: whose data it is (`core.object.source_tenant_id`). Decides who sees it, scope and locks. A Bronze copy of ERP's table is ERP's even though it sits in the lake. |

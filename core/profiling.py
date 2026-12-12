@@ -4,8 +4,10 @@ as in v2.
 A profiling Run measures each picked table (every active scope table if none is picked): one aggregate query per 50
 columns (row count, non-null, distinct, blank, lengths), and when the project may store samples, one query for the
 most common values of every column. A table with a batch column is measured only on the Run's batch IDs, and the Run
-is refused when such a table is picked without them. The profiles go into a draft that the Run applies itself:
-they are measurements, not proposals. If that Apply is refused, the Run fails with the reason and keeps the draft.
+is refused when such a table is picked without them. A table whose connection has a foreign catalog, usually a Source
+table, is read through it on the same Databricks connection, by its names there (its own where one is blank). The
+profiles go into a draft that the Run applies itself: they are measurements, not proposals. If that Apply is refused,
+the Run fails with the reason and keeps the draft.
 """
 
 from psycopg.rows import dict_row
@@ -27,24 +29,38 @@ def quote(name):
 
 
 def relation(catalog, table):
-    return ".".join(quote(p) for p in (catalog, table["object_schema"], table["object_name"]))
+    """Where a query reads a table: through its connection's foreign catalog, by its names there, when it has one;
+    otherwise in the tenant's catalog."""
+    if table["has_foreign_catalog"]:
+        parts = (table["foreign_catalog"], table["fc_object_schema"] or table["object_schema"],
+                 table["fc_object_name"] or table["object_name"])
+    else:
+        parts = (catalog, table["object_schema"], table["object_name"])
+    return ".".join(quote(p) for p in parts)
 
 
-def batch_filter(table, batch_ids):
+def column(table, c):
+    """A column as a query names it: by its name in the foreign catalog when the table is read through one."""
+    return quote((c["fc_attribute_name"] if table["has_foreign_catalog"] else None) or c["attribute_name"])
+
+
+def batch_filter(table, columns, batch_ids):
     """The WHERE of a batched table, with named parameters :b0, :b1, ..., or "" for a table measured whole."""
     if not table["batch_attribute_name"]:
         return "", {}
+    names = {c["attribute_name"].lower(): column(table, c) for c in columns}
+    batch = names.get(table["batch_attribute_name"].lower(), quote(table["batch_attribute_name"]))
     params = {f"b{i}": b for i, b in enumerate(batch_ids)}
-    return f" WHERE {quote(table['batch_attribute_name'])} IN ({', '.join(':' + k for k in params)})", params
+    return f" WHERE {batch} IN ({', '.join(':' + k for k in params)})", params
 
 
 def aggregate_queries(catalog, table, columns, batch_ids):
     """One query per 50 columns, each giving one row: the row count and every column's counts and lengths."""
-    where, params = batch_filter(table, batch_ids)
+    where, params = batch_filter(table, columns, batch_ids)
     for start in range(0, len(columns), COLUMNS_PER_QUERY):
         parts, chunk = ["COUNT(*) AS row_count"], columns[start:start + COLUMNS_PER_QUERY]
         for i, c in enumerate(chunk):
-            q, kind = quote(c["attribute_name"]), c["attribute_data_type"].lower()
+            q, kind = column(table, c), c["attribute_data_type"].lower()
             parts.append(f"COUNT({q}) AS c{i}_non_null")
             if not kind.startswith(NO_DISTINCT):
                 parts.append(f"COUNT(DISTINCT {q}) AS c{i}_distinct")
@@ -61,8 +77,8 @@ def sample_query(catalog, table, columns, batch_ids, size):
     One scan of the table: stack() turns each row into one (column number, value) row per column. The values are
     counted first and ranked after, because Databricks refuses a count inside the ranking (MISSING_GROUP_BY, on the
     first deployment, Nov 30)."""
-    where, params = batch_filter(table, batch_ids)
-    pairs = ", ".join(f"{i}, CAST({quote(c['attribute_name'])} AS STRING)" for i, c in enumerate(columns))
+    where, params = batch_filter(table, columns, batch_ids)
+    pairs = ", ".join(f"{i}, CAST({column(table, c)} AS STRING)" for i, c in enumerate(columns))
     sql = (f"SELECT c, v, n FROM (SELECT c, v, n, ROW_NUMBER() OVER (PARTITION BY c ORDER BY n DESC, v) AS r "
            f"FROM (SELECT c, v, count(*) AS n FROM (SELECT stack({len(columns)}, {pairs}) AS (c, v) "
            f"FROM {relation(catalog, table)}{where}) AS pairs WHERE v IS NOT NULL AND TRIM(v) <> '' GROUP BY c, v) "
@@ -95,6 +111,18 @@ def profile_records(table, columns, rows_by_chunk, samples):
                 record["sample_values"] = samples.get(c["attribute_name"], [])
             records.append(record)
     return records
+
+
+def foreign_names(cur, table, columns):
+    """The table and its columns with what reading them through a foreign catalog takes: whether their connection has
+    one, its name, and the table's and each column's names there."""
+    cur.execute("""SELECT c.has_foreign_catalog, c.foreign_catalog, o.fc_object_schema, o.fc_object_name
+                     FROM core.object AS o JOIN core.connection AS c USING (connection_id) WHERE o.object_id = %s""",
+                (table["object_id"],))
+    table = table | cur.fetchone()
+    cur.execute("SELECT attribute_id, fc_attribute_name FROM core.attribute WHERE object_id = %s", (table["object_id"],))
+    names = {r["attribute_id"]: r["fc_attribute_name"] for r in cur.fetchall()}
+    return table, [c | {"fc_attribute_name": names[c["attribute_id"]]} for c in columns]
 
 
 def start_run(conn, principal_id, project_id, request, via_mcp=False):
@@ -150,7 +178,7 @@ def execute(conn, run_id, secret):
             tables = picked_tables(cur, run["project_id"], request)
             records = []
             for done, table in enumerate(tables, 1):
-                columns = blocks.columns(cur, run["project_id"], table["object_id"])
+                table, columns = foreign_names(cur, table, blocks.columns(cur, run["project_id"], table["object_id"]))
                 rows = [(chunk, databricks.run(values, secret, sql, params)[0])
                         for chunk, sql, params in aggregate_queries(run["tenant_catalog"], table, columns, request["batch_ids"])]
                 samples = None

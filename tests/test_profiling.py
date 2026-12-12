@@ -10,7 +10,7 @@ from core import blocks, profiling
 from core.problems import Refused
 from core.tenant_lock import take_lock
 
-TABLE = {"object_schema": "sales", "object_name": "orders", "batch_attribute_name": "batch_id"}
+TABLE = {"object_schema": "sales", "object_name": "orders", "batch_attribute_name": "batch_id", "has_foreign_catalog": False}
 COLUMNS = [{"attribute_name": "order_id", "attribute_data_type": "STRING"},
            {"attribute_name": "amount", "attribute_data_type": "DECIMAL(16,2)"},
            {"attribute_name": "tags", "attribute_data_type": "ARRAY<STRING>"}]
@@ -47,6 +47,40 @@ def test_a_result_row_becomes_counts_and_percentages():
     assert (order["null_count"], order["percent_distinct"], order["sample_values"]) == (0, 100.0, ["A-1", "A-2"])
     assert (amount["null_count"], amount["percent_null"], amount["percent_duplicates"]) == (50, 25.0, 80.0)
     assert (tags["distinct_count"], tags["percent_distinct"], tags["sample_values"]) == (None, None, [])
+
+
+def kna1_with_names_in_a_foreign_catalog(d, has_foreign_catalog):
+    """KNA1 (zone Source) in scope, its connection naming the foreign catalog sap_fc, where KNA1 is kna1 and its
+    columns KUNNR and ERDAT (the batch column) are kunnr and erdat; its schema and other columns have no name there.
+    Returns the table and its columns as profiling reads them."""
+    d.conn.execute("""INSERT INTO project.project_input_scope (project_id, object_id)
+                      SELECT %s, object_id FROM core.object WHERE object_name = 'KNA1'""", (d.sales,))
+    d.conn.execute("UPDATE core.connection SET has_foreign_catalog = %s, foreign_catalog = 'sap_fc' "
+                   "WHERE connection_code = 'sap_erp'", (has_foreign_catalog,))
+    d.conn.execute("UPDATE core.object SET fc_object_name = 'kna1', batch_attribute_name = 'ERDAT' WHERE object_name = 'KNA1'")
+    d.conn.execute("""UPDATE core.attribute SET fc_attribute_name = lower(attribute_name) WHERE attribute_name IN ('KUNNR', 'ERDAT')
+                        AND object_id = (SELECT object_id FROM core.object WHERE object_name = 'KNA1')""")
+    cur = d.conn.cursor(row_factory=dict_row)
+    table = next(t for t in blocks.scope_tables(cur, d.sales) if t["object_name"] == "KNA1")
+    return profiling.foreign_names(cur, table, blocks.columns(cur, d.sales, table["object_id"]))
+
+
+def test_a_table_whose_connection_has_a_foreign_catalog_is_read_there_by_its_names_there(demo_data):
+    table, columns = kna1_with_names_in_a_foreign_catalog(demo_data, True)
+    [(chunk, sql, params)] = profiling.aggregate_queries("acme", table, columns, ["7"])
+    assert sql.endswith("FROM `sap_fc`.`sap`.`kna1` WHERE `erdat` IN (:b0)")  # no schema name there: its own
+    assert "COUNT(`kunnr`) AS c0_non_null" in sql and "COUNT(`NAME1`) AS c1_non_null" in sql
+    sql, params = profiling.sample_query("acme", table, columns, ["7"], 5)
+    assert "CAST(`kunnr` AS STRING)" in sql and "FROM `sap_fc`.`sap`.`kna1` WHERE `erdat` IN (:b0)" in sql
+    row = {"row_count": 10} | {f"c{i}_non_null": 10 for i in range(len(chunk))}
+    records = profiling.profile_records(table, columns, [(chunk, row)], None)
+    assert [(r["object_name"], r["attribute_name"]) for r in records[:2]] == [("KNA1", "KUNNR"), ("KNA1", "NAME1")]
+
+
+def test_without_a_foreign_catalog_a_table_is_read_in_the_tenant_s_catalog_by_its_own_names(demo_data):
+    table, columns = kna1_with_names_in_a_foreign_catalog(demo_data, False)
+    [(chunk, sql, params)] = profiling.aggregate_queries("acme", table, columns, ["7"])
+    assert sql.endswith("FROM `acme`.`sap`.`KNA1` WHERE `ERDAT` IN (:b0)") and "COUNT(`KUNNR`) AS c0_non_null" in sql
 
 
 def test_a_batched_table_needs_batch_ids(demo_data):

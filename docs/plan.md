@@ -56,6 +56,9 @@ its System list is the systems those tables come from, global tenants' included.
 Since Dec 12 a step with no Run, such as work pushed from VS Code, shows a green dot and Completed on the Overview once
 it has rows, as Scope and Context did (`docs/design.md`, "The frame").
 
+Since Dec 12 profiling reads a table whose connection has a **foreign catalog** through it, by its names there, on the
+same data lake connection (`design/workflows/analysis.md`), so Source tables in scope can be profiled.
+
 ## Next
 
 0. Move the web app to the prototype built with Maaz (Dec 5, `docs/design.md` "The prototype built together becomes
@@ -123,6 +126,10 @@ it has rows, as Scope and Context did (`docs/design.md`, "The frame").
    page showing the surrogate key's row (done), the `file_import` draft source with CHANGE-SET-005's wider wording (done), the
    import in `core/` (IMPORT-004 to 006, approved Dec 11, and the draft, done), a locked mapping's lines blocked by
    CHANGE-SET-005 (Dec 12, Maaz, done), the import on the page (done).
+17. Foreign catalogs (Dec 12, Maaz): profiling reads a table through its connection's foreign catalog (done). Left for
+   later (Maaz: profiling only): the plugin's project files naming each table as Databricks reads it, for
+   `execute_databricks_sql`, and a global tenant's Bronze tables profiled in their own tenant's catalog, not the
+   project tenant's.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
 

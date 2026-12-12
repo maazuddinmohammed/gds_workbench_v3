@@ -128,6 +128,11 @@ tool's own description say the same. What was decided:
   It sits on the project, not the tenant, because a project already has a settings page and a save path. GDS export
   keeps its own pick. The column is in the `CREATE TABLE`, not an `ALTER`, because the next deployment is a fresh
   install.
+- **Foreign catalogs** (Dec 12, Maaz): profiling reads a table whose connection has a foreign catalog through it, by
+  its names there, on the tenant's data lake connection as before (`design/workflows/analysis.md`). A blank name
+  there is the table's or column's own: a GDS import leaves them blank, and federated catalogs usually keep the
+  source's names. No new rule: a person puts a Source table in scope because it has a foreign catalog. Only
+  profiling for now (Maaz); the plugin's SQL and a global tenant's catalog stay as they are (`docs/plan.md`, Next).
 - **No hidden checks from v2.** When v2 is read for how something worked, its ideas are taken, not its unasked guards.
 - **New columns, each added with the step that uses it**: `upload_number` on both change set tables (step 4c) and
   `security.tenant_principal_access.sql_access_enabled` (with the SQL tool).

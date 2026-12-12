@@ -181,6 +181,12 @@ link. They help a person review it, and later Runs read them.
 
 - **Scope** is the same as v2: a list of tables per project.
 - **Profiling** works the same as v2, for the plugin and for the workflows. It has no AI.
+- **Profiling reads a table through its connection's foreign catalog** (Dec 12, Maaz). A person puts a Source table
+  in scope because the lake can read it through a foreign catalog (Lakehouse Federation). When the table's connection
+  has one (`has_foreign_catalog`), profiling runs the same queries on the same data lake connection, but names the
+  table `foreign_catalog.fc_object_schema.fc_object_name` and each column, the batch column too, by its
+  `fc_attribute_name`. A blank name there is the table's or column's own. The profiles are saved under the Atlas
+  names. No rule refuses a Source table without one: Databricks' own error fails the Run.
 - **Enrichment** works as v2: tables first, then columns, with selection and locks, saved per project.
 - **Definition and Grain are two separate fields.** The definition is a normal data dictionary definition.
   Grain says what one row means.
