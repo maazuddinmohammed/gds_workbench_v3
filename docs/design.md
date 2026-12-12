@@ -910,7 +910,12 @@ The AI steps, from enrichment to validation, were designed together. The flows a
 - SourceColumns is left out: the line names its columns by alias, and the code reads only the line. The model's list
   of attribute sources stays the model's, changed in the model.
 - A locked mapping or line cannot change through an import: its draft has its own source, `file_import`, which
-  CHANGE-SET-005 covers with Runs and VS Code pushes. Rules IMPORT-004 to 006 check the file (approved Dec 11).
+  CHANGE-SET-005 covers with Runs and VS Code pushes. Rules IMPORT-004 to 006 check the file (approved Dec 11,
+  `docs/rules/mapping-import.md`).
+- The import's draft holds a record for every sheet and row, so an unchanged file gives only unchanged records. A
+  blank line is a record that switches the line off, which leaves an attribute with no line as it is. IMPORT-005
+  matches the name exactly against the export's name for each system mapped here, so a browser's " (1)" is refused.
+  The check screen's problem shape and its count words are shared with the GDS import (`core/workbook.py`).
 - Built in six steps, one change each (`design/shared/mapping-workbook.md`).
 
 ## The prototype built together becomes the app (Dec 5, Maaz)

@@ -86,6 +86,30 @@ def read(data):
     return sheets
 
 
+def read_documents(data):
+    """Each sheet of a workbook of documents (`write_documents`), from its bytes: sheet name -> (fields, headings,
+    rows). The fields are label -> value, from columns A and B down to the first blank row; below it, the table is
+    read as `read` reads a sheet. Every cell is read as text (`text`); labels and headings are trimmed."""
+    sheets = {}
+    for sheet in load_workbook(BytesIO(data), data_only=True).worksheets:
+        rows = [[text(value) for value in row] for row in sheet.iter_rows(values_only=True)]
+        blank = next((r for r, row in enumerate(rows) if not any(row)), len(rows))
+        fields = {row[0].strip(): row[1] if len(row) > 1 else None for row in rows[:blank] if row[0]}
+        headings = [heading and heading.strip() for heading in rows[blank + 1]] if len(rows) > blank + 1 else []
+        sheets[sheet.title] = (fields, headings, [dict(zip(headings, row)) for row in rows[blank + 2:] if any(row)])
+    return sheets
+
+
+def problem(rule_id, message, head, items, count=None):
+    """A problem of a sheet as an import's check screen shows it: one rule, what it found, how many (`items` unless
+    said), and a short table of where."""
+    return {"rule_id": rule_id, "message": message, "count": count or len(items), "head": head, "items": items}
+
+
+def count(number, noun):
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
 def text(value):
     """A cell as text, or None when it is blank. A whole number reads without Excel's .0, and a date without its
     midnight time."""

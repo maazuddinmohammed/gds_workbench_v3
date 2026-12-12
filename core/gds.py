@@ -273,8 +273,8 @@ def import_001(headings, needed):
     """IMPORT-001: a sheet has every column the GDS loader reads, the columns a GDS export writes."""
     missing = [heading for heading in needed if heading not in headings]
     if missing:
-        return _problem("IMPORT-001", f"{_count(len(missing), 'column')} missing. A sheet needs every column the GDS "
-                                      "loader reads.", ["Missing column"], [[m] for m in missing])
+        return workbook.problem("IMPORT-001", f"{workbook.count(len(missing), 'column')} missing. A sheet needs every "
+                                "column the GDS loader reads.", ["Missing column"], [[m] for m in missing])
     return None
 
 
@@ -292,9 +292,9 @@ def import_002(rows):
             found.append([f"{first['ObjectSchema']}.{first['ObjectName']}", ", ".join(differ),
                           _rows([number for number, _ in table_rows])])
     if found:
-        return _problem("IMPORT-002", f"{_count(len(found), 'table')} with rows that give different table cells. Every "
-                                      "row of a table must give the same table cells.",
-                        ["Table", "Cells that differ", "Rows"], found)
+        return workbook.problem("IMPORT-002", f"{workbook.count(len(found), 'table')} with rows that give different "
+                                "table cells. Every row of a table must give the same table cells.",
+                                ["Table", "Cells that differ", "Rows"], found)
     return None
 
 
@@ -308,20 +308,10 @@ def import_003(rows, cells, own, lakes):
                 named.setdefault(name, set()).add(number)
     if named:
         count = len(set().union(*named.values()))
-        return _problem("IMPORT-003", f"{_count(count, 'row')} naming another tenant. A row names {own}; a table's "
-                                      "connection may also be a data lake tenant's.",
-                        ["Tenant named", "Rows"], [[name or "(blank)", _rows(sorted(n))] for name, n in named.items()], count)
+        return workbook.problem("IMPORT-003", f"{workbook.count(count, 'row')} naming another tenant. A row names "
+                                f"{own}; a table's connection may also be a data lake tenant's.", ["Tenant named", "Rows"],
+                                [[name or "(blank)", _rows(sorted(n))] for name, n in named.items()], count)
     return None
-
-
-def _problem(rule_id, message, head, items, count=None):
-    """A problem of a sheet as the check screen shows it: one rule, what it found, how many (`items` unless said),
-    and a short table of where."""
-    return {"rule_id": rule_id, "message": message, "count": count or len(items), "head": head, "items": items}
-
-
-def _count(number, noun):
-    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 def _rows(numbers):

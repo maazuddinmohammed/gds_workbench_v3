@@ -49,12 +49,16 @@ flowchart TD
   `file_import`, which CHANGE-SET-005 covers with Runs and VS Code pushes.
 - **The check** (approved Dec 11): IMPORT-004 (a mapping sheet has what the import reads), IMPORT-005 (the file is
   named for this project and layer), IMPORT-006 (an import only updates: the sheet's mapping is saved and each
-  TargetColumn is an attribute of its entity). The other layer's sheets are refused by IMPORT-006.
+  TargetColumn is an attribute of its entity). The other layer's sheets are refused by IMPORT-006. IMPORT-005 refuses
+  the whole file before its sheets are checked; the name must be the export's, for a system mapped here. Each
+  problem lists the cells and why ([mapping-import.md](../../docs/rules/mapping-import.md)).
 - **Built in six steps,** one change each: the export in `core/` (done), the export on the page (done), the mapping's page
-  showing the surrogate key's row (done), the `file_import` source (done), the import in `core/`, the import on the page.
+  showing the surrogate key's row (done), the `file_import` source (done), the import in `core/` (done), the import on the page.
 
 ## Code
 
-- `core/mapping_workbook.py` writes the workbook; `core/workbook.py` writes its sheets (`write_documents`).
+- `core/mapping_workbook.py` writes the workbook (`export`) and reads it back (`check`, then `draft`, which makes the
+  `file_import` draft); `core/workbook.py` writes and reads its sheets (`write_documents`, `read_documents`). A blank
+  SourceTables gives an empty table list, as the edit page saves one.
 - `POST /api/projects/{id}/mapping-workbook/export` sends the file, for the layer and system in the body. The page's
   part is `web_app/frontend/src/MappingWorkbook.tsx`: the Export button and its pop-up.
