@@ -118,7 +118,9 @@ tool's own description say the same. What was decided:
   its value, which may be the secret itself.
 - **`execute_databricks_sql`**: one statement that reads (Nov 29, Maaz; v2 took 25, see `databricks.md`), checked
   with `sqlglot` (package approved), named by `tenant_code` and `environment_code` only, at most 50 rows, values
-  returned as they are, and its own per-person switch (ACCESS-010, Approved).
+  returned as they are, and its own per-person switch (ACCESS-010, Approved). Its answer is one line of compact JSON,
+  the column names once and each row a list (Dec 11, Maaz): the MCP library pretty-printed a dict with one value per
+  line, about 60% bigger, and a text table would blur null and empty text.
 - **No hidden checks from v2.** When v2 is read for how something worked, its ideas are taken, not its unasked guards.
 - **New columns, each added with the step that uses it**: `upload_number` on both change set tables (step 4c) and
   `security.tenant_principal_access.sql_access_enabled` (with the SQL tool).
