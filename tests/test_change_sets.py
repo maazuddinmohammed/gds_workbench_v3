@@ -229,8 +229,8 @@ def locked_bronze(p):
     )
 
 
-@pytest.mark.parametrize("source", ["vscode_push", "ai_run"])
-def test_change_set_005_push_or_run_cannot_change_a_locked_row(p, locked_bronze, source):
+@pytest.mark.parametrize("source", ["vscode_push", "ai_run", "file_import"])
+def test_change_set_005_push_run_or_file_import_cannot_change_a_locked_row(p, locked_bronze, source):
     change_set_id = draft(p, BRONZE | {"is_active": False, "is_locked": True})
     p.conn.execute(
         "UPDATE application.project_change_set SET project_change_set_source = %s WHERE project_change_set_id = %s",

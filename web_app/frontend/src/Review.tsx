@@ -14,7 +14,7 @@ import type { Col, Sheet } from "./List";
 import { num, partName, when, whyNoChange } from "./ui";
 
 const STATUS: Record<string, [string, string]> = { receiving: ["off", "Receiving"], draft: ["draft", "Draft"], applied: ["applied", "Applied"], rejected: ["rejected", "Rejected"] };
-const SOURCE: Record<string, [string, string]> = { ai_run: ["vio", "Run"], vscode_push: ["cyan", "VS Code push"], web_app_edit: ["teal", "Web app edit"] }; // violet: made by an AI Run
+const SOURCE: Record<string, [string, string]> = { ai_run: ["vio", "Run"], vscode_push: ["cyan", "VS Code push"], file_import: ["pink", "File import"], web_app_edit: ["teal", "Web app edit"] }; // violet: made by an AI Run
 const StatusTag = ({ status }: { status: string }) => <Tag cls={STATUS[status][0]}>{STATUS[status][1]}</Tag>;
 const SourceTag = ({ source }: { source: string }) => <span className={`tag ${SOURCE[source]?.[0] ?? ""}`}>{SOURCE[source]?.[1] ?? source}</span>;
 const keyOf = (c: ChangeSet) => `${c.kind}-${c.id}`;

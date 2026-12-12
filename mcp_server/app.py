@@ -382,9 +382,9 @@ def validate_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
 
 @server.tool()
 def get_change_set(kind: str, change_set_id: int, ctx: Context) -> dict:
-    """Used for: seeing where a change set stands: status, who made it and how (vscode_push, ai_run or web_app_edit),
-    the version it was built on next to the project's version now, and for each part how many records add, change,
-    switch off or leave a row unchanged. It does not return problems: that is validate_change_set."""
+    """Used for: seeing where a change set stands: status, who made it and how (vscode_push, ai_run, file_import or
+    web_app_edit), the version it was built on next to the project's version now, and for each part how many records
+    add, change, switch off or leave a row unchanged. It does not return problems: that is validate_change_set."""
     known_kind(kind)
     return call_core(ctx, lambda conn, user: change_set_summary(
         kind, change_sets.get_change_set(conn, user.principal_id, change_set_id, via_mcp=True, kind=kind)))

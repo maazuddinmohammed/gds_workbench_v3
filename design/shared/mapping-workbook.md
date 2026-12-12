@@ -51,7 +51,7 @@ flowchart TD
   named for this project and layer), IMPORT-006 (an import only updates: the sheet's mapping is saved and each
   TargetColumn is an attribute of its entity). The other layer's sheets are refused by IMPORT-006.
 - **Built in six steps,** one change each: the export in `core/` (done), the export on the page (done), the mapping's page
-  showing the surrogate key's row (done), the `file_import` source, the import in `core/`, the import on the page.
+  showing the surrogate key's row (done), the `file_import` source (done), the import in `core/`, the import on the page.
 
 ## Code
 

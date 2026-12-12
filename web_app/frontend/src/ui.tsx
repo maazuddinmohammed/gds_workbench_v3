@@ -45,7 +45,7 @@ export function useDrafts(ctx: Ctx) {
   return drafts;
 }
 
-const MADE_BY: Record<string, string> = { ai_run: "a Run", vscode_push: "VS Code push", web_app_edit: "Web app edit" };
+const MADE_BY: Record<string, string> = { ai_run: "a Run", vscode_push: "VS Code push", file_import: "File import", web_app_edit: "Web app edit" };
 
 /** A banner for each draft waiting for review: what made it, and Review draft, which opens the draft pop-up. */
 export const Banners = ({ ctx, drafts }: { ctx: Ctx; drafts: ChangeSetRow[] }) => drafts.map((d) => {

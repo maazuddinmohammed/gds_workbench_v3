@@ -31,7 +31,7 @@ from core.access import CHANGE, READ, require
 from core.parts import METADATA_PARTS, PARTS
 from core.problems import NotFound, Problem
 
-LOCK_RESPECTING_SOURCES = ("ai_run", "vscode_push")  # CHANGE-SET-005: these may not change a locked row
+LOCK_RESPECTING_SOURCES = ("ai_run", "vscode_push", "file_import")  # CHANGE-SET-005: these may not change a locked row
 PAGE_SIZE = 50
 JSON_VALUES = {"validation_comparison_value"}  # a JSONB column that may hold a plain number or text
 REFUSALS = (psycopg.errors.IntegrityError, psycopg.errors.DataError)  # a record the database refuses: a DATABASE problem
@@ -503,7 +503,8 @@ def change_set_003(part, record, index, word="project"):
 
 
 def change_set_005(source, part, record, saved, change, index):
-    """CHANGE-SET-005: a Run or a VS Code push cannot change a locked row. A hand edit in the web app can."""
+    """CHANGE-SET-005: a Run, a VS Code push or a file import cannot change a locked row. A hand edit in the web app
+    can."""
     if source not in LOCK_RESPECTING_SOURCES or saved is None or not saved.get("is_locked") or change == "unchanged":
         return None
     return Problem("CHANGE-SET-005", f"{_name(part, record)} is locked. Unlock it by hand in the web app first, or "

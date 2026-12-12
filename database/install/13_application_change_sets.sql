@@ -24,7 +24,7 @@ CREATE TABLE application.project_change_set (
     project_id                             BIGINT NOT NULL,
     project_change_set_status              VARCHAR(20) NOT NULL DEFAULT 'receiving', -- receiving, draft, applied or rejected
     project_change_set_title               VARCHAR(500) NOT NULL,                    -- for example "Operational model: Sales"
-    project_change_set_source              VARCHAR(20) NOT NULL,                     -- ai_run, vscode_push or web_app_edit
+    project_change_set_source              VARCHAR(20) NOT NULL,                     -- ai_run, vscode_push, file_import or web_app_edit
     base_project_version                   BIGINT NOT NULL,                          -- project version the change set was built on; Apply refuses an older one
     upload_number                          INTEGER,                                  -- the push upload it holds; empty until one is loaded
     project_document                       JSONB NOT NULL DEFAULT '{}',              -- the project's name and description (one record)
@@ -77,7 +77,7 @@ CREATE TABLE application.project_change_set (
     CONSTRAINT ck_project_change_set_status CHECK (project_change_set_status IN ('receiving', 'draft', 'applied', 'rejected')),
     CONSTRAINT ck_project_change_set_title CHECK (btrim(project_change_set_title) <> ''),
     CONSTRAINT ck_project_change_set_decided CHECK ((project_change_set_status IN ('applied', 'rejected')) = (decided_by_principal_id IS NOT NULL AND decided_time IS NOT NULL)),
-    CONSTRAINT ck_project_change_set_source CHECK (project_change_set_source IN ('ai_run', 'vscode_push', 'web_app_edit')),
+    CONSTRAINT ck_project_change_set_source CHECK (project_change_set_source IN ('ai_run', 'vscode_push', 'file_import', 'web_app_edit')),
     CONSTRAINT ck_project_change_set_base_project_version CHECK (base_project_version > 0),
     CONSTRAINT ck_project_change_set_documents CHECK (
         jsonb_typeof(project_document) = 'object'

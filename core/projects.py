@@ -36,7 +36,7 @@ class ScopeTable:
     zone_code: str
     source_tenant_code: str  # whose table it is
     is_active: bool  # false: taken out of scope (the row is switched off, never deleted, SCOPE-004)
-    is_locked: bool  # a person has locked this row against AI and VS Code changes (CHANGE-SET-005)
+    is_locked: bool  # a person has locked this row against AI, VS Code and file import changes (CHANGE-SET-005)
     table_is_active: bool  # false if the table, or its connection, is switched off in the catalog
     batch_attribute_name: str | None  # the column that names a row's ingestion batch, if the table has one
     column_count: int  # the table's active columns in the catalog

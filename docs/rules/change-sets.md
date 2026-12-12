@@ -1,6 +1,6 @@
 # Rules: Change sets
 
-Every change (a Run, a VS Code push, a hand edit) first becomes a draft change set. A person reviews it and
+Every change (a Run, a VS Code push, a file import, a hand edit) first becomes a draft change set. A person reviews it and
 presses Apply or Reject, or tells the AI in chat to apply it (Nov 21, Maaz). Apply saves the whole draft in one transaction, or nothing. Project change sets change
 one project; metadata change sets change one tenant's catalog. How rules are written: [rules.md](../rules.md).
 
@@ -67,14 +67,15 @@ it. Drafts made before the lock stay, but cannot be applied until the project is
 
 **Example.** Retail is locked. Ben presses Run and is refused. A draft he made yesterday cannot be applied either.
 
-### CHANGE-SET-005 · A Run or a VS Code push cannot change a locked row, or add a row under it
-*Blocks Apply · Approved (wording Nov 21, Maaz: nothing is deleted, so "switch off" replaces "delete"; Nov 28: rows under a locked row too)*
+### CHANGE-SET-005 · A Run, a VS Code push or a file import cannot change a locked row, or add a row under it
+*Blocks Apply · Approved (wording Nov 21, Maaz: nothing is deleted, so "switch off" replaces "delete"; Nov 28: rows under a locked row too; Dec 11: a file import too)*
 
 **What it means.** Rows such as a scope table, an entity or a mapping can be locked one by one. A draft made by
-a Run or a VS Code push cannot change a locked row, switch it off, or add a row under it, such as an attribute under
-a locked entity. A hand edit in the web app can, which is how a row is unlocked.
+a Run, a VS Code push or a file import (such as a mapping workbook) cannot change a locked row, switch it off, or
+add a row under it, such as an attribute under a locked entity. A hand edit in the web app can, which is how a row
+is unlocked.
 
-**Why.** A person locks a row to keep it exactly as it is, while Runs and pushes keep working on the rest.
+**Why.** A person locks a row to keep it exactly as it is, while Runs, pushes and imports keep working on the rest.
 
 **What happens.** The draft cannot be applied while it touches a locked row. Remove that change from the draft,
 or unlock the row by hand first.

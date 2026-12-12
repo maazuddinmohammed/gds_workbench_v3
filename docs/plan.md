@@ -112,7 +112,7 @@ system's mappings to and from Excel, one sheet per mapping in v2's layout, the i
    `docs/design.md`, Web app). Tried locally on Scope, the Overview banner and a GDS import (done).
 16. The mapping workbook on the Silver and Gold mapping pages (Dec 11, Maaz; `design/shared/mapping-workbook.md`), one
    change at a time: the export in `core/` (`core/mapping_workbook.py`, done), the export on the page (done), the mapping's
-   page showing the surrogate key's row (done), the `file_import` draft source with CHANGE-SET-005's wider wording, the
+   page showing the surrogate key's row (done), the `file_import` draft source with CHANGE-SET-005's wider wording (done), the
    import in `core/` (IMPORT-004 to 006, approved Dec 11, and the draft), the import on the page.
 
 ## Database files (same pattern as v2: one schema per area, numbered files)
