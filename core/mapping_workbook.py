@@ -37,6 +37,8 @@ def export(conn, principal_id, project_id, layer, system_code):
     lines = {model.key(line) + low(line[f"{m}_attribute_name"]): line[f"{m}_attribute_mapping_transformation"]
              for line in records["attribute_mapping"] if line["system_code"] == system_code and line["is_active"]}
     mappings = [x for x in records["object_mapping"] if x["system_code"] == system_code and x["is_active"]]
+    if not mappings:
+        raise ValueError(f"{system_code} has no active {layer} mapping to export.")
     order = lambda x: entities[model.key(x)][f"{m}_entity_dependency_order"]
     mappings.sort(key=lambda x: (order(x) is None, order(x) or 0, model.key(x)))
     sheets, taken = {}, set()

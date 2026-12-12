@@ -10,6 +10,7 @@ import type { Ctx } from "./App";
 import { api } from "./api";
 import { recordActs } from "./Edit";
 import { Icon } from "./icons";
+import { ExportButton } from "./MappingWorkbook";
 import { ActTag, Back, Dialog, DialogHead, Head, Lead, ListPage, LockWord, Nil, pl, Props, QvList, QvText, say, Sec, SqlBlock, Table } from "./List";
 import type { Sheet } from "./List";
 import { tableKey, useRecords, useScope } from "./Records";
@@ -18,7 +19,7 @@ import type { ViewProps } from "./StepPage";
 import { latest, num, stepOf, whyNoChange } from "./ui";
 
 type M = "operational" | "dimensional";
-const NAME = { operational: "Silver", dimensional: "Gold" };
+const NAME = { operational: "Silver", dimensional: "Gold" } as const;
 const ent = (m: M, r: Row) => `${r[`${m}_entity_schema_name`]}.${r[`${m}_entity_name`]}`;
 const mapKey = (m: M, r: Row) => `${ent(m, r)}|${r.system_code}`;
 const pageOf = (m: M, key = "") => `#/step/${stepOf(m, "mapping")}${key && `/${encodeURIComponent(key)}`}`;
@@ -121,12 +122,13 @@ export function MappingView({ ctx, detail, version, layer: m, bar }: ViewProps) 
     },
   });
   const systems = [...new Set(mappings.map((r) => String(r.system_code)))].sort();
+  const exportable = [...new Set(mappings.filter((r) => r.is_active).map((r) => String(r.system_code)))].sort();
   return (
     <>
       <div hidden={!!page}>
         <ListPage title={`${N} mapping`} refresh={bar.refresh} banner={bar.drafts}
                   tabs={Object.fromEntries([["all", sheet("All systems")], ...systems.map((s) => [s, sheet(s, s)])])}
-                  actions={<>{bar.activity}<button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setAdding(true)}><Icon name="plus" /><span>Add mapping</span></button>{bar.run}</>} />
+                  actions={<>{bar.activity}<ExportButton ctx={ctx} layer={N} systems={exportable} /><button className="btn2" type="button" disabled={!!why} title={why} onClick={() => setAdding(true)}><Icon name="plus" /><span>Add mapping</span></button>{bar.run}</>} />
       </div>
       {page}
       {adding && <AddMapping m={m} entities={entities.filter((e) => e.is_active)} mappings={mappings} systemsFor={systemsFor} targetsOf={targetsOf} onClose={() => setAdding(false)} />}

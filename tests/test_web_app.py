@@ -38,6 +38,12 @@ def web(demo_data):
     assert apply_scope_draft(d.conn, d.ben, make_scope_draft(d.conn, d.ben, d.sales, [SAP_VBAK], "VBAK")) == []
     d.run = runs.start_run(d.conn, d.ben, d.sales, "object_enrichment")
     d.prompt = d.conn.execute("SELECT min(prompt_id) FROM application.prompt").fetchone()[0]
+    entity = d.conn.execute("""INSERT INTO workflow.operational_entity (project_id, operational_entity_schema_name,
+                                                                        operational_entity_name)
+                               VALUES (%s, 'silver_sales', 'SalesOrder') RETURNING operational_entity_id""",
+                            (d.sales,)).fetchone()[0]
+    d.conn.execute("""INSERT INTO workflow.operational_object_mapping (operational_entity_id, system_id)
+                      SELECT %s, system_id FROM core.system WHERE system_code = 'SAP_ERP'""", (entity,))  # to export
     d.conn.execute("UPDATE application.run SET run_status = 'failed', completed_time = now(), "
                    "failure_message = 'Test.' WHERE run_id = %s", (d.run,))
 
@@ -105,6 +111,7 @@ ROUTES = [
     ("POST", "/api/tenants/{tenant_id}/prompts/{prompt_id}/versions", {"system_prompt": "S", "instruction_prompt": "I"}, "change"),
     ("PUT", "/api/tenants/{tenant_id}/prompts/{prompt_id}/default", {"is_default": True}, "manage"),
     ("POST", "/api/projects/{project_id}/load-order/{model}", None, "change"),
+    ("POST", "/api/projects/{project_id}/mapping-workbook/export", {"layer": "Silver", "system_code": "SAP_ERP"}, "read"),
 ]
 
 
@@ -182,6 +189,15 @@ def test_a_gds_export_comes_as_a_file_named_for_its_tenant_and_environment(web):
                       json={"sheets": ["Zone", "Tenant"], "environment": "prod"})
     assert answer.headers["content-disposition"] == 'attachment; filename="Acme Retail_GDS_Metadata_prod.xlsx"'
     assert load_workbook(BytesIO(answer.content)).sheetnames == ["Zone", "Tenant"]
+
+
+def test_a_mapping_export_comes_as_a_file_named_for_its_project_layer_and_system(web):
+    path = f"/api/projects/{web.sales}/mapping-workbook/export"
+    answer = web.call("asha@demo.local", "POST", path, json={"layer": "Silver", "system_code": "SAP_ERP"})
+    assert answer.headers["content-disposition"] == 'attachment; filename="Sales_Silver_Mapping_SAP_ERP.xlsx"'
+    assert load_workbook(BytesIO(answer.content)).sheetnames == ["SalesOrder"]
+    answer = web.call("asha@demo.local", "POST", path, json={"layer": "Gold", "system_code": "SAP_ERP"})
+    assert (answer.status_code, answer.json()["message"]) == (422, "SAP_ERP has no active Gold mapping to export.")
 
 
 def test_the_demo_catalog_exported_and_imported_through_http_is_a_draft_that_changes_nothing(web):

@@ -21,6 +21,7 @@ On Databricks the App starts `python app.py` (web_app/app.yaml), which listens o
 import os
 import threading
 from pathlib import Path
+from typing import Literal
 
 import psycopg
 from fastapi import Depends, FastAPI, Header, Query, Request
@@ -28,8 +29,8 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core import (access, catalog, change_sets, gds, load_order, metadata, profiling, projects, prompts, runs,
-                  subject_areas, tenant_lock)
+from core import (access, catalog, change_sets, gds, load_order, mapping_workbook, metadata, profiling, projects,
+                  prompts, runs, subject_areas, tenant_lock)
 from core.problems import NotFound, Refused
 
 HERE = Path(__file__).resolve().parent
@@ -363,6 +364,20 @@ def reject(kind: str, change_set_id: int, user=Depends(signed_in), conn=Depends(
     known_kind(kind)
     found = change_sets.reject(conn, user.principal_id, change_set_id, kind=kind)
     return {"rejected": not found, "problems": found}
+
+
+class MappingExport(BaseModel):
+    layer: Literal["Silver", "Gold"]
+    system_code: str
+
+
+@app.post("/api/projects/{project_id}/mapping-workbook/export")
+def mapping_export(project_id: int, body: MappingExport, user=Depends(signed_in), conn=Depends(database)):
+    """One source system's mappings of one layer as a workbook, sent as a file to download
+    (design/shared/mapping-workbook.md)."""
+    name, data = mapping_workbook.export(conn, user.principal_id, project_id, body.layer, body.system_code)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.post("/api/projects/{project_id}/load-order/{model}", status_code=201)

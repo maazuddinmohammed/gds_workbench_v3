@@ -22,7 +22,8 @@ flowchart TD
 ## Decided (Dec 11, Maaz)
 
 - **On the Silver mapping and Gold mapping pages,** an Export and an Import button. v2 had only the export.
-- **Export:** anyone who can read the project. One workbook per layer and source system, picked in the pop-up, named
+- **Export:** anyone who can read the project. One workbook per layer and source system, picked in the pop-up (the
+  systems with an active mapping in the layer; the button is off when there is none), named
   `<ProjectName>_Silver_Mapping_<SystemCode>.xlsx` (or `_Gold_`). One sheet per active mapping, in load order, named
   after the entity (cut to Excel's 31 characters, numbered when taken). Switched-off mappings are left out.
 - **A sheet:** the mapping's fields, one label and value a row: ProjectName, TenantName, SystemCode, TargetLayer,
@@ -49,9 +50,11 @@ flowchart TD
 - **The check** (approved Dec 11): IMPORT-004 (a mapping sheet has what the import reads), IMPORT-005 (the file is
   named for this project and layer), IMPORT-006 (an import only updates: the sheet's mapping is saved and each
   TargetColumn is an attribute of its entity). The other layer's sheets are refused by IMPORT-006.
-- **Built in six steps,** one change each: the export in `core/` (done), the export on the page, the mapping's page
+- **Built in six steps,** one change each: the export in `core/` (done), the export on the page (done), the mapping's page
   showing the surrogate key's row, the `file_import` source, the import in `core/`, the import on the page.
 
 ## Code
 
 - `core/mapping_workbook.py` writes the workbook; `core/workbook.py` writes its sheets (`write_documents`).
+- `POST /api/projects/{id}/mapping-workbook/export` sends the file, for the layer and system in the body. The page's
+  part is `web_app/frontend/src/MappingWorkbook.tsx`: the Export button and its pop-up.
