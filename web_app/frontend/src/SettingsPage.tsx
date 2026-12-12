@@ -1,5 +1,6 @@
 // The project's Settings page, as the prototype draws it: name and description, the Silver and Gold schemas, each
-// model's SCD type, naming instructions and audit columns, the sample settings and the subject area size. Save makes
+// model's SCD type, naming instructions and audit columns, the sample settings, the default environment and the
+// subject area size. Save makes
 // one draft of the name and description (part project) and the settings (part project_config), reviewed and applied
 // like any change (Nov 29, Maaz: the version moves, whether the web app or VS Code changed them). The form starts
 // from the two parts' saved records, which name the default AI model by provider and name.
@@ -38,6 +39,7 @@ const formOf = (p: Row = {}, c: Record<string, any> = {}) => ({
   model: c.agent_model_name ? `${c.agent_provider_code}|${c.agent_model_name}` : "",
   default_reasoning_effort_code: c.default_reasoning_effort_code ?? "",
   default_max_turns: c.default_max_turns ? String(c.default_max_turns) : "",
+  environment_code: c.environment_code ?? "",
 });
 type Form = ReturnType<typeof formOf>;
 
@@ -62,6 +64,7 @@ const settingsOf = (f: Form) => ({
   agent_model_name: f.model ? f.model.split("|")[1] : null,
   default_reasoning_effort_code: f.default_reasoning_effort_code || null,
   default_max_turns: f.default_max_turns ? Number(f.default_max_turns) : null,
+  environment_code: f.environment_code || null,
 });
 
 export function SettingsPage({ ctx }: { ctx: Ctx }) {
@@ -71,9 +74,15 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
   const [config] = useRecords(ctx, "project_config", seen);
   const [form, setForm] = useState(() => formOf());
   const [models, setModels] = useState<Model[]>([]);
+  const [envs, setEnvs] = useState<string[]>([]);
   const drafts = useDrafts(ctx);
   useEffect(() => setForm(formOf(project, config)), [project, config]);
   useEffect(() => { api<Model[]>("GET", "/api/models").then(setModels).catch(ctx.showError); }, []);
+  useEffect(() => {
+    api<Row[]>("GET", `/api/tenants/${ctx.tenant.tenant_id}/metadata/reference/Environments`)
+      .then((rows) => setEnvs(rows.filter((r) => r.is_active).map((r) => String(r.environment_code))))
+      .catch(ctx.showError);
+  }, []);
   if (!p) return null;
   const why = whyNoChange(ctx);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form, [k]: v });
@@ -173,6 +182,12 @@ export function SettingsPage({ ctx }: { ctx: Ctx }) {
             <label className="fld"><span>Sample size</span><input type="number" min={1} max={10} readOnly={!!why} value={form.sample_size} onChange={(e) => set("sample_size", e.target.value)} />
               <small>Real values shown to the AI for each column. Default 5, at most 10.</small></label>
           </>
+        ), false)}
+        {card("Data lake", null, (
+          <label className="fld"><span>Default environment</span>
+            {sel(form.environment_code, [["", "Not set · dev"], ...envs.map((e): [string, string] => [e, e])], (v) => set("environment_code", v))}
+            <small>Profiling and SQL use the tenant’s data lake in this environment, unless a Run or query names another.</small>
+          </label>
         ), false)}
         {card("AI defaults", null, (
           <>

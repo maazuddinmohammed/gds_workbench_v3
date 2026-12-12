@@ -610,3 +610,14 @@ def test_the_default_ai_model_is_named_by_provider_and_name_and_null_means_the_a
     assert apply(p, settings_draft(p, agent_provider_code=None, agent_model_name=None)) == []
     assert p.conn.execute("SELECT default_agent_model_id FROM project.project_config WHERE project_id = %s",
                           (p.project,)).fetchone()[0] is None
+
+
+def test_the_default_environment_is_named_by_its_code_and_null_means_dev(p):
+    p.conn.execute("INSERT INTO reference.environment (environment_code, environment_name) VALUES ('prod', 'Prod')")
+    assert apply(p, settings_draft(p, environment_code=" PROD ")) == []
+    [config] = read_records(p.conn, p.ben, p.project, "project_config")
+    assert config["environment_code"] == "prod"
+    assert check(p, settings_draft(p, environment_code="qa")) == [("CHANGE-SET-003", 0)]
+    assert apply(p, settings_draft(p, environment_code=None)) == []
+    assert p.conn.execute("SELECT default_environment_id FROM project.project_config WHERE project_id = %s",
+                          (p.project,)).fetchone()[0] is None

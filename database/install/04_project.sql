@@ -75,6 +75,7 @@ CREATE TABLE project.project_config (
     default_agent_model_id          BIGINT,                         -- default AI settings for a Run; empty: use the app's defaults. The provider comes from the model
     default_reasoning_effort_code   VARCHAR(50),
     default_max_turns               INTEGER,                        -- turn limit of a tool based Run; empty: core/ suggests 100
+    default_environment_id          BIGINT,                         -- the environment profiling and SQL use on the tenant's data lake; empty: dev
     created_time                    TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by                      VARCHAR(255) NOT NULL DEFAULT CURRENT_USER,
     updated_time                    TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -84,6 +85,8 @@ CREATE TABLE project.project_config (
         REFERENCES project.project (project_id),
     CONSTRAINT fk_project_config_default_agent_model FOREIGN KEY (default_agent_model_id)
         REFERENCES reference.agent_model (agent_model_id),
+    CONSTRAINT fk_project_config_default_environment FOREIGN KEY (default_environment_id)
+        REFERENCES reference.environment (environment_id),
     CONSTRAINT uq_project_config_project UNIQUE (project_id),
     CONSTRAINT ck_project_config_operational_entity_scd_type CHECK (operational_entity_scd_type IN ('type_1', 'type_2')),
     CONSTRAINT ck_project_config_dimensional_entity_scd_type CHECK (dimensional_entity_scd_type IN ('type_1', 'type_2')),
@@ -95,3 +98,4 @@ CREATE TABLE project.project_config (
     CONSTRAINT ck_project_config_default_max_turns CHECK (default_max_turns > 0)
 );
 CREATE INDEX ix_project_config_default_agent_model_id ON project.project_config (default_agent_model_id);
+CREATE INDEX ix_project_config_default_environment_id ON project.project_config (default_environment_id);

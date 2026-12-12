@@ -112,17 +112,22 @@ def _scope_parts():
         Part(
             "project_config", "project.project_config", "project_config_id",
             key={"project_id": PROJECT}, values=SETTINGS, one_row=True,
-            # The default AI model, by its provider and name; both null: the app's defaults.
+            # The default AI model, by its provider and name; both null: the app's defaults. The default environment
+            # by its code; null: dev.
             refs={"default_agent_model_id": (("agent_provider_code", "agent_model_name"),
                                              f"""(SELECT m.agent_model_id FROM reference.agent_model AS m
                                                   JOIN reference.agent_provider AS p USING (agent_provider_id)
                                                  WHERE {same('p.agent_provider_code', 'agent_provider_code')}
-                                                   AND {same('m.agent_model_name', 'agent_model_name')})""")},
+                                                   AND {same('m.agent_model_name', 'agent_model_name')})"""),
+                  "default_environment_id": (("environment_code",),
+                                             f"""(SELECT environment_id FROM reference.environment
+                                                 WHERE {same('environment_code', 'environment_code')})""")},
             read=f"""SELECT c.project_config_id AS id, {', '.join(f'c.{s}' for s in SETTINGS)}, p.agent_provider_code,
-                             m.agent_model_name
+                             m.agent_model_name, e.environment_code
                         FROM project.project_config AS c
                         LEFT JOIN reference.agent_model AS m ON m.agent_model_id = c.default_agent_model_id
                         LEFT JOIN reference.agent_provider AS p ON p.agent_provider_id = m.agent_provider_id
+                        LEFT JOIN reference.environment AS e ON e.environment_id = c.default_environment_id
                        WHERE c.project_id = %(project_id)s""",
         ),
         Part(
